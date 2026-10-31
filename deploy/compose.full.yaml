@@ -1,0 +1,55 @@
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+    image: work-workbench-api:0.1.0
+    restart: unless-stopped
+    environment:
+      DB_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-work_workbench}
+      MYSQL_USER: ${MYSQL_USER:-work}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      WORK_BRAND_DIR: /work/branding
+      WORK_LOG_FILE: /work/logs/work-api.log
+    volumes:
+      - ../branding:/work/branding
+      - api-logs:/work/logs
+    ports:
+      - "127.0.0.1:${API_PORT:-48080}:48080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:48080/admin-api/work/health | grep -q '\"UP\"'"]
+      interval: 15s
+      timeout: 8s
+      retries: 20
+      start_period: 150s
+
+  web:
+    image: nginx:alpine@sha256:df221db836e1754089190208cee7eeda94f233197056426eda74a43ab1abeac2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    volumes:
+      - ../app/yudao-ui-admin-vue3/dist:/usr/share/nginx/html:ro
+      - ./nginx/full.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../branding:/work-branding:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  api-logs:

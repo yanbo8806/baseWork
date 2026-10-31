@@ -1,0 +1,42 @@
+-- Work-owned cross-module mappings; no duplicate CRM or ERP entities.
+CREATE TABLE IF NOT EXISTS work_customer_link (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  crm_customer_id BIGINT NOT NULL,
+  erp_customer_id BIGINT NOT NULL,
+  creator VARCHAR(64) NOT NULL DEFAULT '',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updater VARCHAR(64) NOT NULL DEFAULT '',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted BIT(1) NOT NULL DEFAULT b'0',
+  tenant_id BIGINT NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_crm_customer (tenant_id, crm_customer_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS work_product_link (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  crm_product_id BIGINT NOT NULL,
+  erp_product_id BIGINT NOT NULL,
+  creator VARCHAR(64) NOT NULL DEFAULT '',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updater VARCHAR(64) NOT NULL DEFAULT '',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted BIT(1) NOT NULL DEFAULT b'0',
+  tenant_id BIGINT NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_crm_product (tenant_id, crm_product_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS work_business_order (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  business_id BIGINT NOT NULL,
+  order_id BIGINT NOT NULL,
+  creator VARCHAR(64) NOT NULL DEFAULT '',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updater VARCHAR(64) NOT NULL DEFAULT '',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted BIT(1) NOT NULL DEFAULT b'0',
+  tenant_id BIGINT NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_business (tenant_id, business_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

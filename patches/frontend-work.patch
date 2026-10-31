@@ -1,0 +1,1546 @@
+diff --git a/.env.work b/.env.work
+new file mode 100644
+index 0000000..862fc0e
+--- /dev/null
++++ b/.env.work
+@@ -0,0 +1,20 @@
++VITE_DEV=false
++VITE_APP_TITLE=Work工作台
++VITE_PORT=5180
++VITE_OPEN=false
++VITE_BASE_URL=
++VITE_API_URL=/admin-api
++VITE_UPLOAD_TYPE=server
++VITE_BASE_PATH=/
++VITE_APP_TENANT_ENABLE=true
++VITE_APP_CAPTCHA_ENABLE=false
++VITE_APP_DOCALERT_ENABLE=false
++VITE_APP_BAIDU_CODE=
++VITE_APP_API_ENCRYPT_ENABLE=false
++VITE_APP_DEFAULT_LOGIN_TENANT=Work演示企业
++VITE_APP_DEFAULT_LOGIN_USERNAME=admin
++VITE_APP_DEFAULT_LOGIN_PASSWORD=
++VITE_DROP_DEBUGGER=true
++VITE_DROP_CONSOLE=true
++VITE_SOURCEMAP=false
++VITE_COMPRESS=gzip
+diff --git a/build/vite/brand-text.ts b/build/vite/brand-text.ts
+new file mode 100644
+index 0000000..1e30b7d
+--- /dev/null
++++ b/build/vite/brand-text.ts
+@@ -0,0 +1,57 @@
++import type { Plugin } from 'vite'
++import { parse } from 'vue/compiler-sfc'
++
++/** Wrap display-only template strings, preserving routes, permissions and stored business values. */
++export function workBrandTextPlugin(): Plugin {
++  const catalog = new Set<string>()
++  const hasText = (text: string) => /[\p{L}]/u.test(text) && text.length <= 500
++  const attributeExpression = (text: string) =>
++    `__workBrandText(${JSON.stringify(text)})`.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
++  return {
++    name: 'work-brand-template-text',
++    enforce: 'pre',
++    transform(source, id) {
++      if (!id.endsWith('.vue') || id.includes('/node_modules/')) return
++      const { descriptor } = parse(source, { filename: id })
++      if (!descriptor.template?.ast || !descriptor.scriptSetup || source.includes(' as __workBrandText')) return
++      const edits: { start: number; end: number; value: string }[] = []
++      const visit = (node: any) => {
++        if (node.type === 1) {
++          if (['script', 'style', 'pre', 'code', 'textarea'].includes(node.tag) ||
++              node.props?.some((p: any) => p.type === 7 && p.name === 'pre')) return
++          for (const prop of node.props || []) {
++            if (prop.type !== 6 || !prop.value) continue
++            const displayLabel = prop.name === 'label' && ['el-form-item', 'ElFormItem', 'el-table-column', 'ElTableColumn', 'el-tab-pane', 'ElTabPane'].includes(node.tag)
++            if (!displayLabel && !['title', 'placeholder', 'alt'].includes(prop.name)) continue
++            if (!hasText(prop.value.content)) continue
++            catalog.add(prop.value.content)
++            edits.push({ start: prop.loc.start.offset, end: prop.loc.end.offset,
++              value: `:${prop.name}="${attributeExpression(prop.value.content)}"` })
++          }
++        }
++        if (node.type === 2 && hasText(node.content.trim())) {
++          const text = node.content.trim()
++          catalog.add(text)
++          const before = node.content.match(/^\s*/)?.[0] || ''
++          const after = node.content.match(/\s*$/)?.[0] || ''
++          edits.push({ start: node.loc.start.offset, end: node.loc.end.offset,
++            value: `${before}{{ __workBrandText(${JSON.stringify(text)}) }}${after}` })
++        }
++        for (const child of node.children || []) visit(child)
++      }
++      visit(descriptor.template.ast)
++      if (!edits.length) return
++      edits.push({ start: descriptor.scriptSetup.loc.start.offset, end: descriptor.scriptSetup.loc.start.offset,
++        value: "\nimport { brandText as __workBrandText } from '@/branding'\n" })
++      let result = source
++      for (const edit of edits.sort((a, b) => b.start - a.start)) {
++        result = result.slice(0, edit.start) + edit.value + result.slice(edit.end)
++      }
++      return { code: result, map: null }
++    },
++    generateBundle() {
++      this.emitFile({ type: 'asset', fileName: 'brand-text-catalog.json',
++        source: JSON.stringify(Object.fromEntries([...catalog].sort().map(text => [text, text])), null, 2) })
++    }
++  }
++}
+diff --git a/build/vite/index.ts b/build/vite/index.ts
+index dbe3217..97cf867 100644
+--- a/build/vite/index.ts
++++ b/build/vite/index.ts
+@@ -9,6 +9,7 @@ import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
+ import viteCompression from 'vite-plugin-compression'
+ import { createSvgIconsPlugin } from 'vite-plugin-svg-icons-ng'
+ import UnoCSS from 'unocss/vite'
++import { workBrandTextPlugin } from './brand-text'
+ 
+ export function createVitePlugins(isBuild = false, env: Record<string, string> = {}) {
+   const root = process.cwd()
+@@ -23,6 +24,7 @@ export function createVitePlugins(isBuild = false, env: Record<string, string> =
+   }
+ 
+   const plugins = [
++    workBrandTextPlugin(),
+     Vue(),
+     VueJsx(),
+     UnoCSS(),
+@@ -47,7 +49,7 @@ export function createVitePlugins(isBuild = false, env: Record<string, string> =
+           '@/utils/dict': ['DICT_TYPE']
+         }
+       ],
+-      dts: !isBuild && 'src/types/auto-imports.d.ts',
++      dts: 'src/types/auto-imports.d.ts',
+       resolvers: [ElementPlusResolver()],
+       eslintrc: {
+         enabled: false, // Default `false`
+@@ -57,7 +59,7 @@ export function createVitePlugins(isBuild = false, env: Record<string, string> =
+     }),
+     Components({
+       // 生成自定义 `auto-components.d.ts` 全局声明
+-      dts: !isBuild && 'src/types/auto-components.d.ts',
++      dts: 'src/types/auto-components.d.ts',
+       // 自定义组件的解析器
+       resolvers: [ElementPlusResolver()],
+       globs: ['src/components/**/**.{vue, md}', '!src/components/DiyEditor/components/mobile/**']
+diff --git a/index.html b/index.html
+index 8cfcbef..bd411e7 100644
+--- a/index.html
++++ b/index.html
+@@ -1,19 +1,20 @@
+ <!DOCTYPE html>
+-<html lang="en">
++<html lang="zh-CN">
+   <head>
+     <meta charset="UTF-8" />
+-    <link rel="icon" href="/favicon.ico" />
++    <link rel="icon" href="/branding/assets/work-logo.svg" />
+     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+     <meta
+       name="keywords"
+-      content="芋道管理系统 基于 vue3 + CompositionAPI + typescript + vite3 + element plus 的后台开源免费管理系统！"
++      content="面向企业的统一业务与协同工作平台"
+     />
+     <meta
+       name="description"
+-      content="芋道管理系统 基于 vue3 + CompositionAPI + typescript + vite3 + element plus 的后台开源免费管理系统！"
++      content="面向企业的统一业务与协同工作平台"
+     />
+-    <title>%VITE_APP_TITLE%</title>
++    <title>Work工作台</title>
++    <meta name="theme-color" content="#2563eb" />
+   </head>
+   <body>
+     <div id="app">
+@@ -136,8 +137,8 @@
+       <div class="app-loading">
+         <div class="app-loading-wrap">
+           <div class="app-loading-title">
+-            <img src="/logo.gif" class="app-loading-logo" alt="Logo" />
+-            <div class="app-loading-title">%VITE_APP_TITLE%</div>
++            <img src="/branding/assets/work-logo.svg" class="app-loading-logo" alt="Logo" />
++            <div class="app-loading-title" id="brand-loading-title"></div>
+           </div>
+           <div class="app-loading-item">
+             <div class="app-loading-outter"></div>
+@@ -146,6 +147,15 @@
+         </div>
+       </div>
+     </div>
++    <script>
++      fetch('/branding/current.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(b => {
++        if (!b || !b.name) return;
++        document.title = b.name;
++        document.querySelector('#brand-loading-title').textContent = b.name;
++        document.querySelector('.app-loading-logo').src = b.logoUrl;
++        document.querySelector('link[rel="icon"]').href = b.faviconUrl || b.logoUrl;
++      }).catch(() => {});
++    </script>
+     <script type="module" src="/src/main.ts"></script>
+   </body>
+ </html>
+diff --git a/src/api/work/index.ts b/src/api/work/index.ts
+new file mode 100644
+index 0000000..064600e
+--- /dev/null
++++ b/src/api/work/index.ts
+@@ -0,0 +1,27 @@
++import request from '@/config/axios'
++import type { BrandConfig } from '@/branding'
++
++export interface Dashboard {
++  customers: number
++  opportunities: number
++  opportunityAmount: number
++  orders: number
++  orderAmount: number
++  approvedAmount: number
++  trend: { month: string; orders: number; amount: number }[]
++  pipeline: { name: string; count: number; amount: number }[]
++  recentOrders: { id: number; no: string; customerName: string; totalPrice: number; status: number; orderTime: string }[]
++  scope: string
++  generatedAt: string
++}
++
++export const getDashboard = (): Promise<Dashboard> => request.get({ url: '/work/dashboard' })
++export const getBrandPresets = (): Promise<BrandConfig[]> => request.get({ url: '/work/brand/presets' })
++export const saveBrand = (config: BrandConfig): Promise<BrandConfig> => request.put({ url: '/work/brand', data: config })
++export const convertBusiness = (id: number): Promise<number> => request.post({ url: `/work/sales/convert/${id}` })
++export const uploadBrandImage = async (file: File): Promise<string> => {
++  const data = new FormData()
++  data.append('file', file)
++  const response = await request.upload<{ data: string }>({ url: '/work/brand/upload', data })
++  return response.data
++}
+diff --git a/src/branding/index.ts b/src/branding/index.ts
+new file mode 100644
+index 0000000..7562cef
+--- /dev/null
++++ b/src/branding/index.ts
+@@ -0,0 +1,86 @@
++import { reactive } from 'vue'
++
++export interface BrandConfig {
++  schemaVersion: number
++  id: string
++  name: string
++  shortName: string
++  company: string
++  loginTitle: string
++  tagline: string
++  description: string
++  logoUrl: string
++  faviconUrl: string
++  avatarUrl: string
++  loginBackgroundUrl: string
++  primaryColor: string
++  menuBackgroundColor: string
++  copyright: string
++  supportUrl: string
++  titles: Record<string, string>
++  translations: Record<string, string>
++  icons: Record<string, string>
++  revision: number
++}
++
++const defaults: BrandConfig = {
++  schemaVersion: 1,
++  id: 'work',
++  name: 'Work工作台',
++  shortName: 'Work',
++  company: 'Work工作台',
++  loginTitle: '登录工作台',
++  tagline: '连接业务，协同每一天',
++  description: '面向企业的统一业务与协同工作平台',
++  logoUrl: '/branding/assets/work-logo.svg',
++  faviconUrl: '/branding/assets/work-logo.svg',
++  avatarUrl: '/branding/assets/work-avatar.svg',
++  loginBackgroundUrl: '',
++  primaryColor: '#2563eb',
++  menuBackgroundColor: '#132238',
++  copyright: 'Work工作台',
++  supportUrl: '',
++  titles: {},
++  translations: {},
++  icons: {},
++  revision: 0
++}
++
++export const brand = reactive<BrandConfig>({ ...defaults })
++export const brandText = (text: string) => brand.titles[text] || text
++export const brandIcon = (name: string) => brand.icons[name] || name
++let pageTitle = ''
++let loaded = false
++
++export function setBrandPageTitle(text = '') {
++  pageTitle = text
++  const label = brandText(text)
++  document.title = label ? `${label} · ${brand.name}` : brand.name
++}
++
++export function applyBrand(config: Partial<BrandConfig>) {
++  Object.assign(brand, defaults, config)
++  const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
++  if (icon) icon.href = brand.faviconUrl || brand.logoUrl
++  document.querySelector('meta[name="description"]')?.setAttribute('content', brand.description)
++  document.querySelector('meta[name="keywords"]')?.setAttribute('content', brand.name)
++  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', brand.primaryColor)
++  setBrandPageTitle(pageTitle)
++}
++
++export async function loadBrand() {
++  try {
++    const response = await fetch('/branding/current.json', {
++      cache: 'no-store',
++      signal: AbortSignal.timeout(5000)
++    })
++    if (!response.ok) throw new Error('品牌配置暂时不可用')
++    const config = (await response.json()) as BrandConfig
++    if (config.schemaVersion !== 1 || !config.name) throw new Error('品牌配置格式错误')
++    applyBrand(config)
++    loaded = true
++  } catch (error) {
++    console.warn('品牌配置读取失败，使用内置品牌', error)
++    if (!loaded) applyBrand(defaults)
++  }
++}
+diff --git a/src/branding/offline-icons.ts b/src/branding/offline-icons.ts
+new file mode 100644
+index 0000000..313d98b
+--- /dev/null
++++ b/src/branding/offline-icons.ts
+@@ -0,0 +1,10 @@
++// Bundle the template's commonly used icon collections for offline enterprise deployments.
++import { addCollection } from '@iconify/vue'
++import ep from '@iconify/json/json/ep.json'
++import mdi from '@iconify/json/json/mdi.json'
++import ant from '@iconify/json/json/ant-design.json'
++import carbon from '@iconify/json/json/carbon.json'
++import radix from '@iconify/json/json/radix-icons.json'
++import fa from '@iconify/json/json/fa-solid.json'
++import lucide from '@iconify/json/json/lucide.json'
++for (const collection of [ep, mdi, ant, carbon, radix, fa, lucide]) addCollection(collection)
+diff --git a/src/components/ContentWrap/src/ContentWrap.vue b/src/components/ContentWrap/src/ContentWrap.vue
+index 1e12ddd..bb9254d 100644
+--- a/src/components/ContentWrap/src/ContentWrap.vue
++++ b/src/components/ContentWrap/src/ContentWrap.vue
+@@ -1,5 +1,6 @@
+ <script lang="ts" setup>
+ import { propTypes } from '@/utils/propTypes'
++import { brandText } from '@/branding'
+ import { useDesign } from '@/hooks/web/useDesign'
+ 
+ defineOptions({ name: 'ContentWrap' })
+@@ -19,7 +20,7 @@ defineProps({
+   <ElCard :body-style="bodyStyle" :class="[prefixCls, 'mb-15px']" shadow="never">
+     <template v-if="title" #header>
+       <div class="flex items-center">
+-        <span class="text-16px font-700">{{ title }}</span>
++        <span class="text-16px font-700">{{ brandText(title) }}</span>
+         <ElTooltip v-if="message" effect="dark" placement="right">
+           <template #content>
+             <div class="max-w-200px">{{ message }}</div>
+diff --git a/src/components/Dialog/src/Dialog.vue b/src/components/Dialog/src/Dialog.vue
+index 0df887b..a344993 100644
+--- a/src/components/Dialog/src/Dialog.vue
++++ b/src/components/Dialog/src/Dialog.vue
+@@ -1,5 +1,6 @@
+ <script lang="ts" setup>
+ import { propTypes } from '@/utils/propTypes'
++import { brandText } from '@/branding'
+ import { isNumber } from '@/utils/is'
+ 
+ defineOptions({ name: 'Dialog' })
+@@ -105,7 +106,7 @@ function closedHandler() {
+     <template #header="{ close }">
+       <div class="relative h-54px flex items-center justify-between pl-15px pr-15px">
+         <slot name="title">
+-          {{ title }}
++          {{ brandText(title) }}
+         </slot>
+         <div
+           class="absolute right-15px top-[50%] h-54px flex translate-y-[-50%] items-center justify-between"
+diff --git a/src/components/Icon/src/Icon.vue b/src/components/Icon/src/Icon.vue
+index 99e27b0..23d8187 100644
+--- a/src/components/Icon/src/Icon.vue
++++ b/src/components/Icon/src/Icon.vue
+@@ -1,5 +1,6 @@
+ <script lang="ts" setup>
+ import { propTypes } from '@/utils/propTypes'
++import { brandIcon } from '@/branding'
+ import { Icon as IconifyIcon } from '@iconify/vue'
+ import { useDesign } from '@/hooks/web/useDesign'
+ 
+@@ -20,10 +21,11 @@ const props = defineProps({
+   svgClass: propTypes.string.def('')
+ })
+ 
+-const isLocal = computed(() => props.icon?.startsWith('svg-icon:'))
++const resolvedIcon = computed(() => brandIcon(props.icon || ''))
++const isLocal = computed(() => resolvedIcon.value.startsWith('svg-icon:'))
+ 
+ const symbolId = computed(() => {
+-  return unref(isLocal) ? `#icon-${props.icon.split('svg-icon:')[1]}` : props.icon
++  return unref(isLocal) ? `#icon-${resolvedIcon.value.split('svg-icon:')[1]}` : resolvedIcon.value
+ })
+ 
+ const getSvgClass = computed(() => {
+diff --git a/src/hooks/web/useI18n.ts b/src/hooks/web/useI18n.ts
+index d1ab70f..7a387c8 100644
+--- a/src/hooks/web/useI18n.ts
++++ b/src/hooks/web/useI18n.ts
+@@ -1,4 +1,5 @@
+ import { i18n } from '@/plugins/vueI18n'
++import { brand, brandText } from '@/branding'
+ 
+ type I18nGlobalTranslation = {
+   (key: string): string
+@@ -40,9 +41,11 @@ export const useI18n = (
+ 
+   const tFn: I18nGlobalTranslation = (key: string, ...arg: any[]) => {
+     if (!key) return ''
+-    if (!key.includes('.') && !namespace) return key
++    const override = brand.translations[getKey(namespace, key)]
++    if (override) return override
++    if (!key.includes('.') && !namespace) return brandText(key)
+     //@ts-ignore
+-    return t(getKey(namespace, key), ...(arg as I18nTranslationRestParameters))
++    return brandText(t(getKey(namespace, key), ...(arg as I18nTranslationRestParameters)))
+   }
+   return {
+     ...methods,
+diff --git a/src/hooks/web/useTitle.ts b/src/hooks/web/useTitle.ts
+index 020a9b7..92291ba 100644
+--- a/src/hooks/web/useTitle.ts
++++ b/src/hooks/web/useTitle.ts
+@@ -1,24 +1,13 @@
+-import { watch, ref } from 'vue'
+-import { isString } from '@/utils/is'
+-import { useAppStoreWithOut } from '@/store/modules/app'
++import { ref, watchEffect, type WatchStopHandle } from 'vue'
++import { setBrandPageTitle } from '@/branding'
+ 
+-const appStore = useAppStoreWithOut()
++let stopTitleEffect: WatchStopHandle | undefined
+ 
+ export const useTitle = (newTitle?: string) => {
+   const { t } = useI18n()
+-  const title = ref(
+-    newTitle ? `${appStore.getTitle} - ${t(newTitle as string)}` : appStore.getTitle
+-  )
+-
+-  watch(
+-    title,
+-    (n, o) => {
+-      if (isString(n) && n !== o && document) {
+-        document.title = n
+-      }
+-    },
+-    { immediate: true }
+-  )
++  const title = ref(newTitle || '')
++  stopTitleEffect?.()
++  stopTitleEffect = watchEffect(() => setBrandPageTitle(title.value ? t(title.value) : ''))
+ 
+   return title
+ }
+diff --git a/src/layout/components/Footer/src/Footer.vue b/src/layout/components/Footer/src/Footer.vue
+index 24cdcfd..e2699b5 100644
+--- a/src/layout/components/Footer/src/Footer.vue
++++ b/src/layout/components/Footer/src/Footer.vue
+@@ -1,6 +1,6 @@
+ <script lang="ts" setup>
+-import { useAppStore } from '@/store/modules/app'
+ import { useDesign } from '@/hooks/web/useDesign'
++import { brand } from '@/branding'
+ 
+ defineOptions({ name: 'Footer' })
+ 
+@@ -8,10 +8,6 @@ const { getPrefixCls } = useDesign()
+ 
+ const prefixCls = getPrefixCls('footer')
+ 
+-const appStore = useAppStore()
+-
+-const title = computed(() => appStore.getTitle)
+-
+ // 添加当前年份计算属性
+ const currentYear = computed(() => new Date().getFullYear())
+ </script>
+@@ -21,6 +17,6 @@ const currentYear = computed(() => new Date().getFullYear())
+     :class="prefixCls"
+     class="h-[var(--app-footer-height)] bg-[var(--app-content-bg-color)] text-center leading-[var(--app-footer-height)] text-[var(--el-text-color-placeholder)] dark:bg-[var(--el-bg-color)] overflow-hidden"
+   >
+-    <span class="text-14px">Copyright ©{{ currentYear }} {{ title }}</span>
++    <span class="text-14px">Copyright ©{{ currentYear }} {{ brand.copyright || brand.name }}</span>
+   </div>
+ </template>
+diff --git a/src/layout/components/Logo/src/Logo.vue b/src/layout/components/Logo/src/Logo.vue
+index c22c950..4d3f004 100644
+--- a/src/layout/components/Logo/src/Logo.vue
++++ b/src/layout/components/Logo/src/Logo.vue
+@@ -2,6 +2,7 @@
+ import { computed, onMounted, ref, unref, watch } from 'vue'
+ import { useAppStore } from '@/store/modules/app'
+ import { useDesign } from '@/hooks/web/useDesign'
++import { brand } from '@/branding'
+ import { getLayoutRenderMode, isHeaderNavLayout } from '@/utils/layout'
+ 
+ defineOptions({ name: 'Logo' })
+@@ -73,7 +74,7 @@ watch(
+     >
+       <img
+         class="h-[calc(var(--logo-height)-10px)] w-[calc(var(--logo-height)-10px)]"
+-        src="@/assets/imgs/logo.png"
++        :src="brand.logoUrl" :alt="brand.name"
+       />
+       <div
+         v-if="show"
+diff --git a/src/layout/components/UserInfo/src/UserInfo.vue b/src/layout/components/UserInfo/src/UserInfo.vue
+index 355aabc..c1ecabb 100644
+--- a/src/layout/components/UserInfo/src/UserInfo.vue
++++ b/src/layout/components/UserInfo/src/UserInfo.vue
+@@ -1,7 +1,7 @@
+ <script lang="ts" setup>
+ import { ElMessageBox } from 'element-plus'
+ 
+-import avatarImg from '@/assets/imgs/avatar.gif'
++import { brand } from '@/branding'
+ import { useDesign } from '@/hooks/web/useDesign'
+ import { useTagsViewStore } from '@/store/modules/tagsView'
+ import { useUserStore } from '@/store/modules/user'
+@@ -23,7 +23,7 @@ const { getPrefixCls } = useDesign()
+ 
+ const prefixCls = getPrefixCls('user-info')
+ 
+-const avatar = computed(() => userStore.user.avatar || avatarImg)
++const avatar = computed(() => userStore.user.avatar || brand.avatarUrl)
+ const userName = computed(() => userStore.user.nickname ?? 'Admin')
+ 
+ // 锁定屏幕
+@@ -50,7 +50,7 @@ const toProfile = async () => {
+   push('/user/profile')
+ }
+ const toDocument = () => {
+-  window.open('https://doc.iocoder.cn/')
++  if (brand.supportUrl) window.open(brand.supportUrl, '_blank', 'noopener,noreferrer')
+ }
+ </script>
+ 
+@@ -68,7 +68,7 @@ const toDocument = () => {
+           <Icon icon="ep:tools" />
+           <div @click="toProfile">{{ t('common.profile') }}</div>
+         </ElDropdownItem>
+-        <ElDropdownItem>
++        <ElDropdownItem v-if="brand.supportUrl">
+           <Icon icon="ep:menu" />
+           <div @click="toDocument">{{ t('common.document') }}</div>
+         </ElDropdownItem>
+diff --git a/src/main.ts b/src/main.ts
+index 6e7a297..9cae19b 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -31,7 +31,10 @@ import router, { setupRouter } from '@/router'
+ // 指令
+ import { setupAuth, setupMountedFocus } from '@/directives'
+ 
+-import { createApp } from 'vue'
++import { createApp, watch } from 'vue'
++import { loadBrand, brand } from '@/branding'
++import '@/branding/offline-icons'
++import { useAppStoreWithOut } from '@/store/modules/app'
+ 
+ import App from './App.vue'
+ 
+@@ -57,9 +60,17 @@ window.addEventListener('vite:preloadError', (event) => {
+ const setupAll = async () => {
+   const app = createApp(App)
+ 
++  await loadBrand()
+   await setupI18n(app)
+ 
+   setupStore(app)
++  const brandApp = useAppStoreWithOut()
++  watch(() => [brand.revision, brand.name, brand.primaryColor, brand.menuBackgroundColor], () => {
++    brandApp.setTitle(brand.name)
++    brandApp.setTheme({ ...brandApp.theme, elColorPrimary: brand.primaryColor, leftMenuBgColor: brand.menuBackgroundColor })
++    brandApp.setCssVarTheme()
++  }, { immediate: true })
++  window.setInterval(() => { if (!document.hidden) void loadBrand() }, 15000)
+ 
+   setupGlobCom(app)
+ 
+@@ -88,4 +99,4 @@ const setupAll = async () => {
+ 
+ setupAll()
+ 
+-Logger.prettyPrimary(`欢迎使用`, import.meta.env.VITE_APP_TITLE)
++Logger.prettyPrimary('欢迎使用', 'Work工作台')
+diff --git a/src/router/modules/remaining.ts b/src/router/modules/remaining.ts
+index 90c5a30..641aad1 100644
+--- a/src/router/modules/remaining.ts
++++ b/src/router/modules/remaining.ts
+@@ -59,10 +59,10 @@ const remainingRouter: AppRouteRecordRaw[] = [
+     children: [
+       {
+         path: 'index',
+-        component: () => import('@/views/Home/Index.vue'),
++        component: () => import('@/views/work/home/index.vue'),
+         name: 'Index',
+         meta: {
+-          title: t('router.home'),
++          title: '首页',
+           icon: 'ep:home-filled',
+           noCache: false,
+           affix: true
+@@ -1148,7 +1148,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
+     children: [
+       {
+         path: 'wm/warehouse/location',
+-        component: () => import('@/views/mes/wm/warehouse/location/index.vue'),
++        component: () => import('@/views/Error/404.vue'),
+         name: 'MesWmLocation',
+         meta: {
+           noCache: true,
+@@ -1161,7 +1161,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
+       },
+       {
+         path: 'wm/warehouse/area',
+-        component: () => import('@/views/mes/wm/warehouse/area/index.vue'),
++        component: () => import('@/views/Error/404.vue'),
+         name: 'MesWmArea',
+         meta: {
+           noCache: true,
+@@ -1174,7 +1174,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
+       },
+       {
+         path: 'pro/task/gantt-edit',
+-        component: () => import('@/views/mes/pro/task/edit/index.vue'),
++        component: () => import('@/views/Error/404.vue'),
+         name: 'MesProTaskGanttEdit',
+         meta: {
+           noCache: true,
+diff --git a/src/store/modules/app.ts b/src/store/modules/app.ts
+index f010ba4..f2dd224 100644
+--- a/src/store/modules/app.ts
++++ b/src/store/modules/app.ts
+@@ -48,7 +48,7 @@ export const useAppStore = defineStore('app', {
+       userInfo: 'userInfo', // 登录信息存储字段-建议每个项目换一个字段，避免与其他项目冲突
+       sizeMap: ['default', 'large', 'small'],
+       mobile: false, // 是否是移动端
+-      title: import.meta.env.VITE_APP_TITLE, // 标题
++      title: 'Work工作台', // 标题
+       pageLoading: false, // 路由跳转loading
+ 
+       breadcrumb: true, // 面包屑
+@@ -59,9 +59,9 @@ export const useAppStore = defineStore('app', {
+       screenfull: true, // 全屏图标
+       search: true, // 搜索图标
+       size: true, // 尺寸图标
+-      locale: true, // 多语言图标
++      locale: false, // 多语言图标
+       message: true, // 消息图标
+-      im: true, //IM即时通讯图标
++      im: false, //IM即时通讯图标
+       tagsView: true, // 标签页
+       tagsViewImmerse: false, // 标签页沉浸
+       tagsViewIcon: true, // 是否显示标签图标
+diff --git a/src/utils/routerHelper.ts b/src/utils/routerHelper.ts
+index d98e654..4c61465 100644
+--- a/src/utils/routerHelper.ts
++++ b/src/utils/routerHelper.ts
+@@ -10,7 +10,7 @@ import {
+   splitRoutePath
+ } from '@/utils/routeParams'
+ 
+-const modules = import.meta.glob('../views/**/*.{vue,tsx}')
++const modules = import.meta.glob(['../views/**/*.{vue,tsx}', '!../views/mes/**'])
+ /**
+  * 注册一个异步组件
+  * @param componentPath 例:/bpm/oa/leave/detail
+diff --git a/src/views/Login/Login.vue b/src/views/Login/Login.vue
+index 122bdd1..d188cd5 100644
+--- a/src/views/Login/Login.vue
++++ b/src/views/Login/Login.vue
+@@ -1,128 +1,56 @@
+ <template>
+-  <div
+-    :class="prefixCls"
+-    class="relative h-[100%] lt-md:px-10px lt-sm:px-10px lt-xl:px-10px lt-xl:px-10px"
+-  >
+-    <div class="relative mx-auto h-full flex">
+-      <div
+-        :class="`${prefixCls}__left flex-1 bg-gray-500 bg-opacity-20 relative p-30px lt-xl:hidden overflow-x-hidden overflow-y-auto`"
+-      >
+-        <!-- 左上角的 logo + 系统标题 -->
+-        <div class="relative flex items-center text-white">
+-          <img alt="" class="mr-10px h-48px w-48px" src="@/assets/imgs/logo.png" />
+-          <span class="text-20px font-bold">{{ underlineToHump(appStore.getTitle) }}</span>
+-        </div>
+-        <!-- 左边的背景图 + 欢迎语 -->
+-        <div class="h-[calc(100%-60px)] flex items-center justify-center">
+-          <TransitionGroup
+-            appear
+-            enter-active-class="animate__animated animate__bounceInLeft"
+-            tag="div"
+-          >
+-            <img key="1" alt="" class="w-350px" src="@/assets/svgs/login-box-bg.svg" />
+-            <div key="2" class="text-3xl text-white">{{ t('login.welcome') }}</div>
+-            <div key="3" class="mt-5 text-14px font-normal text-white">
+-              {{ t('login.message') }}
+-            </div>
+-          </TransitionGroup>
+-        </div>
++  <div class="work-login">
++    <section class="login-brand" :style="loginStyle">
++      <div class="brand-heading"><img :src="brand.logoUrl" :alt="brand.name" /><strong>{{ brand.name }}</strong></div>
++      <div class="brand-copy"><span>ENTERPRISE WORKSPACE</span><h1>{{ brand.tagline }}</h1><p>{{ brand.description }}</p>
++        <div class="brand-capabilities"><span>客户经营</span><span>协同办公</span><span>经营分析</span></div>
+       </div>
+-      <div
+-        class="relative flex-1 p-30px dark:bg-[var(--login-bg-color)] lt-sm:p-10px overflow-x-hidden overflow-y-auto"
+-      >
+-        <!-- 右上角的主题、语言选择 -->
+-        <div
+-          class="flex items-center justify-between at-2xl:justify-end at-xl:justify-end"
+-          style="color: var(--el-text-color-primary)"
+-        >
+-          <div class="flex items-center at-2xl:hidden at-xl:hidden">
+-            <img alt="" class="mr-10px h-48px w-48px" src="@/assets/imgs/logo.png" />
+-            <span class="text-20px font-bold">{{ underlineToHump(appStore.getTitle) }}</span>
+-          </div>
+-          <div class="flex items-center justify-end space-x-10px h-48px">
+-            <ThemeSwitch />
+-            <LocaleDropdown />
+-          </div>
+-        </div>
+-        <!-- 右边的登录界面 -->
+-        <Transition appear enter-active-class="animate__animated animate__bounceInRight">
+-          <div
+-            class="m-auto h-[calc(100%-60px)] w-[100%] flex items-center at-2xl:max-w-500px at-lg:max-w-500px at-md:max-w-500px at-xl:max-w-500px"
+-          >
+-            <!-- 账号登录 -->
+-            <LoginForm class="m-auto h-auto p-20px lt-xl:(rounded-3xl light:bg-white)" />
+-            <!-- 手机登录 -->
+-            <MobileForm class="m-auto h-auto p-20px lt-xl:(rounded-3xl light:bg-white)" />
+-            <!-- 二维码登录 -->
+-            <QrCodeForm class="m-auto h-auto p-20px lt-xl:(rounded-3xl light:bg-white)" />
+-            <!-- 注册 -->
+-            <RegisterForm class="m-auto h-auto p-20px lt-xl:(rounded-3xl light:bg-white)" />
+-            <!-- 三方登录 -->
+-            <SSOLoginVue class="m-auto h-auto p-20px lt-xl:(rounded-3xl light:bg-white)" />
+-            <!-- 忘记密码 -->
+-            <ForgetPasswordForm class="m-auto h-auto p-20px lt-xl:(rounded-3xl light:bg-white)" />
+-          </div>
+-        </Transition>
++      <small>© {{ new Date().getFullYear() }} {{ brand.copyright || brand.company }}</small>
++    </section>
++    <section class="login-content">
++      <div class="mobile-brand"><img :src="brand.logoUrl" :alt="brand.name" />{{ brand.name }}</div>
++      <div class="login-form-shell">
++        <h2>{{ brand.loginTitle }}</h2><p class="login-description">使用企业账号，开始今天的工作</p>
++        <LoginForm />
++        <MobileForm /><QrCodeForm /><RegisterForm /><SSOLoginVue /><ForgetPasswordForm />
++        <p class="demo-notice">当前为演示环境 · 业务数据均为虚构</p>
+       </div>
+-    </div>
++    </section>
+   </div>
+ </template>
+-<script lang="ts" setup>
+-import { underlineToHump } from '@/utils'
+-
+-import { useDesign } from '@/hooks/web/useDesign'
+-import { useAppStore } from '@/store/modules/app'
+-import { ThemeSwitch } from '@/layout/components/ThemeSwitch'
+-import { LocaleDropdown } from '@/layout/components/LocaleDropdown'
+-
+-import {
+-  LoginForm,
+-  MobileForm,
+-  QrCodeForm,
+-  RegisterForm,
+-  SSOLoginVue,
+-  ForgetPasswordForm
+-} from './components'
+-
++<script setup lang="ts">
++import { brand } from '@/branding'
++import { LoginForm, MobileForm, QrCodeForm, RegisterForm, SSOLoginVue, ForgetPasswordForm } from './components'
+ defineOptions({ name: 'Login' })
+-
+-const { t } = useI18n()
+-const appStore = useAppStore()
+-const { getPrefixCls } = useDesign()
+-const prefixCls = getPrefixCls('login')
++const loginStyle = computed(() => ({
++  backgroundColor: brand.menuBackgroundColor,
++  backgroundImage: brand.loginBackgroundUrl ? `url("${brand.loginBackgroundUrl}")` : `linear-gradient(145deg, ${brand.menuBackgroundColor}, ${brand.primaryColor})`
++}))
+ </script>
+-
+-<style lang="scss" scoped>
+-$prefix-cls: #{$namespace}-login;
+-
+-.#{$prefix-cls} {
+-  overflow: auto;
+-
+-  &__left {
+-    &::before {
+-      position: absolute;
+-      top: 0;
+-      left: 0;
+-      z-index: -1;
+-      width: 100%;
+-      height: 100%;
+-      background-image: url('@/assets/svgs/login-bg.svg');
+-      background-position: center;
+-      background-repeat: no-repeat;
+-      content: '';
+-    }
+-  }
++<style scoped>
++.work-login { min-height:100vh; display:grid; grid-template-columns:46% 54%; background:#f8fafc; }
++.login-brand { display:flex; flex-direction:column; padding:48px 56px; color:white; background-size:cover; background-position:center; }
++.brand-heading { display:flex; align-items:center; gap:14px; font-size:24px; }
++.brand-heading img { width:44px; height:44px; }
++.brand-copy { margin:auto 0; padding:60px 0; }
++.brand-copy>span { font-size:12px; letter-spacing:3px; opacity:.65; }
++.brand-copy h1 { font-size:38px; max-width:430px; font-weight:600; line-height:1.5; margin:24px 0; }
++.brand-copy p { font-size:16px; opacity:.7; line-height:1.8; }
++.brand-capabilities { display:flex; gap:12px; margin-top:40px; }
++.brand-capabilities span { border:1px solid #ffffff35; border-radius:6px; padding:8px 12px; font-size:13px; }
++.login-brand small { opacity:.55; }
++.login-content { display:flex; align-items:center; justify-content:center; padding:40px; }
++.login-form-shell { width:100%; max-width:400px; }
++.login-form-shell h2 { color:#14243c; font-size:29px; margin:0 0 12px; }
++.login-description { color:#64748b; margin-bottom:30px; }
++.demo-notice { text-align:center; font-size:12px; color:#94a3b8; margin-top:30px; }
++.mobile-brand { display:none; }
++.login-content :deep(.login-form .text-center) { display:none; }
++@media(max-width:850px) {
++  .work-login { display:block; }
++  .login-brand { display:none; }
++  .login-content { flex-direction:column; min-height:100vh; padding:28px; box-sizing:border-box; }
++  .mobile-brand { display:flex; align-items:center; gap:12px; font-size:22px; margin-bottom:42px; color:#14243c; }
++  .mobile-brand img { width:40px; height:40px; }
+ }
+-</style>
+-
+-<style lang="scss">
+-.dark .login-form {
+-  .el-divider__text {
+-    background-color: var(--login-bg-color);
+-  }
+-
+-  .el-card {
+-    background-color: var(--login-bg-color);
+-  }
+-}
+-</style>
++</style>
+\ No newline at end of file
+diff --git a/src/views/Login/SocialLogin.vue b/src/views/Login/SocialLogin.vue
+index ab6a934..a06f018 100644
+--- a/src/views/Login/SocialLogin.vue
++++ b/src/views/Login/SocialLogin.vue
+@@ -9,7 +9,7 @@
+       >
+         <!-- 左上角的 logo + 系统标题 -->
+         <div class="relative flex items-center text-white">
+-          <img alt="" class="mr-10px h-48px w-48px" src="@/assets/imgs/logo.png" />
++          <img alt="" class="mr-10px h-48px w-48px" :src="brand.logoUrl" />
+           <span class="text-20px font-bold">{{ underlineToHump(appStore.getTitle) }}</span>
+         </div>
+         <!-- 左边的背景图 + 欢迎语 -->
+@@ -35,7 +35,7 @@
+           class="flex items-center justify-between text-white at-2xl:justify-end at-xl:justify-end"
+         >
+           <div class="flex items-center at-2xl:hidden at-xl:hidden">
+-            <img alt="" class="mr-10px h-48px w-48px" src="@/assets/imgs/logo.png" />
++            <img alt="" class="mr-10px h-48px w-48px" :src="brand.logoUrl" />
+             <span class="text-20px font-bold">{{ underlineToHump(appStore.getTitle) }}</span>
+           </div>
+           <div class="flex items-center justify-end space-x-10px h-48px">
+@@ -151,6 +151,7 @@
+ </template>
+ 
+ <script lang="ts" setup>
++import { brand } from '@/branding'
+ import { underlineToHump } from '@/utils'
+ import { clearSocialCallback, getSocialCallback } from '@/utils/social'
+ 
+@@ -200,7 +201,7 @@ const loginData = reactive({
+   captchaEnable: import.meta.env.VITE_APP_CAPTCHA_ENABLE !== 'false',
+   tenantEnable: import.meta.env.VITE_APP_TENANT_ENABLE !== 'false',
+   loginForm: {
+-    tenantName: '芋道源码',
++    tenantName: import.meta.env.VITE_APP_DEFAULT_LOGIN_TENANT || '',
+     username: 'admin',
+     password: 'admin123',
+     captchaVerification: '',
+diff --git a/src/views/Login/components/LoginForm.vue b/src/views/Login/components/LoginForm.vue
+index 7f7caf0..3f36815 100644
+--- a/src/views/Login/components/LoginForm.vue
++++ b/src/views/Login/components/LoginForm.vue
+@@ -11,12 +11,7 @@
+   >
+     <el-row class="mx-[-10px]">
+       <el-col :span="24" class="px-10px">
+-        <el-form-item>
+-          <LoginFormTitle class="w-full" />
+-        </el-form-item>
+-      </el-col>
+-      <el-col :span="24" class="px-10px">
+-        <el-form-item v-if="loginData.tenantEnable === 'true'" prop="tenantName">
++        <el-form-item v-if="loginData.tenantEnable === 'true'" prop="tenantName" label="企业名称">
+           <el-input
+             v-model="loginData.loginForm.tenantName"
+             :placeholder="t('login.tenantNamePlaceholder')"
+@@ -27,7 +22,7 @@
+         </el-form-item>
+       </el-col>
+       <el-col :span="24" class="px-10px">
+-        <el-form-item prop="username">
++        <el-form-item prop="username" label="账号">
+           <el-input
+             v-model="loginData.loginForm.username"
+             :placeholder="t('login.usernamePlaceholder')"
+@@ -36,7 +31,7 @@
+         </el-form-item>
+       </el-col>
+       <el-col :span="24" class="px-10px">
+-        <el-form-item prop="password">
++        <el-form-item prop="password" label="密码">
+           <el-input
+             v-model="loginData.loginForm.password"
+             :placeholder="t('login.passwordPlaceholder')"
+@@ -59,9 +54,9 @@
+               <el-link
+                 class="float-right"
+                 type="primary"
+-                @click="setLoginState(LoginStateEnum.RESET_PASSWORD)"
++                @click="showPasswordHelp"
+               >
+-                {{ t('login.forgetPassword') }}
++                联系管理员
+               </el-link>
+             </el-col>
+           </el-row>
+@@ -82,70 +77,16 @@
+         mode="pop"
+         @success="handleLogin"
+       />
+-      <el-col :span="24" class="px-10px">
+-        <el-form-item>
+-          <el-row :gutter="5" justify="space-between" style="width: 100%">
+-            <el-col :span="8">
+-              <el-button class="w-full" @click="setLoginState(LoginStateEnum.MOBILE)">
+-                {{ t('login.btnMobile') }}
+-              </el-button>
+-            </el-col>
+-            <el-col :span="8">
+-              <el-button class="w-full" @click="handleQrcodeLogin">
+-                {{ t('login.btnQRCode') }}
+-              </el-button>
+-            </el-col>
+-            <el-col :span="8">
+-              <el-button class="w-full" @click="setLoginState(LoginStateEnum.REGISTER)">
+-                {{ t('login.btnRegister') }}
+-              </el-button>
+-            </el-col>
+-          </el-row>
+-        </el-form-item>
+-      </el-col>
+-      <el-divider content-position="center">{{ t('login.otherLogin') }}</el-divider>
+-      <el-col :span="24" class="px-10px">
+-        <el-form-item>
+-          <div class="w-full flex justify-between">
+-            <Icon
+-              v-for="(item, key) in socialList"
+-              :key="key"
+-              :icon="item.icon"
+-              :size="30"
+-              class="anticon cursor-pointer"
+-              color="#999"
+-              @click="doSocialLogin(item.type)"
+-            />
+-          </div>
+-        </el-form-item>
+-      </el-col>
+-      <el-divider content-position="center">萌新必读</el-divider>
+-      <el-col :span="24" class="px-10px">
+-        <el-form-item>
+-          <div class="w-full flex justify-between">
+-            <el-link href="https://doc.iocoder.cn/" target="_blank">📚开发指南</el-link>
+-            <el-link href="https://doc.iocoder.cn/video/" target="_blank">🔥视频教程</el-link>
+-            <el-link href="https://www.iocoder.cn/Interview/good-collection/" target="_blank">
+-              ⚡面试手册
+-            </el-link>
+-            <el-link href="http://static.yudao.iocoder.cn/mp/Aix9975.jpeg" target="_blank">
+-              🤝外包咨询
+-            </el-link>
+-          </div>
+-        </el-form-item>
+-      </el-col>
+     </el-row>
+   </el-form>
+ </template>
+ <script lang="ts" setup>
+ import { ElLoading } from 'element-plus'
+-import LoginFormTitle from './LoginFormTitle.vue'
+ import type { RouteLocationNormalizedLoaded } from 'vue-router'
+ 
+ import { useIcon } from '@/hooks/web/useIcon'
+ 
+ import * as authUtil from '@/utils/auth'
+-import { buildSocialRedirectUri } from '@/utils/social'
+ import { usePermissionStore } from '@/store/modules/permission'
+ import * as LoginApi from '@/api/login'
+ import { LoginStateEnum, useFormValid, useLoginState } from './useLogin'
+@@ -153,14 +94,15 @@ import { LoginStateEnum, useFormValid, useLoginState } from './useLogin'
+ defineOptions({ name: 'LoginForm' })
+ 
+ const { t } = useI18n()
+-const message = useMessage()
+ const iconHouse = useIcon({ icon: 'ep:house' })
+ const iconAvatar = useIcon({ icon: 'ep:avatar' })
+ const iconLock = useIcon({ icon: 'ep:lock' })
+ const formLogin = ref()
+ const { validForm } = useFormValid(formLogin)
+-const { setLoginState, getLoginState } = useLoginState()
+-const { currentRoute, push, resolve } = useRouter()
++const { getLoginState } = useLoginState()
++const message = useMessage()
++const showPasswordHelp = () => message.info('请联系本企业管理员，在用户管理中重置密码')
++const { currentRoute, push } = useRouter()
+ const permissionStore = usePermissionStore()
+ const redirect = ref<string>('')
+ const loginLoading = ref(false)
+@@ -183,17 +125,10 @@ const loginData = reactive({
+     username: import.meta.env.VITE_APP_DEFAULT_LOGIN_USERNAME || '',
+     password: import.meta.env.VITE_APP_DEFAULT_LOGIN_PASSWORD || '',
+     captchaVerification: '',
+-    rememberMe: true // 默认记录我。如果不需要，可手动修改
++    rememberMe: false // 默认记录我。如果不需要，可手动修改
+   }
+ })
+ 
+-const socialList = [
+-  { icon: 'ant-design:wechat-filled', type: 30 },
+-  { icon: 'ant-design:dingtalk-circle-filled', type: 20 },
+-  { icon: 'ant-design:github-filled', type: 0 },
+-  { icon: 'ant-design:alipay-circle-filled', type: 0 }
+-]
+-
+ // 获取验证码
+ const getCode = async () => {
+   // 情况一，未开启：则直接登录
+@@ -212,11 +147,6 @@ const getTenantId = async () => {
+     authUtil.setTenantId(res)
+   }
+ }
+-// 扫码登录与账号登录一样，先确定租户。
+-const handleQrcodeLogin = async () => {
+-  await getTenantId()
+-  setLoginState(LoginStateEnum.QR_CODE)
+-}
+ // 记住我
+ const getLoginFormCache = () => {
+   const loginForm = authUtil.getLoginForm()
+@@ -283,41 +213,6 @@ const handleLogin = async (params: any) => {
+   }
+ }
+ 
+-// 社交登录
+-const doSocialLogin = async (type: number) => {
+-  if (type === 0) {
+-    message.error('此方式未配置')
+-  } else {
+-    loginLoading.value = true
+-    if (loginData.tenantEnable === 'true') {
+-      // 尝试先通过 tenantName 获取租户
+-      await getTenantId()
+-      // 如果获取不到，则需要弹出提示，进行处理
+-      if (!authUtil.getTenantId()) {
+-        try {
+-          const data = await message.prompt('请输入租户名称', t('common.reminder'))
+-          if (data?.action !== 'confirm') throw 'cancel'
+-          const res = await LoginApi.getTenantIdByName(data.value)
+-          authUtil.setTenantId(res)
+-        } catch (error) {
+-          if (error === 'cancel') return
+-        } finally {
+-          loginLoading.value = false
+-        }
+-      }
+-    }
+-    // 计算 redirectUri
+-    // 注意: type、redirect 需要先 encode 一次，否则钉钉回调会丢失。
+-    // 配合 social-login.vue#getUrlValue() 使用
+-    const redirectUri = buildSocialRedirectUri(resolve('/social-login').href, {
+-      type,
+-      redirect: redirect.value || '/'
+-    })
+-
+-    // 进行跳转
+-    window.location.href = await LoginApi.socialAuthRedirect(type, encodeURIComponent(redirectUri))
+-  }
+-}
+ watch(
+   () => currentRoute.value,
+   (route: RouteLocationNormalizedLoaded) => {
+diff --git a/src/views/Login/components/MobileForm.vue b/src/views/Login/components/MobileForm.vue
+index e27ef86..5c79cce 100644
+--- a/src/views/Login/components/MobileForm.vue
++++ b/src/views/Login/components/MobileForm.vue
+@@ -126,7 +126,7 @@ const loginData = reactive({
+   },
+   loginForm: {
+     uuid: '',
+-    tenantName: '芋道源码',
++    tenantName: import.meta.env.VITE_APP_DEFAULT_LOGIN_TENANT || '',
+     mobileNumber: '',
+     code: ''
+   }
+diff --git a/src/views/Login/components/QrCodeForm.vue b/src/views/Login/components/QrCodeForm.vue
+index 66ef773..ea24f1e 100644
+--- a/src/views/Login/components/QrCodeForm.vue
++++ b/src/views/Login/components/QrCodeForm.vue
+@@ -8,7 +8,7 @@
+         <Qrcode
+           v-if="qrcode"
+           :text="qrcode.qrContent"
+-          :logo="logoImg"
++          :logo="brand.logoUrl"
+           :disabled="!!error"
+           disabled-text="请刷新二维码"
+         />
+@@ -25,7 +25,7 @@
+   </el-row>
+ </template>
+ <script lang="ts" setup>
+-import logoImg from '@/assets/imgs/logo.png'
++import { brand } from '@/branding'
+ import * as LoginApi from '@/api/login'
+ import { AuthQrcodeStatusEnum } from '@/api/login'
+ import type { AuthQrcodeCreateRespVO } from '@/api/login'
+diff --git a/src/views/ai/chat/index/components/conversation/ConversationList.vue b/src/views/ai/chat/index/components/conversation/ConversationList.vue
+index a0d2f13..a7b5d26 100644
+--- a/src/views/ai/chat/index/components/conversation/ConversationList.vue
++++ b/src/views/ai/chat/index/components/conversation/ConversationList.vue
+@@ -134,6 +134,7 @@
+ </template>
+ 
+ <script setup lang="ts">
++import { ElMessageBox, ElMessage } from 'element-plus'
+ import { parseId } from '@/utils/id'
+ 
+ import { ChatConversationApi, ChatConversationVO } from '@/api/ai/chat/conversation'
+diff --git a/src/views/ai1/skill/file/SkillFileTree.vue b/src/views/ai1/skill/file/SkillFileTree.vue
+index b7edae9..9765f45 100644
+--- a/src/views/ai1/skill/file/SkillFileTree.vue
++++ b/src/views/ai1/skill/file/SkillFileTree.vue
+@@ -71,6 +71,7 @@
+   </div>
+ </template>
+ <script setup lang="ts">
++import { ElMessageBox } from 'element-plus'
+ import type { AllowDropFunction, AllowDropType, NodeDropType, TreeInstance } from 'element-plus'
+ import { checkPermi } from '@/utils/permission'
+ import { DICT_TYPE, getDictLabel } from '@/utils/dict'
+diff --git a/src/views/bpm/oa/leave/index.vue b/src/views/bpm/oa/leave/index.vue
+index c021c5b..4aea60d 100644
+--- a/src/views/bpm/oa/leave/index.vue
++++ b/src/views/bpm/oa/leave/index.vue
+@@ -162,6 +162,7 @@
+   </ContentWrap>
+ </template>
+ <script lang="ts" setup>
++import { ElMessageBox } from 'element-plus'
+ import { BpmProcessInstanceStatus } from '@/utils/constants'
+ import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
+ import { dateFormatter } from '@/utils/formatTime'
+diff --git a/src/views/crm/business/index.vue b/src/views/crm/business/index.vue
+index bc7a8f1..8354ea2 100644
+--- a/src/views/crm/business/index.vue
++++ b/src/views/crm/business/index.vue
+@@ -133,8 +133,9 @@
+         prop="statusName"
+         width="120"
+       />
+-      <el-table-column align="center" fixed="right" label="操作" width="130px">
++      <el-table-column align="center" fixed="right" label="操作" width="230px">
+         <template #default="scope">
++          <el-button v-hasPermi="['work:sales:convert']" link type="primary" @click="handleConvert(scope.row.id)">转为订单</el-button>
+           <el-button
+             v-hasPermi="['crm:business:update']"
+             link
+@@ -171,6 +172,7 @@
+ import { dateFormatter } from '@/utils/formatTime'
+ import download from '@/utils/download'
+ import * as BusinessApi from '@/api/crm/business'
++import { convertBusiness } from '@/api/work'
+ import BusinessForm from './BusinessForm.vue'
+ import { erpPriceTableColumnFormatter } from '@/utils'
+ import { TabsPaneContext } from 'element-plus'
+@@ -243,6 +245,13 @@ const openForm = (type: string, id?: number) => {
+   formRef.value.open(type, id)
+ }
+ 
++const handleConvert = async (id: number) => {
++  await message.confirm('将根据商机产品与价格创建销售订单，是否继续？')
++  await convertBusiness(id)
++  message.success('订单已创建，可在销售订单中查看')
++  await push('/erp/sale/order')
++}
++
+ /** 删除按钮操作 */
+ const handleDelete = async (id: number) => {
+   try {
+diff --git a/src/views/iot/alert/record/index.vue b/src/views/iot/alert/record/index.vue
+index e0bef5c..e912d38 100644
+--- a/src/views/iot/alert/record/index.vue
++++ b/src/views/iot/alert/record/index.vue
+@@ -188,6 +188,7 @@
+ </template>
+ 
+ <script setup lang="ts">
++import { ElMessageBox } from 'element-plus'
+ import { dateFormatter } from '@/utils/formatTime'
+ import { AlertRecordApi, AlertRecord } from '@/api/iot/alert/record'
+ import { AlertConfigApi, AlertConfig } from '@/api/iot/alert/config'
+diff --git a/src/views/mes/wm/barcode/components/PrinterLabel.vue b/src/views/mes/wm/barcode/components/PrinterLabel.vue
+index f00f372..2322194 100644
+--- a/src/views/mes/wm/barcode/components/PrinterLabel.vue
++++ b/src/views/mes/wm/barcode/components/PrinterLabel.vue
+@@ -4,6 +4,7 @@
+   </el-button>
+ </template>
+ <script lang="ts" setup>
++import { ElMessage } from 'element-plus'
+ // TODO @芋艿：后续实现。对接 HiPrint 打印插件 + UReport 报表模板，实现标签打印功能
+ 
+ defineOptions({ name: 'PrinterLabel' })
+diff --git a/src/views/mes/wm/barcode/config/BarcodeConfigForm.vue b/src/views/mes/wm/barcode/config/BarcodeConfigForm.vue
+index 41c87ec..7da9717 100644
+--- a/src/views/mes/wm/barcode/config/BarcodeConfigForm.vue
++++ b/src/views/mes/wm/barcode/config/BarcodeConfigForm.vue
+@@ -81,6 +81,7 @@
+ </template>
+ 
+ <script setup lang="ts">
++import { ElMessage } from 'element-plus'
+ import { getIntDictOptions, DICT_TYPE } from '@/utils/dict'
+ import {
+   WmBarcodeConfigApi as BarcodeConfigApi,
+diff --git a/src/views/mes/wm/warehouse/location/LocationForm.vue b/src/views/mes/wm/warehouse/location/LocationForm.vue
+index 9050629..ff80d88 100644
+--- a/src/views/mes/wm/warehouse/location/LocationForm.vue
++++ b/src/views/mes/wm/warehouse/location/LocationForm.vue
+@@ -111,6 +111,7 @@
+ </template>
+ 
+ <script setup lang="ts">
++import { ElMessageBox } from 'element-plus'
+ import { WmWarehouseApi, WmWarehouseVO } from '@/api/mes/wm/warehouse'
+ import { WmWarehouseLocationApi, WmWarehouseLocationVO } from '@/api/mes/wm/warehouse/location'
+ import { AutoCodeRecordApi } from '@/api/mes/md/autocode/record'
+diff --git a/src/views/pms/kb/document/KnowledgeLibrarySidebar.vue b/src/views/pms/kb/document/KnowledgeLibrarySidebar.vue
+index 7d3956a..c98f5db 100644
+--- a/src/views/pms/kb/document/KnowledgeLibrarySidebar.vue
++++ b/src/views/pms/kb/document/KnowledgeLibrarySidebar.vue
+@@ -137,6 +137,7 @@
+ </template>
+ 
+ <script lang="ts" setup>
++import { ElTree } from 'element-plus'
+ import {
+   getKnowledgeTreeNodeIcon,
+   type KnowledgeContentView,
+diff --git a/src/views/work/brand/index.vue b/src/views/work/brand/index.vue
+new file mode 100644
+index 0000000..a97bd6e
+--- /dev/null
++++ b/src/views/work/brand/index.vue
+@@ -0,0 +1,162 @@
++<template>
++  <div class="brand-page">
++    <ContentWrap :title="brandText('品牌管理')" message="配置会对当前部署的所有用户生效。企业名称、图标与页面标题可通过品牌包统一切换。">
++      <div class="brand-actions">
++        <el-select v-model="presetId" placeholder="选择品牌模板" style="width: 240px">
++          <el-option v-for="preset in presets" :key="preset.id" :label="preset.name" :value="preset.id" />
++        </el-select>
++        <el-button type="primary" :loading="saving" @click="usePreset">一键应用品牌</el-button>
++        <el-button @click="exportConfig">导出品牌包</el-button>
++        <el-button @click="exportTitles">导出标题清单</el-button>
++        <el-button @click="importInput?.click()">导入品牌包</el-button>
++        <input ref="importInput" hidden type="file" accept="application/json,.json" @change="importConfig" />
++      </div>
++    </ContentWrap>
++    <div class="brand-grid">
++      <ContentWrap title="品牌配置">
++        <el-form label-position="top" class="brand-form">
++          <el-form-item label="平台名称"><el-input v-model="draft.name" maxlength="60" /></el-form-item>
++          <el-form-item label="品牌简称"><el-input v-model="draft.shortName" maxlength="20" /></el-form-item>
++          <el-form-item label="企业名称"><el-input v-model="draft.company" /></el-form-item>
++          <el-form-item label="登录标题"><el-input v-model="draft.loginTitle" /></el-form-item>
++          <el-form-item label="品牌标语"><el-input v-model="draft.tagline" /></el-form-item>
++          <el-form-item label="版权署名"><el-input v-model="draft.copyright" /></el-form-item>
++          <el-form-item label="平台说明" class="wide"><el-input v-model="draft.description" /></el-form-item>
++          <el-form-item label="主题色"><el-color-picker v-model="draft.primaryColor" /><el-input v-model="draft.primaryColor" /></el-form-item>
++          <el-form-item label="菜单背景色"><el-color-picker v-model="draft.menuBackgroundColor" /><el-input v-model="draft.menuBackgroundColor" /></el-form-item>
++          <el-form-item label="Logo" class="wide">
++            <el-input v-model="draft.logoUrl" />
++            <el-button @click="uploadTarget='logoUrl'; imageInput?.click()">上传 Logo</el-button>
++          </el-form-item>
++          <el-form-item label="浏览器图标" class="wide">
++            <el-input v-model="draft.faviconUrl" />
++            <el-button @click="draft.faviconUrl=draft.logoUrl">使用 Logo</el-button>
++          </el-form-item>
++          <el-form-item label="默认头像" class="wide">
++            <el-input v-model="draft.avatarUrl" />
++            <el-button @click="uploadTarget='avatarUrl'; imageInput?.click()">上传头像</el-button>
++          </el-form-item>
++          <el-form-item label="登录背景图" class="wide">
++            <el-input v-model="draft.loginBackgroundUrl" placeholder="留空使用主题背景" />
++            <el-button @click="uploadTarget='loginBackgroundUrl'; imageInput?.click()">上传背景</el-button>
++          </el-form-item>
++          <input ref="imageInput" hidden type="file" accept="image/png,image/jpeg" @change="uploadImage" />
++          <el-form-item label="帮助链接（选填）" class="wide"><el-input v-model="draft.supportUrl" placeholder="https://" /></el-form-item>
++          <el-form-item label="标题替换（原标题 → 企业用语）" class="wide">
++            <el-input v-model="titlesJson" type="textarea" :rows="7" spellcheck="false" />
++          </el-form-item>
++          <el-form-item label="图标替换（原图标 → 新图标）" class="wide">
++            <el-input v-model="iconsJson" type="textarea" :rows="4" placeholder='{"ep:home-filled":"ep:office-building"}' spellcheck="false" />
++          </el-form-item>
++          <el-form-item class="wide"><el-button type="primary" :loading="saving" @click="save">保存并全站应用</el-button><el-button @click="resetDraft(brand)">还原未保存修改</el-button></el-form-item>
++        </el-form>
++      </ContentWrap>
++      <ContentWrap title="品牌预览">
++        <div class="brand-preview" :style="{ background: draft.menuBackgroundColor }">
++          <img :src="draft.logoUrl" :alt="draft.name" />
++          <h2>{{ draft.name }}</h2><p>{{ draft.tagline }}</p>
++          <div class="preview-card"><h3>{{ draft.loginTitle }}</h3><p>{{ draft.description }}</p>
++            <button :style="{background: draft.primaryColor}">进入工作台</button></div>
++          <small>© {{ new Date().getFullYear() }} {{ draft.copyright }}</small>
++        </div>
++        <p class="brand-note">保存后统一更新登录页、浏览器标题、Logo、默认头像、菜单与常用页面标题、图标和主题色。已打开的其他页面会自动同步。</p>
++      </ContentWrap>
++    </div>
++  </div>
++</template>
++<script setup lang="ts">
++import { brand, applyBrand, brandText, type BrandConfig } from '@/branding'
++import { getBrandPresets, saveBrand, uploadBrandImage } from '@/api/work'
++defineOptions({ name: 'WorkBrand' })
++const message = useMessage()
++const draft = reactive<BrandConfig>(JSON.parse(JSON.stringify(brand)))
++const presets = ref<BrandConfig[]>([])
++const presetId = ref('work')
++const saving = ref(false)
++const titlesJson = ref('')
++const iconsJson = ref('')
++const importInput = ref<HTMLInputElement>()
++const imageInput = ref<HTMLInputElement>()
++const uploadTarget = ref<'logoUrl' | 'avatarUrl' | 'loginBackgroundUrl'>('logoUrl')
++const resetDraft = (config: BrandConfig) => {
++  Object.assign(draft, JSON.parse(JSON.stringify(config)))
++  titlesJson.value = JSON.stringify(config.titles, null, 2)
++  iconsJson.value = JSON.stringify(config.icons, null, 2)
++}
++resetDraft(brand)
++const persist = async (config: BrandConfig) => {
++  saving.value = true
++  try {
++    const next = await saveBrand(config)
++    applyBrand(next)
++    resetDraft(next)
++    message.success('品牌已全站更新')
++  } catch {
++    // The API interceptor already displays the server's validation/conflict message.
++  } finally { saving.value = false }
++}
++const save = async () => {
++  let titles: Record<string, string>, icons: Record<string, string>
++  try { titles = JSON.parse(titlesJson.value); icons = JSON.parse(iconsJson.value) }
++  catch { message.error('标题或图标配置不是有效的 JSON'); return }
++  await persist({ ...draft, titles, icons })
++}
++const usePreset = async () => {
++  const preset = presets.value.find(item => item.id === presetId.value)
++  if (preset) await persist({ ...preset, revision: brand.revision })
++}
++const exportConfig = () => {
++  const blob = new Blob([JSON.stringify(brand, null, 2)], { type: 'application/json' })
++  const link = document.createElement('a')
++  link.href = URL.createObjectURL(blob); link.download = `${brand.id}-brand.json`; link.click()
++  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
++}
++const exportTitles = async () => {
++  const response = await fetch('/brand-text-catalog.json')
++  if (!response.ok) { message.error('请在构建后的演示环境导出标题清单'); return }
++  const link = document.createElement('a')
++  link.href = URL.createObjectURL(await response.blob())
++  link.download = 'brand-titles.json'
++  link.click()
++  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
++}
++const importConfig = async (event: Event) => {
++  const input = event.target as HTMLInputElement
++  const file = input.files?.[0]
++  if (!file) return
++  if (file.size > 256 * 1024) { message.error('品牌包不能超过 256 KB'); return }
++  try {
++    const config = JSON.parse(await file.text()) as BrandConfig
++    if (config.schemaVersion !== 1 || !config.name) throw new Error()
++    resetDraft({ ...brand, ...config, revision: brand.revision })
++    message.success('已载入品牌包，检查后保存即可应用')
++  } catch { message.error('品牌包格式不正确') }
++  input.value = ''
++}
++const uploadImage = async (event: Event) => {
++  const input = event.target as HTMLInputElement
++  const file = input.files?.[0]
++  if (!file) return
++  if (file.size > 2 * 1024 * 1024) { message.error('图片不能超过 2 MB'); return }
++  draft[uploadTarget.value] = await uploadBrandImage(file)
++  input.value = ''
++}
++onMounted(async () => { presets.value = await getBrandPresets() })
++</script>
++<style scoped>
++.brand-actions { display:flex; gap:12px; flex-wrap:wrap; }
++.brand-grid { display:grid; grid-template-columns:minmax(0, 1.5fr) minmax(280px, 1fr); gap:18px; align-items:start; }
++.brand-form { display:grid; grid-template-columns:1fr 1fr; gap:0 20px; padding:8px; }
++.wide { grid-column:1 / -1; }
++.brand-form :deep(.el-form-item__content) { gap:8px; }
++.brand-form :deep(.el-input) { flex:1; }
++.brand-preview { border-radius:10px; padding:36px 26px; color:white; text-align:center; }
++.brand-preview img { width:64px; height:64px; object-fit:contain; }
++.brand-preview h2 { margin:16px 0 10px; }
++.brand-preview p { opacity:.75; line-height:1.7; }
++.preview-card { background:white; color:#1e293b; padding:28px 16px; border-radius:8px; margin:30px 0; }
++.preview-card button { color:white; border:0; border-radius:6px; padding:12px 30px; }
++.brand-note { color:#64748b; font-size:13px; line-height:1.8; }
++@media(max-width:900px) { .brand-grid { grid-template-columns:1fr; } }
++@media(max-width:540px) { .brand-form { grid-template-columns:1fr; } }
++</style>
+diff --git a/src/views/work/home/index.vue b/src/views/work/home/index.vue
+new file mode 100644
+index 0000000..bfe2406
+--- /dev/null
++++ b/src/views/work/home/index.vue
+@@ -0,0 +1,97 @@
++<template>
++  <div v-loading="loading" class="work-home">
++    <section class="work-welcome">
++      <div><p class="eyebrow">{{ brand.company }} · 企业工作空间</p><h1>{{ brandText('工作台') }}</h1><p>{{ userStore.user.nickname }}，{{ brand.tagline }}</p></div>
++      <div class="welcome-side"><el-tag type="info" effect="plain">虚构演示数据</el-tag><span>{{ today }}</span><el-button @click="refresh"><Icon icon="ep:refresh" />刷新数据</el-button></div>
++    </section>
++    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="mb-16px" />
++    <section v-if="data" class="metric-grid">
++      <div v-for="item in metrics" :key="item.label" class="metric-card"><Icon :icon="item.icon" :size="23" :color="brand.primaryColor" /><span>{{ brandText(item.label) }}</span><strong>{{ item.value }}</strong><small>{{ item.note }}</small></div>
++    </section>
++    <ContentWrap title="快捷入口">
++      <div class="quick-grid"><button v-for="item in shortcuts" :key="item.path" @click="router.push(item.path)"><Icon :icon="item.icon" :size="22" /><span>{{ brandText(item.title) }}</span><Icon icon="ep:arrow-right" /></button></div>
++    </ContentWrap>
++    <div v-if="data" class="chart-grid">
++      <ContentWrap title="销售订单趋势"><Echart :options="trendOption" height="280px" /></ContentWrap>
++      <ContentWrap title="商机阶段分布"><Echart :options="pipelineOption" height="280px" /></ContentWrap>
++    </div>
++    <ContentWrap v-if="data" title="最近订单">
++      <el-table :data="data.recentOrders" stripe>
++        <el-table-column prop="no" label="订单编号" min-width="190" />
++        <el-table-column prop="customerName" label="客户" min-width="180" />
++        <el-table-column label="订单金额" min-width="120"><template #default="scope">{{ money(scope.row.totalPrice) }}</template></el-table-column>
++        <el-table-column label="状态" width="100"><template #default="scope"><el-tag :type="scope.row.status === 20 ? 'success' : 'warning'">{{ scope.row.status === 20 ? '已审核' : '未审核' }}</el-tag></template></el-table-column>
++      </el-table>
++      <p class="data-source">统计范围：{{ data.scope }} · 金额包含未审核订单，已审核金额单列 · 更新于 {{ data.generatedAt.replace('T', ' ').slice(0,19) }}</p>
++    </ContentWrap>
++  </div>
++</template>
++<script setup lang="ts">
++import { brand, brandText } from '@/branding'
++import { getDashboard, type Dashboard } from '@/api/work'
++import { useUserStore } from '@/store/modules/user'
++import { Echart } from '@/components/Echart'
++import type { EChartsOption } from 'echarts'
++import { hasPermission } from '@/directives/permission/hasPermi'
++defineOptions({ name: 'Index' })
++const router = useRouter()
++const userStore = useUserStore()
++const loading = ref(false)
++const error = ref('')
++const data = ref<Dashboard>()
++const today = new Intl.DateTimeFormat('zh-CN', { year:'numeric', month:'long', day:'numeric', weekday:'long' }).format(new Date())
++const money = (value: number) => new Intl.NumberFormat('zh-CN', { style:'currency', currency:'CNY', maximumFractionDigits:0 }).format(value)
++const metrics = computed(() => data.value ? [
++  { label:'客户总数', value:data.value.customers, note:'当前可见客户', icon:'ep:user-filled' },
++  { label:'在跟商机金额', value:money(data.value.opportunityAmount), note:`共 ${data.value.opportunities} 个商机`, icon:'ep:trend-charts' },
++  { label:'销售订单金额', value:money(data.value.orderAmount), note:`共 ${data.value.orders} 张订单`, icon:'ep:document' },
++  { label:'已审核订单金额', value:money(data.value.approvedAmount), note:'已通过审核的订单', icon:'ep:circle-check-filled' }
++] : [])
++const shortcuts = computed(() => [
++  { title:'客户管理', path:'/crm/customer', icon:'ep:user', permission:'crm:customer:query' },
++  { title:'商机管理', path:'/crm/business', icon:'ep:trend-charts', permission:'crm:business:query' },
++  { title:'销售订单', path:'/erp/sale/order', icon:'ep:document', permission:'erp:sale-order:query' },
++  { title:'产品信息', path:'/erp/product/product', icon:'ep:goods', permission:'erp:product:query' },
++  { title:'用户管理', path:'/system/user', icon:'ep:avatar', permission:'system:user:query' },
++  { title:'品牌管理', path:'/system/work-brand', icon:'ep:brush', permission:'work:brand:manage' }
++].filter(item => hasPermission([item.permission])))
++const trendOption = computed<EChartsOption>(() => ({
++  color:[brand.primaryColor], tooltip:{ trigger:'axis' }, grid:{ left:70,right:25,top:25,bottom:35 },
++  xAxis:{ type:'category', data:data.value?.trend.map(x => x.month) || [] },
++  yAxis:{ type:'value', axisLabel:{ formatter:(v:number) => v >= 10000 ? `${v/10000}万` : String(v) } },
++  series:[{ name:'订单金额',type:'bar',barMaxWidth:56,data:data.value?.trend.map(x => Number(x.amount)) || [],itemStyle:{ borderRadius:[5,5,0,0] } }]
++}))
++const pipelineOption = computed<EChartsOption>(() => ({
++  color:[brand.primaryColor,'#60a5fa','#38bdf8','#a5b4fc'], tooltip:{ trigger:'item' }, legend:{ bottom:0 },
++  series:[{ name:'商机数量',type:'pie',radius:['48%','73%'],center:['50%','45%'],label:{ show:true,formatter:'{b}: {c}' },data:data.value?.pipeline.map(x => ({ name:x.name,value:x.count })) || [] }]
++}))
++const refresh = async () => {
++  loading.value = true; error.value = ''
++  try { data.value = await getDashboard() }
++  catch { error.value = '经营数据读取失败，请稍后刷新' }
++  finally { loading.value = false }
++}
++onMounted(refresh)
++onActivated(refresh)
++</script>
++<style scoped>
++.work-welcome { display:flex; justify-content:space-between; gap:24px; align-items:center; padding:12px 4px 28px; }
++.work-welcome h1 { font-size:28px; font-weight:600; margin:8px 0; color:var(--el-text-color-primary); }
++.work-welcome p { color:var(--el-text-color-secondary); margin:0; font-size:14px; }
++.work-welcome .eyebrow { font-size:12px; letter-spacing:1px; }
++.welcome-side { display:flex; align-items:center; gap:16px; color:#64748b; font-size:13px; }
++.metric-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-bottom:20px; }
++.metric-card { background:var(--el-bg-color); border:1px solid var(--el-border-color-lighter); border-radius:8px; padding:22px; display:grid; grid-template-columns:1fr auto; gap:13px; }
++.metric-card>span { font-size:13px; color:var(--el-text-color-secondary); }
++.metric-card strong { grid-column:1 / -1; font-size:29px; font-weight:600; }
++.metric-card small { grid-column:1 / -1; color:var(--el-text-color-secondary); }
++.quick-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; }
++.quick-grid button { background:var(--el-fill-color-lighter); border:0; border-radius:6px; padding:18px 12px; display:flex; align-items:center; gap:12px; cursor:pointer; color:var(--el-text-color-primary); }
++.quick-grid button:hover { background:var(--el-color-primary-light-9); color:var(--el-color-primary); }
++.quick-grid button span { flex:1; text-align:left; }
++.chart-grid { display:grid; grid-template-columns:1.15fr 1fr; gap:18px; }
++.data-source { color:var(--el-text-color-placeholder); font-size:12px; margin:18px 0 2px; }
++@media(max-width:1200px) { .quick-grid { grid-template-columns:repeat(3,1fr); } .welcome-side { flex-wrap:wrap; justify-content:flex-end; } }
++@media(max-width:760px) { .metric-grid { grid-template-columns:repeat(2,1fr); } .chart-grid { grid-template-columns:1fr; } .work-welcome { align-items:flex-start; } .welcome-side>span { display:none; } .metric-card { padding:16px; } .metric-card strong { font-size:24px; } }
++@media(max-width:440px) { .quick-grid { grid-template-columns:repeat(2,1fr); } }
++</style>
+diff --git a/vite.config.ts b/vite.config.ts
+index ff25382..92ec630 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -35,6 +35,7 @@ export default ({command, mode}: ConfigEnv): UserConfig => {
+             port: env.VITE_PORT, // 端口号
+             host: "0.0.0.0",
+             open: env.VITE_OPEN === 'true',
++            proxy: { '/admin-api': 'http://127.0.0.1:48080', '/app-api': 'http://127.0.0.1:48080', '/branding': 'http://127.0.0.1:8080' },
+             // 本地跨域代理. 目前注释的原因：暂时没有用途，server 端已经支持跨域
+             // proxy: {
+             //   ['/admin-api']: {

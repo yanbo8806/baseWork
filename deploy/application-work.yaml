@@ -1,0 +1,69 @@
+server:
+  port: ${API_PORT:48080}
+
+spring:
+  boot:
+    admin:
+      client:
+        enabled: false
+  datasource:
+    druid:
+      stat-view-servlet:
+        enabled: false
+    dynamic:
+      datasource:
+        master:
+          url: jdbc:mysql://${DB_HOST:127.0.0.1}:${MYSQL_PORT:13306}/${MYSQL_DATABASE:work_workbench}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true&rewriteBatchedStatements=true
+          username: ${MYSQL_USER:work}
+          password: ${MYSQL_PASSWORD}
+        slave:
+          url: jdbc:mysql://${DB_HOST:127.0.0.1}:${MYSQL_PORT:13306}/${MYSQL_DATABASE:work_workbench}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true&rewriteBatchedStatements=true
+          username: ${MYSQL_USER:work}
+          password: ${MYSQL_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:16379}
+      password: ${REDIS_PASSWORD}
+  quartz:
+    auto-startup: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+yudao:
+  security:
+    mock-enable: false
+  captcha:
+    enable: false
+  demo: false
+  access-log:
+    enable: true
+  swagger:
+    title: Work工作台 API
+    description: 企业工作台统一接口
+  web:
+    admin-ui:
+      url: http://localhost:8080
+
+logging:
+  file:
+    name: ${WORK_LOG_FILE:.runtime/logs/work-api.log}
+  level:
+    cn.iocoder.yudao.module.system.dal.mysql: INFO
+    cn.iocoder.yudao.module.infra.dal.mysql: INFO
+    cn.iocoder.yudao.module.crm.dal.mysql: INFO
+    cn.iocoder.yudao.module.erp.dal.mysql: INFO
+    cn.iocoder.yudao.module.bpm.dal.mysql: INFO
+    cn.iocoder.yudao.framework.apilog.core.interceptor.ApiAccessLogInterceptor: WARN
+
+work:
+  brand:
+    directory: ${WORK_BRAND_DIR:branding}
+    admin-tenant-id: 1

@@ -1,0 +1,13 @@
+.env
+deploy/.env
+.runtime/
+node_modules/
+*.log
+*.local.json
+deploy/web/
+playwright-report/
+test-results/
+branding/current.json
+branding/history/
+branding/uploads/
+app/

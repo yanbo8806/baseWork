@@ -1,0 +1,459 @@
+diff --git a/pom.xml b/pom.xml
+index 285aa6e..da7eb8a 100644
+--- a/pom.xml
++++ b/pom.xml
+@@ -16,13 +16,13 @@
+         <module>yudao-module-system</module>
+         <module>yudao-module-infra</module>
+ <!--        <module>yudao-module-member</module>-->
+-<!--        <module>yudao-module-bpm</module>-->
++        <module>yudao-module-bpm</module>
+ <!--        <module>yudao-module-report</module>-->
+ <!--        <module>yudao-module-mp</module>-->
+ <!--        <module>yudao-module-pay</module>-->
+ <!--        <module>yudao-module-mall</module>-->
+-<!--        <module>yudao-module-crm</module>-->
+-<!--        <module>yudao-module-erp</module>-->
++        <module>yudao-module-crm</module>
++        <module>yudao-module-erp</module>
+ <!--        <module>yudao-module-iot</module>-->
+ <!--        <module>yudao-module-mes</module>-->
+ <!--        <module>yudao-module-wms</module>-->
+diff --git a/yudao-server/pom.xml b/yudao-server/pom.xml
+index 1a43548..ed20581 100644
+--- a/yudao-server/pom.xml
++++ b/yudao-server/pom.xml
+@@ -46,11 +46,11 @@
+ <!--            <version>${revision}</version>-->
+ <!--        </dependency>-->
+         <!-- 工作流 -->
+-<!--        <dependency>-->
+-<!--            <groupId>cn.iocoder.boot</groupId>-->
+-<!--            <artifactId>yudao-module-bpm</artifactId>-->
+-<!--            <version>${revision}</version>-->
+-<!--        </dependency>-->
++        <dependency>
++            <groupId>cn.iocoder.boot</groupId>
++            <artifactId>yudao-module-bpm</artifactId>
++            <version>${revision}</version>
++        </dependency>
+         <!-- 支付服务。默认注释，保证编译速度 -->
+ <!--        <dependency>-->
+ <!--            <groupId>cn.iocoder.boot</groupId>-->
+@@ -88,18 +88,18 @@
+ <!--        </dependency>-->
+ 
+         <!-- CRM 相关模块。默认注释，保证编译速度 -->
+-<!--        <dependency>-->
+-<!--            <groupId>cn.iocoder.boot</groupId>-->
+-<!--            <artifactId>yudao-module-crm</artifactId>-->
+-<!--            <version>${revision}</version>-->
+-<!--        </dependency>-->
++        <dependency>
++            <groupId>cn.iocoder.boot</groupId>
++            <artifactId>yudao-module-crm</artifactId>
++            <version>${revision}</version>
++        </dependency>
+ 
+         <!-- ERP 相关模块。默认注释，保证编译速度 -->
+-<!--        <dependency>-->
+-<!--            <groupId>cn.iocoder.boot</groupId>-->
+-<!--            <artifactId>yudao-module-erp</artifactId>-->
+-<!--            <version>${revision}</version>-->
+-<!--        </dependency>-->
++        <dependency>
++            <groupId>cn.iocoder.boot</groupId>
++            <artifactId>yudao-module-erp</artifactId>
++            <version>${revision}</version>
++        </dependency>
+ 
+         <!-- AI 大模型相关模块。默认注释，保证编译速度 -->
+ <!--        <dependency>-->
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/BrandController.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/BrandController.java
+new file mode 100644
+index 0000000..f0559e5
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/BrandController.java
+@@ -0,0 +1,63 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.framework.common.pojo.CommonResult;
++import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
++import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.node.ObjectNode;
++import jakarta.annotation.security.PermitAll;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.security.access.AccessDeniedException;
++import org.springframework.security.access.prepost.PreAuthorize;
++import org.springframework.web.bind.annotation.*;
++import org.springframework.web.multipart.MultipartFile;
++import java.io.IOException;
++import java.util.List;
++import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
++
++@RestController
++@RequestMapping("/admin-api/work/brand")
++public class BrandController {
++    private final BrandService service;
++    private final long adminTenant;
++    public BrandController(BrandService service, @Value("${work.brand.admin-tenant-id:1}") long adminTenant) {
++        this.service = service;
++        this.adminTenant = adminTenant;
++    }
++    @GetMapping("/public")
++    @PermitAll
++    @TenantIgnore
++    public CommonResult<ObjectNode> read() throws IOException { return success(service.read()); }
++
++    @GetMapping("/presets")
++    @PreAuthorize("@ss.hasRole('super_admin')")
++    public CommonResult<List<ObjectNode>> presets() throws IOException {
++        checkDeploymentAdmin();
++        return success(service.presets());
++    }
++
++    @PutMapping
++    @PreAuthorize("@ss.hasRole('super_admin')")
++    public CommonResult<ObjectNode> save(@RequestBody JsonNode config) throws IOException {
++        checkDeploymentAdmin();
++        return success(service.save(config));
++    }
++
++    @PostMapping("/upload")
++    @PreAuthorize("@ss.hasRole('super_admin')")
++    public CommonResult<String> upload(@RequestParam("file") MultipartFile file) throws IOException {
++        checkDeploymentAdmin();
++        return success(service.upload(file));
++    }
++
++    private void checkDeploymentAdmin() {
++        if (!Long.valueOf(adminTenant).equals(TenantContextHolder.getTenantId())) {
++            throw new AccessDeniedException("只有部署管理租户可修改全站品牌");
++        }
++    }
++
++    @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
++    public CommonResult<Object> invalid(RuntimeException e) {
++        return CommonResult.error(e instanceof IllegalStateException ? 409 : 400, e.getMessage());
++    }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/BrandService.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/BrandService.java
+new file mode 100644
+index 0000000..4e7cbaa
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/BrandService.java
+@@ -0,0 +1,142 @@
++package cn.iocoder.yudao.server.work;
++
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.fasterxml.jackson.databind.node.ObjectNode;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.stereotype.Service;
++import org.springframework.web.multipart.MultipartFile;
++
++import javax.imageio.ImageIO;
++import java.io.IOException;
++import java.nio.file.*;
++import java.nio.file.attribute.PosixFilePermissions;
++import java.util.*;
++
++/** Deployment-wide public branding. Contains no credentials or tenant business data. */
++@Service
++public class BrandService {
++    private final ObjectMapper mapper;
++    private final Path directory;
++    private static final Set<String> TEXT_FIELDS = Set.of("id", "name", "shortName", "company", "loginTitle",
++            "tagline", "description", "logoUrl", "faviconUrl", "avatarUrl", "loginBackgroundUrl", "primaryColor",
++            "menuBackgroundColor", "copyright", "supportUrl");
++
++    public BrandService(ObjectMapper mapper, @Value("${work.brand.directory:branding}") String directory) {
++        this.mapper = mapper;
++        this.directory = Path.of(directory).toAbsolutePath().normalize();
++    }
++
++    public synchronized ObjectNode read() throws IOException {
++        Path current = directory.resolve("current.json");
++        return validate(mapper.readTree(Files.readString(Files.exists(current) ? current : directory.resolve("presets/work.json"))));
++    }
++
++    public List<ObjectNode> presets() throws IOException {
++        List<ObjectNode> result = new ArrayList<>();
++        try (var files = Files.list(directory.resolve("presets"))) {
++            for (Path file : files.filter(p -> p.getFileName().toString().endsWith(".json")).sorted().toList()) {
++                result.add(validate(mapper.readTree(Files.readString(file))));
++            }
++        }
++        return result;
++    }
++
++    public synchronized ObjectNode save(JsonNode input) throws IOException {
++        ObjectNode config = validate(input);
++        ObjectNode previous = read();
++        if (config.path("revision").asLong() != previous.path("revision").asLong()) {
++            throw new IllegalStateException("品牌已被其他管理员修改，请刷新后重试");
++        }
++        config.put("revision", Math.max(System.currentTimeMillis(), previous.path("revision").asLong() + 1));
++        Files.createDirectories(directory.resolve("history"));
++        Files.writeString(directory.resolve("history/" + config.path("revision").asLong() + ".json"),
++                mapper.writerWithDefaultPrettyPrinter().writeValueAsString(previous), StandardOpenOption.CREATE_NEW);
++        Path temp = Files.createTempFile(directory, "brand-", ".tmp");
++        try {
++            Files.writeString(temp, mapper.writerWithDefaultPrettyPrinter().writeValueAsString(config));
++            // createTempFile defaults to 0600 on Linux; Nginx serves this public file as another user.
++            try {
++                Files.setPosixFilePermissions(temp, PosixFilePermissions.fromString("rw-r--r--"));
++            } catch (UnsupportedOperationException ignored) {
++                // Windows uses inherited ACLs instead of POSIX permissions.
++            }
++            try {
++                Files.move(temp, directory.resolve("current.json"), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
++            } catch (AtomicMoveNotSupportedException e) {
++                Files.move(temp, directory.resolve("current.json"), StandardCopyOption.REPLACE_EXISTING);
++            }
++        } finally {
++            Files.deleteIfExists(temp);
++        }
++        return config;
++    }
++
++    public String upload(MultipartFile file) throws IOException {
++        if (file.isEmpty() || file.getSize() > 2 * 1024 * 1024) {
++            throw new IllegalArgumentException("图片需小于 2 MB");
++        }
++        var img = ImageIO.read(file.getInputStream());
++        if (img == null || img.getWidth() > 4096 || img.getHeight() > 4096) {
++            throw new IllegalArgumentException("请选择有效的 PNG / JPEG 图片，尺寸不超过 4096 像素");
++        }
++        Path uploads = directory.resolve("uploads");
++        Files.createDirectories(uploads);
++        String filename = UUID.randomUUID() + ".png";
++        ImageIO.write(img, "png", uploads.resolve(filename).toFile());
++        return "/branding/uploads/" + filename;
++    }
++
++    private ObjectNode validate(JsonNode input) throws IOException {
++        if (input == null || !input.isObject() || mapper.writeValueAsBytes(input).length > 256 * 1024) {
++            throw new IllegalArgumentException("品牌配置必须为小于 256 KB 的 JSON 对象");
++        }
++        if (input.path("schemaVersion").asInt() != 1) throw new IllegalArgumentException("不支持的品牌配置版本");
++        ObjectNode result = mapper.createObjectNode().put("schemaVersion", 1);
++        for (String key : TEXT_FIELDS) {
++            JsonNode value = input.get(key);
++            if (value != null && !value.isTextual()) throw new IllegalArgumentException(key + " 必须为文本");
++            String text = value == null ? "" : value.asText().trim();
++            if (text.length() > 2048) throw new IllegalArgumentException(key + " 过长");
++            result.put(key, text);
++        }
++        if (result.path("name").asText().isBlank() || result.path("name").asText().length() > 60) {
++            throw new IllegalArgumentException("平台名称需为 1–60 个字符");
++        }
++        if (!result.path("id").asText().matches("[a-zA-Z0-9_-]{1,64}")) throw new IllegalArgumentException("品牌标识格式错误");
++        for (String color : List.of("primaryColor", "menuBackgroundColor")) {
++            if (!result.path(color).asText().matches("#[0-9a-fA-F]{6}")) throw new IllegalArgumentException("颜色需为六位十六进制格式");
++        }
++        for (String key : List.of("logoUrl", "faviconUrl", "avatarUrl", "loginBackgroundUrl")) {
++            String url = result.path(key).asText();
++            if (!url.isEmpty() && !url.matches("/branding/(assets|uploads)/[a-zA-Z0-9_-]+\\.(svg|png|jpg|jpeg|webp)")) {
++                throw new IllegalArgumentException(key + " 需使用已上传的本地品牌资源");
++            }
++        }
++        if (result.path("logoUrl").asText().isEmpty()) throw new IllegalArgumentException("请选择 Logo");
++        String support = result.path("supportUrl").asText();
++        if (!support.isEmpty() && !support.matches("https?://[^\\s]+")) throw new IllegalArgumentException("支持链接必须为 HTTP(S) 地址");
++        for (String key : List.of("titles", "translations", "icons")) {
++            JsonNode map = input.get(key);
++            ObjectNode clean = mapper.createObjectNode();
++            if (map != null) {
++                if (!map.isObject() || map.size() > 1000) throw new IllegalArgumentException(key + " 必须为键值对象，最多 1000 项");
++                var entries = map.fields();
++                while (entries.hasNext()) {
++                    var entry = entries.next();
++                    if (entry.getKey().length() > 200 || !entry.getValue().isTextual() || entry.getValue().asText().length() > 500
++                            || Set.of("__proto__", "prototype", "constructor").contains(entry.getKey())) {
++                        throw new IllegalArgumentException(key + " 包含无效项");
++                    }
++                    if (key.equals("icons") && !entry.getValue().asText().matches("[a-zA-Z0-9_-]+:[a-zA-Z0-9_-]+")) {
++                        throw new IllegalArgumentException("图标请使用 图标集:图标名 格式");
++                    }
++                    clean.put(entry.getKey(), entry.getValue().asText());
++                }
++            }
++            result.set(key, clean);
++        }
++        result.put("revision", input.path("revision").asLong(0));
++        return result;
++    }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkController.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkController.java
+new file mode 100644
+index 0000000..03d9800
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkController.java
+@@ -0,0 +1,37 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.framework.common.pojo.CommonResult;
++import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
++import jakarta.annotation.security.PermitAll;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.security.access.prepost.PreAuthorize;
++import org.springframework.web.bind.annotation.*;
++import java.util.Map;
++import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
++
++@RestController
++@RequestMapping("/admin-api/work")
++public class WorkController {
++    private final WorkSalesService sales;
++    private final JdbcTemplate jdbc;
++    public WorkController(WorkSalesService sales, JdbcTemplate jdbc) { this.sales=sales; this.jdbc=jdbc; }
++
++    @GetMapping("/health")
++    @PermitAll
++    @TenantIgnore
++    public CommonResult<String> health() {
++        jdbc.queryForObject("SELECT 1", Integer.class);
++        return success("UP");
++    }
++
++    @GetMapping("/dashboard")
++    @PreAuthorize("@ss.hasPermission('work:dashboard:query')")
++    public CommonResult<Map<String, Object>> dashboard() { return success(sales.dashboard()); }
++
++    @PostMapping("/sales/convert/{id}")
++    @PreAuthorize("@ss.hasPermission('work:sales:convert') && @ss.hasPermission('erp:sale-order:create')")
++    public CommonResult<Long> convert(@PathVariable("id") Long id) { return success(sales.convert(id)); }
++
++    @ExceptionHandler(IllegalArgumentException.class)
++    public CommonResult<Object> invalid(IllegalArgumentException e) { return CommonResult.error(400, e.getMessage()); }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkSalesService.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkSalesService.java
+new file mode 100644
+index 0000000..4186291
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkSalesService.java
+@@ -0,0 +1,122 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
++import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
++import cn.iocoder.yudao.module.crm.dal.dataobject.customer.CrmCustomerDO;
++import cn.iocoder.yudao.module.crm.enums.permission.CrmPermissionLevelEnum;
++import cn.iocoder.yudao.module.crm.service.business.CrmBusinessService;
++import cn.iocoder.yudao.module.crm.service.customer.CrmCustomerService;
++import cn.iocoder.yudao.module.crm.service.permission.CrmPermissionService;
++import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.customer.ErpCustomerSaveReqVO;
++import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderSaveReqVO;
++import cn.iocoder.yudao.module.erp.service.sale.ErpCustomerService;
++import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOrderService;
++import jakarta.annotation.Resource;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.security.access.AccessDeniedException;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++import java.math.BigDecimal;
++import java.time.LocalDateTime;
++import java.util.*;
++import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
++
++@Service
++public class WorkSalesService {
++    @Resource private JdbcTemplate jdbc;
++    @Resource private CrmBusinessService businessService;
++    @Resource private CrmCustomerService customerService;
++    @Resource private CrmPermissionService permissionService;
++    @Resource private ErpCustomerService erpCustomerService;
++    @Resource private ErpSaleOrderService orderService;
++    @Resource private SecurityFrameworkService security;
++
++    /** Lock the source record so repeated clicks and concurrent requests create only one order. */
++    @Transactional(rollbackFor = Exception.class)
++    public Long convert(Long businessId) {
++        long tenant = TenantContextHolder.getRequiredTenantId();
++        long user = getLoginUserId();
++        List<Long> locked = jdbc.queryForList("SELECT id FROM crm_business WHERE id=? AND tenant_id=? AND deleted=0 FOR UPDATE", Long.class, businessId, tenant);
++        if (locked.isEmpty()) throw new IllegalArgumentException("商机不存在");
++        if (!permissionService.hasPermission(4, businessId, user, CrmPermissionLevelEnum.WRITE)
++                && !permissionService.hasPermission(4, businessId, user, CrmPermissionLevelEnum.OWNER)
++                && !security.hasRole("crm_admin")) {
++            throw new AccessDeniedException("没有该商机的编辑权限");
++        }
++        var business = businessService.getBusiness(businessId);
++        if (business.getEndStatus() != null && business.getEndStatus() != 1) throw new IllegalArgumentException("已结束的无效或输单商机不能转为订单");
++        List<Long> existing = jdbc.queryForList("SELECT order_id FROM work_business_order WHERE tenant_id=? AND business_id=? AND deleted=0", Long.class, tenant, businessId);
++        if (!existing.isEmpty()) {
++            if (orderService.getSaleOrder(existing.get(0)) == null) throw new IllegalArgumentException("关联订单已删除，请联系管理员处理");
++            return existing.get(0);
++        }
++        var products = businessService.getBusinessProductListByBusinessId(businessId);
++        if (products.isEmpty()) throw new IllegalArgumentException("请先为商机添加产品");
++        List<ErpSaleOrderSaveReqVO.Item> items = new ArrayList<>();
++        for (var product : products) {
++            var ids = jdbc.queryForList("SELECT l.erp_product_id FROM work_product_link l JOIN erp_product p ON p.id=l.erp_product_id AND p.tenant_id=l.tenant_id AND p.deleted=0 AND p.status=0 WHERE l.tenant_id=? AND l.crm_product_id=? AND l.deleted=0", Long.class, tenant, product.getProductId());
++            if (ids.isEmpty()) throw new IllegalArgumentException("商机中的产品暂不支持直接转单，请在订单管理中创建订单");
++            if (product.getCount() == null || product.getCount().signum() <= 0 || product.getBusinessPrice() == null || product.getBusinessPrice().signum() < 0) {
++                throw new IllegalArgumentException("产品数量必须大于零，价格不能为负数");
++            }
++            var item = new ErpSaleOrderSaveReqVO.Item();
++            item.setProductId(ids.get(0));
++            item.setCount(product.getCount());
++            item.setProductPrice(product.getBusinessPrice());
++            item.setTaxPercent(BigDecimal.ZERO);
++            item.setRemark("来自商机：" + business.getName());
++            items.add(item);
++        }
++        // A customer row lock also serializes conversions from different opportunities of the same customer.
++        jdbc.queryForList("SELECT id FROM crm_customer WHERE id=? AND tenant_id=? AND deleted=0 FOR UPDATE", Long.class, business.getCustomerId(), tenant);
++        var linked = jdbc.queryForList("SELECT erp_customer_id FROM work_customer_link WHERE tenant_id=? AND crm_customer_id=? AND deleted=0", Long.class, tenant, business.getCustomerId());
++        Long erpCustomerId;
++        if (linked.isEmpty()) {
++            CrmCustomerDO customer = customerService.getCustomer(business.getCustomerId());
++            if (customer == null) throw new IllegalArgumentException("客户不存在");
++            var create = new ErpCustomerSaveReqVO();
++            create.setName(customer.getName());
++            create.setMobile(customer.getMobile());
++            create.setTelephone(customer.getTelephone());
++            create.setEmail(customer.getEmail());
++            create.setStatus(0);
++            create.setSort(0);
++            create.setRemark("商机转单时创建的客户档案");
++            erpCustomerId = erpCustomerService.createCustomer(create);
++            jdbc.update("INSERT INTO work_customer_link (crm_customer_id,erp_customer_id,tenant_id,creator,updater) VALUES (?,?,?,?,?)", business.getCustomerId(), erpCustomerId, tenant, String.valueOf(user), String.valueOf(user));
++        } else erpCustomerId = linked.get(0);
++        var request = new ErpSaleOrderSaveReqVO();
++        request.setCustomerId(erpCustomerId);
++        request.setSaleUserId(business.getOwnerUserId());
++        request.setOrderTime(LocalDateTime.now());
++        request.setDiscountPercent(business.getDiscountPercent());
++        request.setDepositPrice(BigDecimal.ZERO);
++        request.setRemark("来自商机：" + business.getName());
++        request.setItems(items);
++        Long orderId = orderService.createSaleOrder(request);
++        jdbc.update("INSERT INTO work_business_order (business_id,order_id,tenant_id,creator,updater) VALUES (?,?,?,?,?)", businessId, orderId, tenant, String.valueOf(user), String.valueOf(user));
++        return orderId;
++    }
++
++    public Map<String, Object> dashboard() {
++        long tenant = TenantContextHolder.getRequiredTenantId();
++        long user = getLoginUserId();
++        boolean all = security.hasRole("super_admin");
++        String crmScope = all ? "" : " AND owner_user_id=" + user;
++        String orderScope = all ? "" : " AND sale_user_id=" + user;
++        Map<String, Object> data = new LinkedHashMap<>();
++        data.put("customers", jdbc.queryForObject("SELECT COUNT(*) FROM crm_customer WHERE tenant_id=? AND deleted=0" + crmScope, Long.class, tenant));
++        data.put("opportunities", jdbc.queryForObject("SELECT COUNT(*) FROM crm_business WHERE tenant_id=? AND deleted=0" + crmScope, Long.class, tenant));
++        data.put("opportunityAmount", jdbc.queryForObject("SELECT COALESCE(SUM(total_price),0) FROM crm_business WHERE tenant_id=? AND deleted=0 AND end_status IS NULL" + crmScope, BigDecimal.class, tenant));
++        data.put("orders", jdbc.queryForObject("SELECT COUNT(*) FROM erp_sale_order WHERE tenant_id=? AND deleted=0" + orderScope, Long.class, tenant));
++        data.put("orderAmount", jdbc.queryForObject("SELECT COALESCE(SUM(total_price),0) FROM erp_sale_order WHERE tenant_id=? AND deleted=0" + orderScope, BigDecimal.class, tenant));
++        data.put("approvedAmount", jdbc.queryForObject("SELECT COALESCE(SUM(total_price),0) FROM erp_sale_order WHERE tenant_id=? AND deleted=0 AND status=20" + orderScope, BigDecimal.class, tenant));
++        data.put("trend", jdbc.queryForList("SELECT DATE_FORMAT(order_time,'%Y-%m') AS month, COUNT(*) AS orders, SUM(total_price) AS amount FROM erp_sale_order WHERE tenant_id=? AND deleted=0 AND order_time>=DATE_SUB(CURDATE(), INTERVAL 6 MONTH)" + orderScope + " GROUP BY month ORDER BY month", tenant));
++        data.put("pipeline", jdbc.queryForList("SELECT s.name, COUNT(*) AS count, SUM(b.total_price) AS amount FROM crm_business b JOIN crm_business_status s ON s.id=b.status_id AND s.tenant_id=b.tenant_id AND s.deleted=0 WHERE b.tenant_id=? AND b.deleted=0 AND b.end_status IS NULL" + (all ? "" : " AND b.owner_user_id=" + user) + " GROUP BY s.id,s.name,s.sort ORDER BY s.sort", tenant));
++        data.put("recentOrders", jdbc.queryForList("SELECT o.id,o.no,c.name AS customerName,o.total_price AS totalPrice,o.status,o.order_time AS orderTime FROM erp_sale_order o JOIN erp_customer c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id AND c.deleted=0 WHERE o.tenant_id=? AND o.deleted=0" + (all ? "" : " AND o.sale_user_id=" + user) + " ORDER BY o.id DESC LIMIT 5", tenant));
++        data.put("scope", all ? "当前企业全部业务数据" : "本人负责的客户、商机及订单");
++        data.put("generatedAt", LocalDateTime.now().toString());
++        return data;
++    }
++}

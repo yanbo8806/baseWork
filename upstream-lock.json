@@ -1,0 +1,16 @@
+{
+  "backend": {
+    "url": "https://github.com/YunaiV/ruoyi-vue-pro.git",
+    "branch": "master-jdk17",
+    "commit": "da0d2a6ca2b83f7b60fe1943845fa5ea266cddd3",
+    "path": "app/yudao",
+    "patch": "patches/backend-work.patch"
+  },
+  "frontend": {
+    "url": "https://github.com/yudaocode/yudao-ui-admin-vue3.git",
+    "branch": "master",
+    "commit": "f6d3a83d2d3a553afaf08d863e88fe5cf7450fc8",
+    "path": "app/yudao-ui-admin-vue3",
+    "patch": "patches/frontend-work.patch"
+  }
+}

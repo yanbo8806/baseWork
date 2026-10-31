@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "work",
+  "name": "Work工作台",
+  "shortName": "Work",
+  "company": "Work工作台",
+  "loginTitle": "登录工作台",
+  "tagline": "连接业务，协同每一天",
+  "description": "面向企业的统一业务与协同工作平台",
+  "logoUrl": "/branding/assets/work-logo.svg",
+  "faviconUrl": "/branding/assets/work-logo.svg",
+  "avatarUrl": "/branding/assets/work-avatar.svg",
+  "loginBackgroundUrl": "",
+  "primaryColor": "#2563eb",
+  "menuBackgroundColor": "#132238",
+  "copyright": "Work工作台",
+  "supportUrl": "",
+  "titles": {
+    "首页": "工作台",
+    "系统管理": "平台管理",
+    "基础设施": "系统工具"
+  },
+  "translations": {
+    "router.home": "工作台",
+    "login.welcome": "欢迎使用 Work工作台",
+    "login.message": "连接业务，协同每一天"
+  },
+  "icons": {},
+  "revision": 0
+}

@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "aurora",
+  "name": "星河企业工作台",
+  "shortName": "星河",
+  "company": "星河示例企业",
+  "loginTitle": "登录企业工作台",
+  "tagline": "让每一次协作更有价值",
+  "description": "星河示例企业统一办公与业务平台",
+  "logoUrl": "/branding/assets/aurora-logo.svg",
+  "faviconUrl": "/branding/assets/aurora-logo.svg",
+  "avatarUrl": "/branding/assets/aurora-logo.svg",
+  "loginBackgroundUrl": "",
+  "primaryColor": "#0d9488",
+  "menuBackgroundColor": "#123a37",
+  "copyright": "星河示例企业",
+  "supportUrl": "",
+  "titles": {
+    "首页": "企业工作台",
+    "系统管理": "企业管理",
+    "基础设施": "企业工具",
+    "用户管理": "员工管理",
+    "部门管理": "组织架构",
+    "客户名称": "企业客户",
+    "客户总数": "企业客户总数",
+    "销售订单": "销售业务订单",
+    "工作台": "企业工作台"
+  },
+  "translations": {
+    "router.home": "企业工作台",
+    "login.welcome": "欢迎使用星河企业工作台",
+    "login.message": "让每一次协作更有价值"
+  },
+  "icons": {
+    "ep:home-filled": "ep:office-building",
+    "ep:setting": "ep:operation"
+  },
+  "revision": 0
+}
