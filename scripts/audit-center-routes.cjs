@@ -1,0 +1,7 @@
+const{chromium}=require('../.runtime/qa/node_modules/playwright-core');const fs=require('fs')
+;(async()=>{const b=await chromium.launch({channel:'msedge',headless:true}),p=await b.newPage({viewport:{width:1440,height:960}}),errors=[]
+p.on('pageerror',e=>errors.push(e.message));await p.goto('http://localhost:8080');await p.locator('input[type=password]:visible').fill(JSON.parse(fs.readFileSync('.runtime/demo-accounts.json')).admin.password);await p.getByRole('button',{name:'登录',exact:true}).click();await p.getByText('已审核订单金额',{exact:true}).waitFor({timeout:45000})
+const routes=await p.evaluate(()=>document.querySelector('#app').__vue_app__.config.globalProperties.$router.getRoutes().filter(r=>/^(\/iot|\/ai1|\/work-ai|\/work-iot)/.test(r.path)).map(r=>({path:r.path,name:r.name,redirect:r.redirect,title:r.meta.title})))
+fs.writeFileSync('.runtime/center-routes-before.json',JSON.stringify(routes,null,2));console.log(JSON.stringify(routes,null,2))
+for(const route of ['/iot','/iot/work-iot-demo','/work-iot-demo','/iot/device/device','/iot/device/detail/1','/iot/product/product/detail/1','/iot/ota/operation/firmware/detail/1']){await p.goto('http://localhost:8080'+route);await p.waitForTimeout(1000);console.log('CHECK',route,p.url(),(await p.locator('main').innerText().catch(()=>p.locator('body').innerText())).slice(-600))}
+console.log('ERRORS',errors);await b.close()})().catch(e=>{console.error(e.stack);process.exit(1)})

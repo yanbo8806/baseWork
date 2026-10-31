@@ -1667,10 +1667,10 @@ index 0000000..228e8b0
 +}
 diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkVideoController.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkVideoController.java
 new file mode 100644
-index 0000000..f54dc93
+index 0000000..7f8d078
 --- /dev/null
 +++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkVideoController.java
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,47 @@
 +package cn.iocoder.yudao.server.work;
 +
 +import cn.iocoder.yudao.framework.common.pojo.CommonResult;
@@ -1687,8 +1687,15 @@ index 0000000..f54dc93
 +public class WorkVideoController {
 +    @Resource private WorkScope scope;
 +    @Resource private WorkVideoService video;
++    @Resource private WorkVideoTickets tickets;
 +
 +    @GetMapping("/cameras") public CommonResult<?> cameras(){return success(video.cameras(scope.tenant()));}
++    @PostMapping("/{camera}/stream-ticket")
++    public CommonResult<?> streamTicket(@PathVariable String camera,@RequestHeader("Authorization") String authorization) {
++        if(!authorization.startsWith("Bearer "))throw new org.springframework.security.access.AccessDeniedException("需要登录后播放");
++        String ticket=tickets.issue(scope.tenant(),scope.user(),camera,authorization.substring(7));
++        return success(Map.of("url","/work-video/live/"+camera+"?ticket="+ticket,"expiresIn",90));
++    }
 +    @GetMapping("/{camera}/snapshot")
 +    public ResponseEntity<byte[]> snapshot(@PathVariable String camera) throws Exception {
 +        video.camera(scope.tenant(),camera);
@@ -1790,5 +1797,94 @@ index 0000000..e1c5fdf
 +                });
 +            }
 +        }catch(Exception e){log.debug("Video event bridge awaiting component readiness: {}",e.toString());}
++    }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkVideoStreamAccessController.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkVideoStreamAccessController.java
+new file mode 100644
+index 0000000..5da85f7
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkVideoStreamAccessController.java
+@@ -0,0 +1,23 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
++import jakarta.annotation.Resource;
++import jakarta.annotation.security.PermitAll;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.*;
++
++/** Called by Nginx auth_request only; it cannot select a stream or bypass a camera-bound ticket. */
++@RestController
++@RequestMapping("/admin-api/work/video-stream")
++public class WorkVideoStreamAccessController {
++    @Resource private WorkVideoTickets tickets;
++    @GetMapping("/authorize")
++    @PermitAll
++    @TenantIgnore
++    public ResponseEntity<Void> authorize(@RequestParam(required=false) String ticket,
++            @RequestParam(required=false) String camera,
++            @RequestHeader(value="X-Work-Stream-Origin",required=false) String origin,
++            @RequestHeader(value="X-Work-Stream-Host",required=false) String host) {
++        return ResponseEntity.status(tickets.consume(ticket,camera,origin,host)?204:403).build();
++    }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkVideoTickets.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkVideoTickets.java
+new file mode 100644
+index 0000000..f3da3f2
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkVideoTickets.java
+@@ -0,0 +1,54 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.framework.common.biz.system.oauth2.OAuth2TokenCommonApi;
++import cn.iocoder.yudao.framework.tenant.core.service.TenantFrameworkService;
++import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
++import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
++import com.google.common.cache.Cache;
++import com.google.common.cache.CacheBuilder;
++import jakarta.annotation.Resource;
++import org.springframework.stereotype.Service;
++import java.net.URI;
++import java.security.SecureRandom;
++import java.util.Base64;
++import java.util.Objects;
++import java.util.concurrent.TimeUnit;
++
++/** Short-lived, camera-bound playback tickets; native OAuth and tenant permissions remain authoritative. */
++@Service
++public class WorkVideoTickets {
++    @Resource private WorkVideoService video;
++    @Resource private OAuth2TokenCommonApi tokens;
++    @Resource private PermissionApi permissions;
++    @Resource private TenantFrameworkService tenants;
++    private final Cache<String, Grant> grants=CacheBuilder.newBuilder().maximumSize(512).expireAfterWrite(90,TimeUnit.SECONDS).build();
++    private final SecureRandom random=new SecureRandom();
++    private record Grant(long tenant,long user,String camera,String accessToken) {}
++
++    public String issue(long tenant,long user,String camera,String accessToken) {
++        video.camera(tenant,camera);
++        byte[] bytes=new byte[32];random.nextBytes(bytes);
++        String ticket=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
++        grants.put(ticket,new Grant(tenant,user,camera,accessToken));
++        return ticket;
++    }
++
++    public boolean consume(String ticket,String camera,String origin,String host) {
++        if(ticket==null||camera==null||!camera.matches("[a-zA-Z0-9_-]{1,80}"))return false;
++        if(origin!=null&&!origin.isBlank()) {
++            try { if(!Objects.equals(URI.create(origin).getRawAuthority(),host))return false; }
++            catch(IllegalArgumentException ex){return false;}
++        }
++        Grant grant=grants.asMap().remove(ticket);
++        if(grant==null||!grant.camera().equals(camera))return false;
++        try {
++            var login=tokens.checkAccessToken(grant.accessToken());
++            if(login==null||!Objects.equals(login.getUserId(),grant.user())||!Objects.equals(login.getTenantId(),grant.tenant()))return false;
++            tenants.validTenant(grant.tenant());
++            return TenantUtils.execute(grant.tenant(),()->{
++                video.camera(grant.tenant(),camera);
++                return permissions.hasAnyPermissions(grant.user(),"iot:device:query");
++            });
++        }catch(Exception ex){return false;}
 +    }
 +}

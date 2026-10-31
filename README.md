@@ -2,6 +2,8 @@
 
 企业业务平台，基于芋道 JDK 17 开源底座、Vue 3 管理后台与独立 uni-app H5。当前已交付原生 AI1 / IoT 丰富演示版，测试入口与步骤见 [本版交付说明](docs/native-delivery.md)。
 
+最新更新：专家和报告已接 DeepSeek；总览归入唯一的 AI / 物联中心；摄像头连续实时播放，演示与设备 404 已修复。见 [模型、导航与视频更新](docs/centers-model-video-update.md)。
+
 ## 打开与启动
 
 - 入口：<http://localhost:8080>

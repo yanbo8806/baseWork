@@ -3,6 +3,10 @@ The pinned container includes go2rtc and the OpenVINO SSDlite MobileNet v2 model
 Source, notices and trademark policy: https://github.com/blakeblackshear/frigate
 
 Work displays an authenticated camera frame and event snapshot through its own UI.
+Continuous playback now uses the unmodified MIT go2rtc VideoRTC player over an
+authenticated MSE WebSocket; the player source and its license are retained in the PC
+repository's src/components/WorkVideo/vendor directory. Work only adds camera-bound
+tickets and presentation; Frigate/go2rtc implement media transport and detection.
 Frigate's administration interface is not exposed publicly. Frigate and OpenVINO
 names identify third-party components; Work branding does not rename their licenses.
 

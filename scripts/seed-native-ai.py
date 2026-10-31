@@ -3,6 +3,9 @@ from work_api import Api,ROOT,sql,quote
 import json
 
 api=Api()
+deployment=dict(line.split('=',1) for line in (ROOT/'deploy/.env').read_text('utf8').splitlines() if '=' in line and not line.lstrip().startswith('#'))
+configured_model=deployment.get('WORK_AI_MODEL','qwen3-work')
+provider_name='本地语言模型' if configured_model=='qwen3-work' else ('DeepSeek 模型服务' if configured_model.startswith('deepseek') else '企业语言模型服务')
 def ensure(path,data,page=None,match='name'):
     query='?pageNo=1&pageSize=100'
     if path=='/ai1/model':query+='&providerId='+str(data['providerId'])
@@ -14,9 +17,9 @@ def ensure(path,data,page=None,match='name'):
     print('Created',data.get('name',path),flush=True)
     return new,True
 
-chat_provider,_=ensure('/ai1/provider',{'name':'本地语言模型','baseUrl':'http://model:8080/v1','apiKey':'work-local','headers':{},'status':0,'remark':'Qwen3 本地 CPU 推理；数据保留在本机'})
+chat_provider,_=ensure('/ai1/provider',{'name':provider_name,'baseUrl':'${WORK_AI_BASE_URL}','apiKey':'work-local' if configured_model=='qwen3-work' and not deployment.get('WORK_AI_API_KEY') else '${WORK_AI_API_KEY}','headers':{},'status':0,'remark':'当前企业配置的语言模型，接口和密钥由部署环境提供'})
 embed_provider,_=ensure('/ai1/provider',{'name':'本地知识嵌入','baseUrl':'http://embedding:8080/v1','apiKey':'work-local','headers':{},'status':0,'remark':'BGE-M3 多语言向量模型 / MIT'})
-chat_model,_=ensure('/ai1/model',{'name':'Qwen3 企业助手','model':'qwen3-work','providerId':chat_provider,'type':0,'status':0})
+chat_model,_=ensure('/ai1/model',{'name':configured_model,'model':configured_model,'providerId':chat_provider,'type':0,'status':0})
 embed_model,_=ensure('/ai1/model',{'name':'BGE-M3 文档检索','model':'bge-m3','providerId':embed_provider,'type':1,'status':0})
 knowledge={}
 for key,name in [('office','办公制度'),('products','通信产品与销售'),('operations','设备运维'),('park','园区与工程值班')]:
@@ -57,5 +60,5 @@ for index,(name,intro,kkey,tool,icon,skillname,instruction) in enumerate(experts
         api('/ai1/agent/update-status',{'id':aid,'status':0},method='PUT')
     if tool:sql(f'INSERT IGNORE INTO work_agent_tool_binding (tenant_id,agent_id,tool_name) VALUES (1,{aid},{quote(tool)})')
     manifest.append({'id':aid,'name':name,'icon':'ep:'+icon,'knowledgeId':knowledge[kkey],'skillId':sid})
-(ROOT/'.runtime/native-ai.json').write_text(json.dumps({'agents':manifest,'knowledge':knowledge,'chatModelId':chat_model,'embeddingModelId':embed_model},ensure_ascii=False,indent=2),'utf8')
+(ROOT/'.runtime/native-ai.json').write_text(json.dumps({'agents':manifest,'knowledge':knowledge,'chatModelId':chat_model,'chatProviderId':chat_provider,'embeddingModelId':embed_model},ensure_ascii=False,indent=2),'utf8')
 print('Native AI resources ready',flush=True)

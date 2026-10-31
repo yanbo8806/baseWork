@@ -1018,14 +1018,14 @@ index 0000000..3949d60
 +</style>
 diff --git a/work-src/components/NativeAgents.vue b/work-src/components/NativeAgents.vue
 new file mode 100644
-index 0000000..97cd2d3
+index 0000000..b992d2e
 --- /dev/null
 +++ b/work-src/components/NativeAgents.vue
 @@ -0,0 +1,36 @@
 +<template>
 + <view class="native-agents">
 +  <view class="agent-grid"><button v-for="agent in agents" :key="agent.id" :class="{active:active?.id===agent.id}" @click="select(agent)">{{text(agent.name)}}</button></view>
-+  <view v-if="active" class="agent-card"><text class="name">{{text(active.name)}}</text><text class="intro">{{active.introduction}}</text><button class="reset" :disabled="sending" @click="newSession">新会话</button></view>
++  <view v-if="active" class="agent-card"><text class="name">{{text(active.name)}}</text><text class="intro">{{active.introduction}}</text><text class="intro">{{text('当前模型')}}：{{active.modelName}}</text><button class="reset" :disabled="sending" @click="newSession">新会话</button></view>
 +  <view v-for="message in messages" :key="message.id" class="chat-message" :class="message.role"><text class="role">{{message.role==='user'?'我':text(active?.name||'专家')}}</text><text class="body">{{message.content||'正在查询知识并生成回复…'}}</text></view>
 +  <view v-if="error" class="error">{{error}}</view>
 +  <view class="compose"><textarea v-model="question" :disabled="sending" maxlength="1200" placeholder="向专家提问，回复与 PC 会话同步"/><button :disabled="sending||!question.trim()" @click="send">{{sending?'专家正在回复…':'发送给专家'}}</button><button v-if="sending" class="stop" @click="stop">停止生成</button></view>

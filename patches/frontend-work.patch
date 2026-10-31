@@ -412,6 +412,845 @@ index 99e27b0..23d8187 100644
  })
  
  const getSvgClass = computed(() => {
+diff --git a/src/components/WorkVideo/LiveCamera.vue b/src/components/WorkVideo/LiveCamera.vue
+new file mode 100644
+index 0000000..135108f
+--- /dev/null
++++ b/src/components/WorkVideo/LiveCamera.vue
+@@ -0,0 +1,68 @@
++<template>
++  <div class="live-camera">
++    <div ref="container" class="player" />
++    <div v-if="status !== 'playing'" class="status"><span>{{error || brandText('正在连接实时视频…')}}</span><el-button v-if="error" size="small" @click="mountPlayer">重新连接</el-button></div>
++    <div class="live-badge"><i :class="{active:status === 'playing'}"/>{{brandText(status==='playing'?'实时视频 · 演示源':'视频连接中')}}</div>
++  </div>
++</template>
++<script setup lang="ts">
++import {onActivated,onDeactivated,onMounted,onBeforeUnmount,ref,watch} from 'vue'
++import request from '@/config/axios'
++import {brandText} from '@/branding'
++import {VideoRTC} from './vendor/video-rtc.js'
++
++class WorkStreamPlayer extends VideoRTC {
++  ticketProvider?:()=>Promise<string>
++  waiting=false
++  oninit(){
++    super.oninit()
++    this.video.muted=true
++    this.video.autoplay=true
++    this.video.addEventListener('playing',()=>this.dispatchEvent(new Event('work-playing')))
++    this.video.addEventListener('waiting',()=>this.dispatchEvent(new Event('work-waiting')))
++  }
++  onconnect(){
++    if(!this.isConnected||this.ws||this.pc||this.waiting||!this.ticketProvider)return false
++    this.waiting=true
++    this.ticketProvider().then(url=>{
++      if(!this.isConnected)return
++      this.wsURL='ws'+location.origin.substring(4)+url
++      super.onconnect()
++    }).catch(()=>this.dispatchEvent(new Event('work-error'))).finally(()=>{this.waiting=false})
++    return true
++  }
++  onopen(){
++    const modes=super.onopen()
++    this.onmessage.work=message=>{if(message.type==='error')this.dispatchEvent(new Event('work-error'))}
++    return modes
++  }
++  dispose(){this.remove();clearTimeout(this.reconnectTID);clearTimeout(this.disconnectTID);this.ondisconnect()}
++}
++if(!customElements.get('work-live-stream'))customElements.define('work-live-stream',WorkStreamPlayer)
++const props=defineProps<{cameraKey:string}>()
++const container=ref<HTMLElement>(),status=ref('connecting'),error=ref('')
++let player:WorkStreamPlayer|undefined,active=true
++function mountPlayer(){
++  if(!container.value||!active)return
++  player?.dispose();status.value='connecting';error.value=''
++  player=document.createElement('work-live-stream') as WorkStreamPlayer
++  player.mode='mse';player.media='video';player.visibilityCheck=false;player.DISCONNECT_TIMEOUT=0
++  player.ticketProvider=async()=>{
++    const ticket=await request.post({url:'/work/video/'+encodeURIComponent(props.cameraKey)+'/stream-ticket'})
++    return ticket.url
++  }
++  player.addEventListener('work-playing',()=>{status.value='playing';error.value=''})
++  player.addEventListener('work-waiting',()=>{status.value='connecting'})
++  player.addEventListener('work-error',()=>{status.value='error';error.value=brandText('视频暂未连通，请重新连接')})
++  container.value.replaceChildren(player)
++}
++function unmountPlayer(){player?.dispose();player=undefined}
++watch(()=>props.cameraKey,mountPlayer)
++onMounted(mountPlayer)
++onActivated(()=>{active=true;if(!player)mountPlayer()})
++onDeactivated(()=>{active=false;unmountPlayer()})
++onBeforeUnmount(()=>{active=false;unmountPlayer()})
++</script>
++<style scoped>
++.live-camera{position:relative;background:#102236;aspect-ratio:16/9;border-radius:9px;overflow:hidden}.player{width:100%;height:100%}.player :deep(work-live-stream){display:block;width:100%;height:100%}.player :deep(video){width:100%;height:100%;object-fit:contain}.status{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#c1d0de;font-size:13px;pointer-events:none}.status .el-button{pointer-events:auto}.live-badge{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:7px;background:#102236c9;color:white;border-radius:4px;font-size:11px;padding:5px 9px;pointer-events:none}.live-badge i{width:7px;height:7px;border-radius:50%;background:#eab308}.live-badge i.active{background:#22c55e}
++</style>
+diff --git a/src/components/WorkVideo/vendor/LICENSE b/src/components/WorkVideo/vendor/LICENSE
+new file mode 100644
+index 0000000..beb8fca
+--- /dev/null
++++ b/src/components/WorkVideo/vendor/LICENSE
+@@ -0,0 +1,21 @@
++MIT License
++
++Copyright (c) 2022 Alexey Khit
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
+diff --git a/src/components/WorkVideo/vendor/NOTICE.md b/src/components/WorkVideo/vendor/NOTICE.md
+new file mode 100644
+index 0000000..ecf163e
+--- /dev/null
++++ b/src/components/WorkVideo/vendor/NOTICE.md
+@@ -0,0 +1,7 @@
++VideoRTC is the unmodified go2rtc v1.9.14 player served by the pinned Frigate 0.18.2 image.
++Source: https://github.com/AlexxIT/go2rtc/tree/v1.9.14/www
++License: MIT (retained in LICENSE).
++SHA256 of video-rtc.js: 34b4437152bc8f530c590cb08f5e017100964589a337019418d6d5634fef7c43
++
++Work's LiveCamera.vue only obtains a camera-bound short-lived ticket and connects this
++player to the existing go2rtc MSE stream. It does not implement codecs or a streaming server.
+diff --git a/src/components/WorkVideo/vendor/video-rtc.d.ts b/src/components/WorkVideo/vendor/video-rtc.d.ts
+new file mode 100644
+index 0000000..87b567b
+--- /dev/null
++++ b/src/components/WorkVideo/vendor/video-rtc.d.ts
+@@ -0,0 +1,18 @@
++export class VideoRTC extends HTMLElement {
++  mode: string
++  media: string
++  visibilityCheck: boolean
++  background: boolean
++  wsURL: string
++  ws: WebSocket | null
++  pc: RTCPeerConnection | null
++  video: HTMLVideoElement
++  reconnectTID: number
++  disconnectTID: number
++  DISCONNECT_TIMEOUT: number
++  oninit(): void
++  onconnect(): boolean
++  ondisconnect(): void
++  onopen(): string[]
++  onmessage: Record<string, (message: {type: string; value: string}) => void>
++}
+diff --git a/src/components/WorkVideo/vendor/video-rtc.js b/src/components/WorkVideo/vendor/video-rtc.js
+new file mode 100644
+index 0000000..953fdae
+--- /dev/null
++++ b/src/components/WorkVideo/vendor/video-rtc.js
+@@ -0,0 +1,695 @@
++/**
++ * VideoRTC v1.6.0 - Video player for go2rtc streaming application.
++ *
++ * All modern web technologies are supported in almost any browser except Apple Safari.
++ *
++ * Support:
++ * - ECMAScript 2017 (ES8) = ES6 + async
++ * - RTCPeerConnection for Safari iOS 11.0+
++ * - IntersectionObserver for Safari iOS 12.2+
++ * - ManagedMediaSource for Safari 17+
++ *
++ * Doesn't support:
++ * - MediaSource for Safari iOS
++ * - Customized built-in elements (extends HTMLVideoElement) because Safari
++ * - Autoplay for WebRTC in Safari
++ */
++export class VideoRTC extends HTMLElement {
++    constructor() {
++        super();
++
++        this.DISCONNECT_TIMEOUT = 5000;
++        this.RECONNECT_TIMEOUT = 15000;
++
++        this.CODECS = [
++            'avc1.640029',      // H.264 high 4.1 (Chromecast 1st and 2nd Gen)
++            'avc1.64002A',      // H.264 high 4.2 (Chromecast 3rd Gen)
++            'avc1.640033',      // H.264 high 5.1 (Chromecast with Google TV)
++            'hvc1.1.6.L153.B0', // H.265 main 5.1 (Chromecast Ultra)
++            'mp4a.40.2',        // AAC LC
++            'mp4a.40.5',        // AAC HE
++            'flac',             // FLAC (PCM compatible)
++            'opus',             // OPUS Chrome, Firefox
++        ];
++
++        /**
++         * [config] Supported modes (webrtc, webrtc/tcp, mse, hls, mp4, mjpeg).
++         * @type {string}
++         */
++        this.mode = 'webrtc,mse,hls,mjpeg';
++
++        /**
++         * [Config] Requested medias (video, audio, microphone).
++         * @type {string}
++         */
++        this.media = 'video,audio';
++
++        /**
++         * [config] Run stream when not displayed on the screen. Default `false`.
++         * @type {boolean}
++         */
++        this.background = false;
++
++        /**
++         * [config] Run stream only when player in the viewport. Stop when user scroll out player.
++         * Value is percentage of visibility from `0` (not visible) to `1` (full visible).
++         * Default `0` - disable;
++         * @type {number}
++         */
++        this.visibilityThreshold = 0;
++
++        /**
++         * [config] Run stream only when browser page on the screen. Stop when user change browser
++         * tab or minimise browser windows.
++         * @type {boolean}
++         */
++        this.visibilityCheck = true;
++
++        /**
++         * [config] WebRTC configuration
++         * @type {RTCConfiguration}
++         */
++        this.pcConfig = {
++            bundlePolicy: 'max-bundle',
++            iceServers: [{urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302']}],
++            sdpSemantics: 'unified-plan',  // important for Chromecast 1
++        };
++
++        /**
++         * [info] WebSocket connection state. Values: CONNECTING, OPEN, CLOSED
++         * @type {number}
++         */
++        this.wsState = WebSocket.CLOSED;
++
++        /**
++         * [info] WebRTC connection state.
++         * @type {number}
++         */
++        this.pcState = WebSocket.CLOSED;
++
++        /**
++         * @type {HTMLVideoElement}
++         */
++        this.video = null;
++
++        /**
++         * @type {WebSocket}
++         */
++        this.ws = null;
++
++        /**
++         * @type {string|URL}
++         */
++        this.wsURL = '';
++
++        /**
++         * @type {RTCPeerConnection}
++         */
++        this.pc = null;
++
++        /**
++         * @type {number}
++         */
++        this.connectTS = 0;
++
++        /**
++         * @type {string}
++         */
++        this.mseCodecs = '';
++
++        /**
++         * [internal] Disconnect TimeoutID.
++         * @type {number}
++         */
++        this.disconnectTID = 0;
++
++        /**
++         * [internal] Reconnect TimeoutID.
++         * @type {number}
++         */
++        this.reconnectTID = 0;
++
++        /**
++         * [internal] Handler for receiving Binary from WebSocket.
++         * @type {Function}
++         */
++        this.ondata = null;
++
++        /**
++         * [internal] Handlers list for receiving JSON from WebSocket.
++         * @type {Object.<string,Function>}
++         */
++        this.onmessage = null;
++    }
++
++    /**
++     * Set video source (WebSocket URL). Support relative path.
++     * @param {string|URL} value
++     */
++    set src(value) {
++        if (typeof value !== 'string') value = value.toString();
++        if (value.startsWith('http')) {
++            value = 'ws' + value.substring(4);
++        } else if (value.startsWith('/')) {
++            value = 'ws' + location.origin.substring(4) + value;
++        }
++
++        this.wsURL = value;
++
++        this.onconnect();
++    }
++
++    /**
++     * Play video. Support automute when autoplay blocked.
++     * https://developer.chrome.com/blog/autoplay/
++     */
++    play() {
++        this.video.play().catch(() => {
++            if (!this.video.muted) {
++                this.video.muted = true;
++                this.video.play().catch(er => {
++                    console.warn(er);
++                });
++            }
++        });
++    }
++
++    /**
++     * Send message to server via WebSocket
++     * @param {Object} value
++     */
++    send(value) {
++        if (this.ws) this.ws.send(JSON.stringify(value));
++    }
++
++    /** @param {Function} isSupported */
++    codecs(isSupported) {
++        return this.CODECS
++            .filter(codec => this.media.includes(codec.includes('vc1') ? 'video' : 'audio'))
++            .filter(codec => isSupported(`video/mp4; codecs="${codec}"`)).join();
++    }
++
++    /**
++     * `CustomElement`. Invoked each time the custom element is appended into a
++     * document-connected element.
++     */
++    connectedCallback() {
++        if (this.disconnectTID) {
++            clearTimeout(this.disconnectTID);
++            this.disconnectTID = 0;
++        }
++
++        // because video autopause on disconnected from DOM
++        if (this.video) {
++            const seek = this.video.seekable;
++            if (seek.length > 0) {
++                this.video.currentTime = seek.end(seek.length - 1);
++            }
++            this.play();
++        } else {
++            this.oninit();
++        }
++
++        this.onconnect();
++    }
++
++    /**
++     * `CustomElement`. Invoked each time the custom element is disconnected from the
++     * document's DOM.
++     */
++    disconnectedCallback() {
++        if (this.background || this.disconnectTID) return;
++        if (this.wsState === WebSocket.CLOSED && this.pcState === WebSocket.CLOSED) return;
++
++        this.disconnectTID = setTimeout(() => {
++            if (this.reconnectTID) {
++                clearTimeout(this.reconnectTID);
++                this.reconnectTID = 0;
++            }
++
++            this.disconnectTID = 0;
++
++            this.ondisconnect();
++        }, this.DISCONNECT_TIMEOUT);
++    }
++
++    /**
++     * Creates child DOM elements. Called automatically once on `connectedCallback`.
++     */
++    oninit() {
++        this.video = document.createElement('video');
++        this.video.controls = true;
++        this.video.playsInline = true;
++        this.video.preload = 'auto';
++
++        this.video.style.display = 'block'; // fix bottom margin 4px
++        this.video.style.width = '100%';
++        this.video.style.height = '100%';
++
++        this.appendChild(this.video);
++
++        this.video.addEventListener('error', ev => {
++            const err = this.video.error;
++            // https://developer.mozilla.org/en-US/docs/Web/API/MediaError/code
++            const MEDIA_ERRORS = {
++                1: 'MEDIA_ERR_ABORTED',
++                2: 'MEDIA_ERR_NETWORK',
++                3: 'MEDIA_ERR_DECODE',
++                4: 'MEDIA_ERR_SRC_NOT_SUPPORTED'
++            };
++            console.error('[VideoRTC] Video error:', {
++                error: err ? MEDIA_ERRORS[err.code] : 'unknown',
++                message: err ? err.message : 'unknown',
++                codecs: this.mseCodecs || 'not set',
++                readyState: this.video.readyState,
++                networkState: this.video.networkState,
++                currentTime: this.video.currentTime
++            });
++            if (this.ws) this.ws.close(); // run reconnect for broken MSE stream
++        });
++
++        // all Safari lies about supported audio codecs
++        const m = window.navigator.userAgent.match(/Version\/(\d+).+Safari/);
++        if (m) {
++            // AAC from v13, FLAC from v14, OPUS - unsupported
++            const skip = m[1] < '13' ? 'mp4a.40.2' : m[1] < '14' ? 'flac' : 'opus';
++            this.CODECS.splice(this.CODECS.indexOf(skip));
++        }
++
++        if (this.background) return;
++
++        if ('hidden' in document && this.visibilityCheck) {
++            document.addEventListener('visibilitychange', () => {
++                if (document.hidden) {
++                    this.disconnectedCallback();
++                } else if (this.isConnected) {
++                    this.connectedCallback();
++                }
++            });
++        }
++
++        if ('IntersectionObserver' in window && this.visibilityThreshold) {
++            const observer = new IntersectionObserver(entries => {
++                entries.forEach(entry => {
++                    if (!entry.isIntersecting) {
++                        this.disconnectedCallback();
++                    } else if (this.isConnected) {
++                        this.connectedCallback();
++                    }
++                });
++            }, {threshold: this.visibilityThreshold});
++            observer.observe(this);
++        }
++    }
++
++    /**
++     * Connect to WebSocket. Called automatically on `connectedCallback`.
++     * @return {boolean} true if the connection has started.
++     */
++    onconnect() {
++        if (!this.isConnected || !this.wsURL || this.ws || this.pc) return false;
++
++        // CLOSED or CONNECTING => CONNECTING
++        this.wsState = WebSocket.CONNECTING;
++
++        this.connectTS = Date.now();
++
++        this.ws = new WebSocket(this.wsURL);
++        this.ws.binaryType = 'arraybuffer';
++        this.ws.addEventListener('open', () => this.onopen());
++        this.ws.addEventListener('close', () => this.onclose());
++
++        return true;
++    }
++
++    ondisconnect() {
++        this.wsState = WebSocket.CLOSED;
++        if (this.ws) {
++            this.ws.close();
++            this.ws = null;
++        }
++
++        this.pcState = WebSocket.CLOSED;
++        if (this.pc) {
++            this.pc.getSenders().forEach(sender => {
++                if (sender.track) sender.track.stop();
++            });
++            this.pc.close();
++            this.pc = null;
++        }
++
++        this.video.src = '';
++        this.video.srcObject = null;
++    }
++
++    /**
++     * @returns {Array.<string>} of modes (mse, webrtc, etc.)
++     */
++    onopen() {
++        // CONNECTING => OPEN
++        this.wsState = WebSocket.OPEN;
++
++        this.ws.addEventListener('message', ev => {
++            if (typeof ev.data === 'string') {
++                const msg = JSON.parse(ev.data);
++                for (const mode in this.onmessage) {
++                    this.onmessage[mode](msg);
++                }
++            } else {
++                this.ondata(ev.data);
++            }
++        });
++
++        this.ondata = null;
++        this.onmessage = {};
++
++        const modes = [];
++
++        if (this.mode.includes('mse') && ('MediaSource' in window || 'ManagedMediaSource' in window)) {
++            modes.push('mse');
++            this.onmse();
++        } else if (this.mode.includes('hls') && this.video.canPlayType('application/vnd.apple.mpegurl')) {
++            modes.push('hls');
++            this.onhls();
++        } else if (this.mode.includes('mp4')) {
++            modes.push('mp4');
++            this.onmp4();
++        }
++
++        if (this.mode.includes('webrtc') && 'RTCPeerConnection' in window) {
++            modes.push('webrtc');
++            this.onwebrtc();
++        }
++
++        if (this.mode.includes('mjpeg')) {
++            if (modes.length) {
++                this.onmessage['mjpeg'] = msg => {
++                    if (msg.type !== 'error' || msg.value.indexOf(modes[0]) !== 0) return;
++                    this.onmjpeg();
++                };
++            } else {
++                modes.push('mjpeg');
++                this.onmjpeg();
++            }
++        }
++
++        return modes;
++    }
++
++    /**
++     * @return {boolean} true if reconnection has started.
++     */
++    onclose() {
++        if (this.wsState === WebSocket.CLOSED) return false;
++
++        // CONNECTING, OPEN => CONNECTING
++        this.wsState = WebSocket.CONNECTING;
++        this.ws = null;
++
++        // reconnect no more than once every X seconds
++        const delay = Math.max(this.RECONNECT_TIMEOUT - (Date.now() - this.connectTS), 0);
++
++        this.reconnectTID = setTimeout(() => {
++            this.reconnectTID = 0;
++            this.onconnect();
++        }, delay);
++
++        return true;
++    }
++
++    onmse() {
++        /** @type {MediaSource} */
++        let ms;
++
++        if ('ManagedMediaSource' in window) {
++            const MediaSource = window.ManagedMediaSource;
++
++            ms = new MediaSource();
++            ms.addEventListener('sourceopen', () => {
++                this.send({type: 'mse', value: this.codecs(MediaSource.isTypeSupported)});
++            }, {once: true});
++
++            this.video.disableRemotePlayback = true;
++            this.video.srcObject = ms;
++        } else {
++            ms = new MediaSource();
++            ms.addEventListener('sourceopen', () => {
++                URL.revokeObjectURL(this.video.src);
++                this.send({type: 'mse', value: this.codecs(MediaSource.isTypeSupported)});
++            }, {once: true});
++
++            this.video.src = URL.createObjectURL(ms);
++            this.video.srcObject = null;
++        }
++
++        this.play();
++
++        this.mseCodecs = '';
++
++        this.onmessage['mse'] = msg => {
++            if (msg.type !== 'mse') return;
++
++            this.mseCodecs = msg.value;
++
++            const sb = ms.addSourceBuffer(msg.value);
++            sb.mode = 'segments'; // segments or sequence
++            sb.addEventListener('updateend', () => {
++                if (!sb.updating && bufLen > 0) {
++                    try {
++                        const data = buf.slice(0, bufLen);
++                        sb.appendBuffer(data);
++                        bufLen = 0;
++                    } catch (e) {
++                        // console.debug(e);
++                    }
++                }
++
++                if (!sb.updating && sb.buffered && sb.buffered.length) {
++                    const end = sb.buffered.end(sb.buffered.length - 1);
++                    const start = end - 5;
++                    const start0 = sb.buffered.start(0);
++                    if (start > start0) {
++                        sb.remove(start0, start);
++                        ms.setLiveSeekableRange(start, end);
++                    }
++                    if (this.video.currentTime < start) {
++                        this.video.currentTime = start;
++                    }
++                    const gap = end - this.video.currentTime;
++                    this.video.playbackRate = gap > 0.1 ? gap : 0.1;
++                    // console.debug('VideoRTC.buffered', gap, this.video.playbackRate, this.video.readyState);
++                }
++            });
++
++            const buf = new Uint8Array(2 * 1024 * 1024);
++            let bufLen = 0;
++
++            this.ondata = data => {
++                if (sb.updating || bufLen > 0) {
++                    const b = new Uint8Array(data);
++                    buf.set(b, bufLen);
++                    bufLen += b.byteLength;
++                    // console.debug('VideoRTC.buffer', b.byteLength, bufLen);
++                } else {
++                    try {
++                        sb.appendBuffer(data);
++                    } catch (e) {
++                        // console.debug(e);
++                    }
++                }
++            };
++        };
++    }
++
++    onwebrtc() {
++        const pc = new RTCPeerConnection(this.pcConfig);
++
++        pc.addEventListener('icecandidate', ev => {
++            if (ev.candidate && this.mode.includes('webrtc/tcp') && ev.candidate.protocol === 'udp') return;
++
++            const candidate = ev.candidate ? ev.candidate.toJSON().candidate : '';
++            this.send({type: 'webrtc/candidate', value: candidate});
++        });
++
++        pc.addEventListener('connectionstatechange', () => {
++            if (pc.connectionState === 'connected') {
++                const tracks = pc.getTransceivers()
++                    .filter(tr => tr.currentDirection === 'recvonly') // skip inactive
++                    .map(tr => tr.receiver.track);
++                /** @type {HTMLVideoElement} */
++                const video2 = document.createElement('video');
++                video2.addEventListener('loadeddata', () => this.onpcvideo(video2), {once: true});
++                video2.srcObject = new MediaStream(tracks);
++            } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
++                pc.close(); // stop next events
++
++                this.pcState = WebSocket.CLOSED;
++                this.pc = null;
++
++                this.onconnect();
++            }
++        });
++
++        this.onmessage['webrtc'] = msg => {
++            switch (msg.type) {
++                case 'webrtc/candidate':
++                    if (this.mode.includes('webrtc/tcp') && msg.value.includes(' udp ')) return;
++
++                    pc.addIceCandidate({candidate: msg.value, sdpMid: '0'}).catch(er => {
++                        console.warn(er);
++                    });
++                    break;
++                case 'webrtc/answer':
++                    pc.setRemoteDescription({type: 'answer', sdp: msg.value}).catch(er => {
++                        console.warn(er);
++                    });
++                    break;
++                case 'error':
++                    if (!msg.value.includes('webrtc/offer')) return;
++                    pc.close();
++            }
++        };
++
++        this.createOffer(pc).then(offer => {
++            this.send({type: 'webrtc/offer', value: offer.sdp});
++        });
++
++        this.pcState = WebSocket.CONNECTING;
++        this.pc = pc;
++    }
++
++    /**
++     * @param pc {RTCPeerConnection}
++     * @return {Promise<RTCSessionDescriptionInit>}
++     */
++    async createOffer(pc) {
++        try {
++            if (this.media.includes('microphone')) {
++                const media = await navigator.mediaDevices.getUserMedia({audio: true});
++                media.getTracks().forEach(track => {
++                    pc.addTransceiver(track, {direction: 'sendonly'});
++                });
++            }
++        } catch (e) {
++            console.warn(e);
++        }
++
++        for (const kind of ['video', 'audio']) {
++            if (this.media.includes(kind)) {
++                pc.addTransceiver(kind, {direction: 'recvonly'});
++            }
++        }
++
++        const offer = await pc.createOffer();
++        await pc.setLocalDescription(offer);
++        return offer;
++    }
++
++    /**
++     * @param video2 {HTMLVideoElement}
++     */
++    onpcvideo(video2) {
++        if (this.pc) {
++            // Video+Audio > Video, H265 > H264, Video > Audio, WebRTC > MSE
++            let rtcPriority = 0, msePriority = 0;
++
++            /** @type {MediaStream} */
++            const stream = video2.srcObject;
++            if (stream.getVideoTracks().length > 0) {
++                // not the best, but a pretty simple way to check a codec
++                const isH265Supported =  this.pc.remoteDescription.sdp.includes('H265/90000');
++                rtcPriority += isH265Supported ? 0x240 : 0x220;
++            }
++            if (stream.getAudioTracks().length > 0) rtcPriority += 0x102;
++
++            if (this.mseCodecs.includes('hvc1.')) msePriority += 0x230;
++            if (this.mseCodecs.includes('avc1.')) msePriority += 0x210;
++            if (this.mseCodecs.includes('mp4a.')) msePriority += 0x101;
++
++            if (rtcPriority >= msePriority) {
++                this.video.srcObject = stream;
++                this.play();
++
++                this.pcState = WebSocket.OPEN;
++
++                this.wsState = WebSocket.CLOSED;
++                if (this.ws) {
++                    this.ws.close();
++                    this.ws = null;
++                }
++            } else {
++                this.pcState = WebSocket.CLOSED;
++                if (this.pc) {
++                    this.pc.close();
++                    this.pc = null;
++                }
++            }
++        }
++
++        video2.srcObject = null;
++    }
++
++    onmjpeg() {
++        this.ondata = data => {
++            this.video.controls = false;
++            this.video.poster = 'data:image/jpeg;base64,' + VideoRTC.btoa(data);
++        };
++
++        this.send({type: 'mjpeg'});
++    }
++
++    onhls() {
++        this.onmessage['hls'] = msg => {
++            if (msg.type !== 'hls') return;
++
++            const url = 'http' + this.wsURL.substring(2, this.wsURL.indexOf('/ws')) + '/hls/';
++            const playlist = msg.value.replace('hls/', url);
++            this.video.src = 'data:application/vnd.apple.mpegurl;base64,' + btoa(playlist);
++            this.play();
++        };
++
++        this.send({type: 'hls', value: this.codecs(type => this.video.canPlayType(type))});
++    }
++
++    onmp4() {
++        /** @type {HTMLCanvasElement} **/
++        const canvas = document.createElement('canvas');
++        /** @type {CanvasRenderingContext2D} */
++        let context;
++
++        /** @type {HTMLVideoElement} */
++        const video2 = document.createElement('video');
++        video2.autoplay = true;
++        video2.playsInline = true;
++        video2.muted = true;
++
++        video2.addEventListener('loadeddata', () => {
++            if (!context) {
++                canvas.width = video2.videoWidth;
++                canvas.height = video2.videoHeight;
++                context = canvas.getContext('2d');
++            }
++
++            context.drawImage(video2, 0, 0, canvas.width, canvas.height);
++
++            this.video.controls = false;
++            this.video.poster = canvas.toDataURL('image/jpeg');
++        });
++
++        this.ondata = data => {
++            video2.src = 'data:video/mp4;base64,' + VideoRTC.btoa(data);
++        };
++
++        this.send({type: 'mp4', value: this.codecs(this.video.canPlayType)});
++    }
++
++    static btoa(buffer) {
++        const bytes = new Uint8Array(buffer);
++        const len = bytes.byteLength;
++        let binary = '';
++        for (let i = 0; i < len; i++) {
++            binary += String.fromCharCode(bytes[i]);
++        }
++        return window.btoa(binary);
++    }
++}
 diff --git a/src/hooks/web/useI18n.ts b/src/hooks/web/useI18n.ts
 index d1ab70f..7a387c8 100644
 --- a/src/hooks/web/useI18n.ts
@@ -603,11 +1442,56 @@ index 6e7a297..9cae19b 100644
  
 -Logger.prettyPrimary(`欢迎使用`, import.meta.env.VITE_APP_TITLE)
 +Logger.prettyPrimary('欢迎使用', 'Work工作台')
+diff --git a/src/router/index.ts b/src/router/index.ts
+index 9d35e0e..21fafe5 100644
+--- a/src/router/index.ts
++++ b/src/router/index.ts
+@@ -33,14 +33,19 @@ router.onError((error, to) => {
+   }
+ })
+ 
++// Detail routes shipped by the platform must survive logout/token renewal.
++const staticRouteNames = new Set(router.getRoutes().map(route => route.name).filter(Boolean))
++
+ export const resetRouter = (): void => {
+-  const resetWhiteNameList = ['Redirect', 'RedirectRoot', 'Login', 'NoFound', 'Home']
+   router.getRoutes().forEach((route) => {
+     const { name } = route
+-    if (name && !resetWhiteNameList.includes(name as string)) {
++    if (name && !staticRouteNames.has(name)) {
+       router.hasRoute(name) && router.removeRoute(name)
+     }
+   })
++  remainingRouter.forEach(route => {
++    if (route.name && !router.hasRoute(route.name)) router.addRoute(route as RouteRecordRaw)
++  })
+ }
+ 
+ export const setupRouter = (app: App<Element>) => {
 diff --git a/src/router/modules/remaining.ts b/src/router/modules/remaining.ts
-index 90c5a30..641aad1 100644
+index 90c5a30..08a9eda 100644
 --- a/src/router/modules/remaining.ts
 +++ b/src/router/modules/remaining.ts
-@@ -59,10 +59,10 @@ const remainingRouter: AppRouteRecordRaw[] = [
+@@ -33,6 +33,18 @@ const { t } = useI18n()
+  }
+  **/
+ const remainingRouter: AppRouteRecordRaw[] = [
++  ...[
++    ['/work-ai', '/ai1/overview', 'WorkAiLegacy'],
++    ['/work-iot', '/iot/overview', 'WorkIotLegacy'],
++    ['/work-iot-demo', '/iot/demo', 'WorkIotDemoLegacy'],
++    ['/iot/work-iot-demo', '/iot/demo', 'WorkIotNestedDemoLegacy'],
++    ['/work-ai-reports', '/ai1/reports', 'WorkReportsLegacy'],
++    ['/ai1/work-ai-reports', '/ai1/reports', 'WorkNestedReportsLegacy']
++  ].map(([path, target, name]) => ({
++    path, name,
++    redirect: (to: any) => ({ path: target, query: to.query, hash: to.hash }),
++    meta: { hidden: true }
++  })),
+   {
+     path: '/redirect',
+     component: Layout,
+@@ -59,10 +71,10 @@ const remainingRouter: AppRouteRecordRaw[] = [
      children: [
        {
          path: 'index',
@@ -620,7 +1504,23 @@ index 90c5a30..641aad1 100644
            icon: 'ep:home-filled',
            noCache: false,
            affix: true
-@@ -1148,7 +1148,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
+@@ -1042,6 +1054,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
+     path: '/ai1',
+     component: Layout,
+     name: 'Ai1Center',
++      redirect: '/ai1/overview',
+     meta: {
+       hidden: true
+     },
+@@ -1099,6 +1112,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
+     path: '/iot',
+     component: Layout,
+     name: 'IOT',
++      redirect: '/iot/overview',
+     meta: {
+       hidden: true
+     },
+@@ -1148,7 +1162,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
      children: [
        {
          path: 'wm/warehouse/location',
@@ -629,7 +1529,7 @@ index 90c5a30..641aad1 100644
          name: 'MesWmLocation',
          meta: {
            noCache: true,
-@@ -1161,7 +1161,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
+@@ -1161,7 +1175,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
        },
        {
          path: 'wm/warehouse/area',
@@ -638,7 +1538,7 @@ index 90c5a30..641aad1 100644
          name: 'MesWmArea',
          meta: {
            noCache: true,
-@@ -1174,7 +1174,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
+@@ -1174,7 +1188,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
        },
        {
          path: 'pro/task/gantt-edit',
@@ -673,7 +1573,7 @@ index f010ba4..f2dd224 100644
        tagsViewImmerse: false, // 标签页沉浸
        tagsViewIcon: true, // 是否显示标签图标
 diff --git a/src/utils/routerHelper.ts b/src/utils/routerHelper.ts
-index d98e654..4c61465 100644
+index d98e654..c9a2907 100644
 --- a/src/utils/routerHelper.ts
 +++ b/src/utils/routerHelper.ts
 @@ -10,7 +10,7 @@ import {
@@ -685,6 +1585,26 @@ index d98e654..4c61465 100644
  /**
   * 注册一个异步组件
   * @param componentPath 例:/bpm/oa/leave/detail
+@@ -273,8 +273,10 @@ export const getRedirect = (parentPath: string, children: AppCustomRouteRecordRa
+   const path = generateRoutePath(parentPath, children[0].path)
+   // 递归子节点
+   if (children[0].children) return getRedirect(path, children[0].children)
++  return path
+ }
+ const generateRoutePath = (parentPath: string, path: string) => {
++  if (path.startsWith('/')) return path
+   if (parentPath.endsWith('/')) {
+     parentPath = parentPath.slice(0, -1) // 移除默认的 /
+   }
+@@ -284,7 +286,7 @@ const generateRoutePath = (parentPath: string, path: string) => {
+   return parentPath + path
+ }
+ export const pathResolve = (parentPath: string, path: string) => {
+-  if (isUrl(path)) return path
++  if (isUrl(path) || path.startsWith('/')) return path
+   if (!path) return parentPath // 修复 path 为空时返回 parentPath，避免拼接出错 https://t.zsxq.com/QVr6b
+   const childPath = path.startsWith('/') ? path : `/${path}`
+   return `${parentPath}${childPath}`.replace(/\/+/g, '/')
 diff --git a/src/views/Login/Login.vue b/src/views/Login/Login.vue
 index 122bdd1..d188cd5 100644
 --- a/src/views/Login/Login.vue
@@ -1334,10 +2254,20 @@ index ca7eb1c..859d940 100644
            </el-button>
          </el-descriptions-item>
 diff --git a/src/views/iot/device/device/detail/index.vue b/src/views/iot/device/device/detail/index.vue
-index 7c703ab..9199e5a 100644
+index 7c703ab..923654d 100644
 --- a/src/views/iot/device/device/detail/index.vue
 +++ b/src/views/iot/device/device/detail/index.vue
-@@ -27,6 +27,9 @@
+@@ -7,6 +7,9 @@
+   />
+   <el-col>
+     <el-tabs v-model="activeTab">
++      <el-tab-pane v-if="camera" label="实时视频" name="video">
++        <VideoPanel v-if="activeTab === 'video'" :device-id="device.id"/>
++      </el-tab-pane>
+       <el-tab-pane label="设备信息" name="info">
+         <DeviceDetailsInfo v-if="activeTab === 'info'" :product="product" :device="device" />
+       </el-tab-pane>
+@@ -27,6 +30,9 @@
        <el-tab-pane label="设备消息" name="log">
          <DeviceDetailsMessage v-if="activeTab === 'log'" :device-id="device.id" />
        </el-tab-pane>
@@ -1347,14 +2277,87 @@ index 7c703ab..9199e5a 100644
        <el-tab-pane label="模拟设备" name="simulator">
          <DeviceDetailsSimulator
            v-if="activeTab === 'simulator'"
-@@ -76,6 +79,7 @@ import DeviceDetailsSimulator from './DeviceDetailsSimulator.vue'
+@@ -76,45 +82,41 @@ import DeviceDetailsSimulator from './DeviceDetailsSimulator.vue'
  import DeviceDetailConfig from './DeviceDetailConfig.vue'
  import DeviceModbusConfig from './DeviceModbusConfig.vue'
  import DeviceDetailsSubDevice from './DeviceDetailsSubDevice.vue'
 +import DeviceShadow from '@/views/work/iot/DeviceShadow.vue'
++import VideoPanel from '@/views/work/iot/VideoPanel.vue'
++import request from '@/config/axios'
  
  defineOptions({ name: 'IoTDeviceDetail' })
  
+ const route = useRoute()
+ const message = useMessage()
+-const id = (parseId(route.params.id) as number) // 将字符串转换为数字
++const id = computed(() => parseId(route.params.id) as number)
+ const loading = ref(true) // 加载中
+ const product = ref<ProductVO>({} as ProductVO) // 产品详情
+ const device = ref<DeviceVO>({} as DeviceVO) // 设备详情
+ const activeTab = ref('info') // 默认激活的标签页
+ const thingModelList = ref<ThingModelData[]>([]) // 物模型列表数据
++const camera = ref(false)
++let requestVersion=0
+ 
+ /** 获取设备详情 */
+ const getDeviceData = async () => {
++  const version=++requestVersion
+   loading.value = true
+   try {
+-    device.value = await DeviceApi.getDevice(id)
+-    await getProductData(device.value.productId)
+-    await getThingModelList(device.value.productId)
++    const current=await DeviceApi.getDevice(id.value)
++    if(!current){message.warning('设备不存在或当前账号无权访问');router.replace('/iot/device/device');return}
++    const [currentProduct,models,cameras]=await Promise.all([
++      ProductApi.getProduct(current.productId),
++      ThingModelApi.getThingModelList({productId:current.productId}),
++      request.get({url:'/work/video/cameras'})
++    ])
++    if(version!==requestVersion)return
++    device.value=current;product.value=currentProduct;thingModelList.value=models||[]
++    camera.value=cameras.some((item:any)=>item.deviceId===current.id)
++    activeTab.value=(route.query.tab as string)||(camera.value?'video':'model')
+   } finally {
+-    loading.value = false
+-  }
+-}
+-
+-/** 获取产品详情 */
+-const getProductData = async (id: number) => {
+-  product.value = await ProductApi.getProduct(id)
+-}
+-
+-/** 获取物模型列表 */
+-const getThingModelList = async (productId: number) => {
+-  try {
+-    const data = await ThingModelApi.getThingModelList({
+-      productId: productId
+-    })
+-    thingModelList.value = data || []
+-  } catch (error) {
+-    console.error('获取物模型列表失败:', error)
+-    thingModelList.value = []
++    if(version===requestVersion)loading.value = false
+   }
+ }
+ 
+@@ -123,12 +125,13 @@ const { delView } = useTagsViewStore() // 视图操作
+ const router = useRouter() // 路由
+ const { currentRoute } = router
+ onMounted(async () => {
+-  if (!id) {
++  if (!id.value) {
+     message.warning('参数错误，产品不能为空！')
+     delView(unref(currentRoute))
+     return
+   }
+   await getDeviceData()
+-  activeTab.value = (route.query.tab as string) || 'info'
+ })
++watch(id,()=>{if(id.value)void getDeviceData()})
++watch(()=>route.query.tab,tab=>{if(typeof tab==='string')activeTab.value=tab})
+ </script>
 diff --git a/src/views/iot/home/components/DeviceMapCard.vue b/src/views/iot/home/components/DeviceMapCard.vue
 index 6d8631e..7d4638e 100644
 --- a/src/views/iot/home/components/DeviceMapCard.vue
@@ -1439,15 +2442,15 @@ index 7d3956a..c98f5db 100644
    type KnowledgeContentView,
 diff --git a/src/views/work/ai/index.vue b/src/views/work/ai/index.vue
 new file mode 100644
-index 0000000..ffad87a
+index 0000000..a56322b
 --- /dev/null
 +++ b/src/views/work/ai/index.vue
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,53 @@
 +<template>
 +  <div class="work-center" v-loading="loading">
 +    <header class="center-header">
 +      <div><h1>{{ brandText('AI 智能中心') }}</h1><p>让数字员工连接业务、知识与日常工作</p></div>
-+      <el-button @click="refresh"><Icon icon="ep:refresh" class="mr-5px" />刷新</el-button>
++      <div class="flex items-center gap-12px"><el-tag v-for="name in modelNames" :key="name" effect="plain">{{name}}</el-tag><el-button @click="refresh"><Icon icon="ep:refresh" class="mr-5px" />刷新</el-button></div>
 +    </header>
 +    <div class="center-metrics">
 +      <div v-for="item in metrics" :key="item.label"><span>{{ brandText(item.label) }}</span><strong>{{ item.value }}</strong><small>{{ item.note }}</small></div>
@@ -1476,6 +2479,7 @@ index 0000000..ffad87a
 +import { HomeApi, type HomeSummary } from '@/api/ai1/home'
 +defineOptions({name:'WorkAi'})
 +const router=useRouter(),loading=ref(false),agents=ref<Agent[]>([]),summary=ref<HomeSummary>()
++const modelNames=computed(()=>[...new Set(agents.value.map(a=>a.modelName).filter(Boolean))] as string[])
 +const icons=['ep:data-analysis','ep:user','ep:cpu','ep:office-building','ep:collection','ep:edit-pen']
 +const metrics=computed(()=>[
 + {label:'可用专家',value:agents.value.length,note:'面向不同岗位的工作助手'},
@@ -1483,7 +2487,7 @@ index 0000000..ffad87a
 + {label:'业务技能',value:summary.value?.skillCount||0,note:'可编辑的任务方法与规范'},
 + {label:'模型资源',value:summary.value?.modelCount||0,note:'语言模型与知识嵌入模型'}])
 +const resources=[
-+ {title:'经营报告',description:'真实统计、销售日报、客户跟进建议',icon:'ep:data-line',path:'/work-ai-reports'},
++ {title:'经营报告',description:'真实统计、销售日报、客户跟进建议',icon:'ep:data-line',path:'/ai1/reports'},
 + {title:'知识库',description:'维护企业制度、产品手册与运维文档',icon:'ep:collection',path:'/ai1/knowledge'},
 + {title:'技能库',description:'管理专家的任务步骤和输出规范',icon:'ep:reading',path:'/ai1/skill'},
 + {title:'专家会话',description:'继续对话、回看记录与切换专家',icon:'ep:chat-dot-round',path:'/ai1/session'}]
@@ -1497,23 +2501,23 @@ index 0000000..ffad87a
 +</style>
 diff --git a/src/views/work/ai/reports.vue b/src/views/work/ai/reports.vue
 new file mode 100644
-index 0000000..4cebe65
+index 0000000..11ede82
 --- /dev/null
 +++ b/src/views/work/ai/reports.vue
 @@ -0,0 +1,46 @@
 +<template>
 + <div class="ai-workspace">
-+  <div class="ai-heading"><div><h1>{{brandText('AI 智能中心')}}</h1><p>让业务数据成为行动建议</p></div><el-tag :type="model?.available?'success':'warning'">{{model?.available?'模型已就绪':'正在连接模型'}}</el-tag></div>
++  <div class="ai-heading"><div><h1>{{brandText('经营报告')}}</h1><p>让业务数据成为行动建议</p></div><el-tag :type="model?.available?'success':'warning'">{{model?.available?'模型已就绪':'正在连接模型'}}</el-tag></div>
 +  <div class="ai-grid">
 +   <aside>
-+    <ContentWrap title="新建分析"><el-form label-position="top"><el-form-item label="报告类型"><el-select v-model="kind" @change="chooseKind"><el-option label="经营分析" value="analysis"/><el-option label="销售日报" value="daily"/><el-option label="客户跟进建议" value="followup"/></el-select></el-form-item><el-form-item label="你的问题"><el-input v-model="question" type="textarea" :rows="7" maxlength="1200" show-word-limit /></el-form-item><el-button type="primary" class="w-full" :loading="submitting||generating" :disabled="!question.trim()" @click="generate">{{generating?'模型生成中':'生成报告'}}</el-button></el-form><p class="ai-note">{{model?.dataPolicy}}</p><p class="ai-note">模型：{{model?.model}} · 本地推理</p></ContentWrap>
++    <ContentWrap title="新建分析"><el-form label-position="top"><el-form-item label="报告类型"><el-select v-model="kind" @change="chooseKind"><el-option label="经营分析" value="analysis"/><el-option label="销售日报" value="daily"/><el-option label="客户跟进建议" value="followup"/></el-select></el-form-item><el-form-item label="你的问题"><el-input v-model="question" type="textarea" :rows="7" maxlength="1200" show-word-limit /></el-form-item><el-button type="primary" class="w-full" :loading="submitting||generating" :disabled="!question.trim()" @click="generate">{{generating?'模型生成中':'生成报告'}}</el-button></el-form><p class="ai-note">{{model?.dataPolicy}}</p><p class="ai-note">模型：{{model?.model}}</p></ContentWrap>
 +    <ContentWrap title="我的分析记录"><el-empty v-if="!reports.length" description="还没有报告" :image-size="65"/><button v-for="item in reports" :key="item.id" class="history-item" :class="{active:report?.id===item.id}" @click="open(item.id)"><span>{{item.question}}</span><small>{{state(item.status)}} · {{formatDate(item.createTime)}}</small></button></ContentWrap>
 +   </aside>
 +   <main>
 +    <ContentWrap v-if="!report" title="从一个业务问题开始"><div class="ai-empty"><Icon icon="ep:magic-stick" :size="46" :color="brand.primaryColor"/><h2>数据事实与分析建议，一目了然</h2><p>选择经营分析、销售日报或跟进建议。报告读取当前账号可见的业务数据，并保存本次统计依据。</p><el-button @click="chooseKind('analysis')">分析当前销售表现</el-button><el-button @click="chooseKind('daily')">生成今天的销售日报</el-button></div></ContentWrap>
 +    <template v-else>
 +     <ContentWrap :title="report.question"><template #header><el-tag :type="report.status==='completed'?'success':report.status==='failed'?'danger':'warning'">{{state(report.status)}}</el-tag></template>
-+      <div v-if="generating" class="generating"><el-icon class="is-loading"><Icon icon="ep:loading"/></el-icon><p>正在结合业务统计生成报告，首次本地推理可能需要一些时间。</p><small>可切换其他页面，报告会保存在分析记录中。</small></div>
++      <div v-if="generating" class="generating"><el-icon class="is-loading"><Icon icon="ep:loading"/></el-icon><p>正在结合授权业务数据生成报告。</p><small>可切换其他页面，报告会保存在分析记录中。</small></div>
 +      <el-alert v-if="report.status==='failed'" :title="report.errorMessage||'生成失败，请重试'" type="error" :closable="false" show-icon/>
 +      <div v-if="report.answer" class="ai-answer" v-dompurify-html="answerHtml"/>
 +      <div v-if="report.status==='completed'" class="report-footer"><span>{{report.model}} · {{Math.round(report.durationMs/1000)}} 秒 · {{report.completionTokens}} 输出 Token</span><el-button text @click="copyReport">复制报告</el-button></div>
@@ -1717,7 +2721,7 @@ index 0000000..a97bd6e
 +</style>
 diff --git a/src/views/work/home/index.vue b/src/views/work/home/index.vue
 new file mode 100644
-index 0000000..dd350cb
+index 0000000..77f40f3
 --- /dev/null
 +++ b/src/views/work/home/index.vue
 @@ -0,0 +1,100 @@
@@ -1776,7 +2780,7 @@ index 0000000..dd350cb
 +  { title:'销售订单', path:'/erp/sale/order', icon:'ep:document', permission:'erp:sale-order:query' },
 +  { title:'产品信息', path:'/erp/product/product', icon:'ep:goods', permission:'erp:product:query' },
 +  { title:'AI 智能中心', path:'/work-ai', icon:'ep:magic-stick', permission:'work:ai:query' },
-+  { title:'IoT 设备中心', path:'/work-iot', icon:'ep:connection', permission:'work:iot:query' },
++  { title:'物联运营中心', path:'/iot/overview', icon:'ep:connection', permission:'work:iot:query' },
 +  { title:'移动工作台', path:'/work-mobile', icon:'ep:cellphone', permission:'work:mobile:query' },
 +  { title:'用户管理', path:'/system/user', icon:'ep:avatar', permission:'system:user:query' },
 +  { title:'品牌管理', path:'/system/work-brand', icon:'ep:brush', permission:'work:brand:manage' }
@@ -1873,41 +2877,50 @@ index 0000000..87b8f09
 +<style scoped>.park-frame{width:100%;height:470px;border:0;border-radius:8px;display:block}.scene-note{font-size:12px;color:var(--el-text-color-secondary);margin:12px 0 0}</style>
 diff --git a/src/views/work/iot/VideoPanel.vue b/src/views/work/iot/VideoPanel.vue
 new file mode 100644
-index 0000000..1c2e68d
+index 0000000..60cfb50
 --- /dev/null
 +++ b/src/views/work/iot/VideoPanel.vue
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,32 @@
 +<template>
-+ <ContentWrap title="视频监测">
-+  <template #header><el-tag effect="plain">Frigate · 实际帧检测</el-tag></template>
-+  <div class="video-layout">
-+   <div><div class="video-frame"><img v-if="snapshot" :src="snapshot" alt="演示摄像头画面与人员检测框"/><div v-else class="video-empty">{{error||'正在连接视频通道…'}}</div><span>演示素材 · 每 2 秒更新画面</span></div><p class="note">人物检测与受限区域判断由视频模型执行。烟感演练来自设备规则。</p></div>
-+   <div class="video-events"><h3>{{camera?.label||'视频通道'}}</h3><p class="note">绿色区域为演示受限区域，人员进入后与原生告警中心联动。</p><el-alert v-if="error" :title="error" type="warning" :closable="false"/><el-empty v-else-if="!events.length" description="正在等待人员经过检测区域" :image-size="50"/><button v-for="event in events.slice(0,4)" :key="event.id" @click="showEvidence(event)"><Icon icon="ep:video-camera"/><div><strong>{{event.zones?.length?'人员进入区域':'检测到人员'}}</strong><small>{{new Date(event.time*1000).toLocaleTimeString()}} · {{Math.round(event.score*100)}}%</small></div><span>画面</span></button><p class="credit">素材：Sintel © Blender Foundation · CC BY 3.0<br/><a href="https://durian.blender.org/sharing/" target="_blank" rel="noopener">来源与许可</a> · 无音频、缩放循环播放</p></div>
++ <ContentWrap title="视频监控">
++  <template #header><el-tag effect="plain">实时视频 · 演示源</el-tag></template>
++  <div class="video-layout" v-if="camera">
++   <div><LiveCamera :key="camera.cameraKey" :camera-key="camera.cameraKey"/><p class="note">摄像头由许可视频循环模拟，视频持续播放。检测和告警由现有 Frigate 与原生物联规则处理。</p></div>
++   <div class="video-events"><el-select v-if="!deviceId && cameras.length>1" v-model="selected" @change="changeCamera"><el-option v-for="item in cameras" :key="item.cameraKey" :label="item.label" :value="item.cameraKey"/></el-select><h3>{{camera.label}}</h3><p class="note">人员进入设定区域后生成告警，可查看检测截图及处置记录。</p><el-button text type="primary" @click="router.push('/iot/device/detail/'+camera.deviceId+'?tab=video')">打开摄像头设备</el-button><el-alert v-if="error" :title="error" type="warning" :closable="false"/><el-empty v-else-if="!events.length" description="等待人员进入检测区域" :image-size="50"/><button v-for="event in events.slice(0,4)" :key="event.id" class="event-row" :disabled="!event.hasSnapshot" @click="showEvidence(event)"><Icon icon="ep:video-camera"/><div><strong>{{event.zones?.length?'人员进入区域':'检测到人员'}}</strong><small>{{new Date(event.time*1000).toLocaleTimeString()}} · {{Math.round(event.score*100)}}%</small></div><span>检测截图</span></button><p class="credit">Sintel © Blender Foundation · CC BY 3.0<br/><a href="https://durian.blender.org/sharing/" target="_blank" rel="noopener">素材来源与许可</a> · 静音、缩放与循环播放</p></div>
 +  </div>
-+  <el-dialog v-model="evidenceOpen" title="事件画面" width="720px"><img v-if="evidence" :src="evidence" class="evidence" alt="人员检测事件画面"/></el-dialog>
++  <el-empty v-else :description="error||'正在读取视频通道…'"/>
++  <el-dialog v-model="evidenceOpen" title="事件检测截图" width="720px"><img v-if="evidence" :src="evidence" class="evidence" alt="人员区域检测截图"/></el-dialog>
 + </ContentWrap>
 +</template>
 +<script setup lang="ts">
-+import {ref,onMounted,onUnmounted} from 'vue'
++import {computed,ref,watch,onMounted,onActivated,onDeactivated,onBeforeUnmount} from 'vue'
 +import request from '@/config/axios'
 +import {getAccessToken,getTenantId} from '@/utils/auth'
-+const camera=ref<{cameraKey:string;label:string}>(),events=ref<any[]>([]),snapshot=ref(''),error=ref(''),evidence=ref(''),evidenceOpen=ref(false)
-+let timer:ReturnType<typeof setInterval>|undefined,busy=false,stopped=false,ticks=0
-+async function fetchImage(path:string){const response=await fetch('/admin-api/work/video/'+path,{headers:{Authorization:'Bearer '+getAccessToken(),'tenant-id':String(getTenantId())}});if(!response.ok||!response.headers.get('content-type')?.includes('image/'))throw Error('视频通道暂未就绪');return URL.createObjectURL(await response.blob())}
-+async function refresh(){if(busy||stopped||document.hidden)return;busy=true;try{if(!camera.value){const cameras=await request.get({url:'/work/video/cameras'});camera.value=cameras[0];if(!camera.value){error.value='当前企业尚未配置演示视频';return}}const image=await fetchImage(camera.value.cameraKey+'/snapshot');if(stopped){URL.revokeObjectURL(image);return}if(snapshot.value)URL.revokeObjectURL(snapshot.value);snapshot.value=image;error.value='';if(ticks++%5===0)events.value=await request.get({url:'/work/video/'+camera.value.cameraKey+'/events'})}catch(e){error.value=(e as Error).message}finally{busy=false}}
-+async function showEvidence(event:any){if(!event.hasSnapshot)return;evidence.value&&URL.revokeObjectURL(evidence.value);evidence.value=await fetchImage(camera.value!.cameraKey+'/events/'+encodeURIComponent(event.id)+'/snapshot');evidenceOpen.value=true}
-+onMounted(()=>{refresh();timer=setInterval(refresh,2000)})
-+onUnmounted(()=>{stopped=true;clearInterval(timer);snapshot.value&&URL.revokeObjectURL(snapshot.value);evidence.value&&URL.revokeObjectURL(evidence.value)})
++import LiveCamera from '@/components/WorkVideo/LiveCamera.vue'
++const props=defineProps<{deviceId?:number}>(),router=useRouter()
++type Camera={cameraKey:string;label:string;deviceId:number}
++const cameras=ref<Camera[]>([]),selected=ref(''),events=ref<any[]>([]),error=ref(''),evidence=ref(''),evidenceOpen=ref(false)
++const camera=computed(()=>props.deviceId?cameras.value.find(c=>c.deviceId===props.deviceId):cameras.value.find(c=>c.cameraKey===selected.value)||cameras.value[0])
++let timer:ReturnType<typeof setInterval>|undefined,active=true,busy=false,version=0
++async function loadCameras(){try{cameras.value=await request.get({url:'/work/video/cameras'});if(!camera.value)error.value='该设备尚未绑定视频通道';else await refresh()}catch(e){error.value=(e as Error).message}}
++async function refresh(){if(busy||!active||document.hidden||!camera.value)return;busy=true;const current=version,key=camera.value.cameraKey;try{const list=await request.get({url:'/work/video/'+key+'/events'});if(current===version){events.value=list;error.value=''}}catch(e){error.value=(e as Error).message}finally{busy=false}}
++function changeCamera(){version++;events.value=[];error.value='';void refresh()}
++async function showEvidence(event:any){try{const response=await fetch('/admin-api/work/video/'+camera.value!.cameraKey+'/events/'+encodeURIComponent(event.id)+'/snapshot',{headers:{Authorization:'Bearer '+getAccessToken(),'tenant-id':String(getTenantId())}});if(!response.ok||!response.headers.get('content-type')?.includes('image/'))throw Error('检测截图暂不可用');if(evidence.value)URL.revokeObjectURL(evidence.value);evidence.value=URL.createObjectURL(await response.blob());evidenceOpen.value=true}catch(e){error.value=(e as Error).message}}
++watch(()=>props.deviceId,()=>{version++;void loadCameras()})
++onMounted(()=>{loadCameras();timer=setInterval(refresh,10000)})
++onActivated(()=>{active=true;void refresh()})
++onDeactivated(()=>{active=false})
++onBeforeUnmount(()=>{active=false;clearInterval(timer);evidence.value&&URL.revokeObjectURL(evidence.value)})
 +</script>
-+<style scoped>.video-layout{display:grid;grid-template-columns:1.6fr 1fr;gap:22px}.video-frame{background:#102236;aspect-ratio:16/9;border-radius:8px;position:relative;overflow:hidden}.video-frame img{width:100%;height:100%;object-fit:contain}.video-frame>span{position:absolute;top:10px;left:12px;padding:5px 9px;background:#102236d0;color:#fff;font-size:11px;border-radius:3px}.video-empty{display:grid;place-items:center;height:100%;color:#adbfce;font-size:13px}.note,.credit{font-size:12px;line-height:1.8;color:var(--el-text-color-secondary)}.credit{font-size:11px;margin-top:18px}.credit a{color:var(--el-color-primary)}.video-events h3{font-size:16px;margin:5px 0 10px}.video-events button{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid var(--el-border-color-lighter);background:transparent;text-align:left;padding:13px 0;cursor:pointer;color:var(--el-text-color-primary)}.video-events button>div{flex:1}.video-events strong{font-size:13px;display:block}.video-events small{font-size:11px;color:var(--el-text-color-secondary);display:block;margin-top:6px}.video-events button>span{font-size:12px;color:var(--el-color-primary)}.evidence{width:100%;border-radius:5px}@media(max-width:900px){.video-layout{grid-template-columns:1fr}}</style>
++<style scoped>.video-layout{display:grid;grid-template-columns:1.6fr 1fr;gap:22px}.note,.credit{font-size:12px;line-height:1.8;color:var(--el-text-color-secondary)}.credit{font-size:11px;margin-top:18px}.credit a{color:var(--el-color-primary)}.video-events h3{font-size:16px;margin:5px 0 10px}.event-row{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid var(--el-border-color-lighter);background:transparent;text-align:left;padding:13px 0;cursor:pointer;color:var(--el-text-color-primary)}.event-row>div{flex:1}.event-row strong{font-size:13px;display:block}.event-row small{font-size:11px;color:var(--el-text-color-secondary);display:block;margin-top:6px}.event-row>span{font-size:12px;color:var(--el-color-primary)}.evidence{width:100%;border-radius:5px}@media(max-width:900px){.video-layout{grid-template-columns:1fr}}</style>
 diff --git a/src/views/work/iot/demo.vue b/src/views/work/iot/demo.vue
 new file mode 100644
-index 0000000..e567996
+index 0000000..94773ed
 --- /dev/null
 +++ b/src/views/work/iot/demo.vue
 @@ -0,0 +1,34 @@
 +<template>
-+ <div><div class="iot-heading"><div><h1>{{brandText('IoT 设备中心')}}</h1><p>设备遥测与告警处理</p></div><div class="iot-actions"><el-tag type="warning">虚拟设备 · 模拟数据</el-tag><el-switch :model-value="(summary?.simulating||0)>0" active-text="自动模拟" @change="toggleSimulation"/><el-button @click="refresh">刷新</el-button></div></div>
++ <div><div class="iot-heading"><div><h1>{{brandText('通信设备模拟')}}</h1><p>连接状态、流量与通信告警</p></div><div class="iot-actions"><el-tag type="warning">虚拟设备 · 模拟数据</el-tag><el-switch :model-value="(summary?.simulating||0)>0" active-text="自动模拟" @change="toggleSimulation"/><el-button @click="refresh">刷新</el-button></div></div>
 + <div v-if="summary" class="iot-metrics"><div v-for="card in cards" :key="card.label"><Icon :icon="card.icon" :size="22" :color="brand.primaryColor"/><span>{{brandText(card.label)}}</span><strong>{{card.value}}</strong></div></div>
 + <ContentWrap title="设备列表"><div class="filter"><el-input v-model="query" placeholder="搜索设备名称、编号或区域" clearable style="width:300px" @keyup.enter="refresh"/><el-button @click="refresh">搜索</el-button><span>每 {{summary?.intervalSeconds||10}} 秒更新遥测 · 手动场景保持 90 秒</span></div>
 + <el-table :data="devices" stripe v-loading="loading"><el-table-column prop="name" label="设备" min-width="190"/><el-table-column prop="code" label="编号" width="105"/><el-table-column prop="region" label="区域" width="75"/><el-table-column label="状态" width="90"><template #default="{row}"><el-tag :type="row.status==='online'?'success':'danger'">{{row.status==='online'?'在线':'离线'}}</el-tag></template></el-table-column><el-table-column label="信号" width="95"><template #default="{row}">{{row.signalDbm}} dBm</template></el-table-column><el-table-column label="流量" width="110"><template #default="{row}">{{row.trafficMb}} MB</template></el-table-column><el-table-column label="温度" width="85"><template #default="{row}">{{row.temperature}} ℃</template></el-table-column><el-table-column label="最近上报" min-width="165"><template #default="{row}">{{formatDate(row.lastReportedAt)}}</template></el-table-column><el-table-column label="模拟操作" fixed="right" width="260"><template #default="{row}"><el-button link type="primary" @click="detail(row.id)">遥测</el-button><el-button v-hasPermi="['work:iot:simulate']" link type="danger" @click="scenario(row.id,'offline')">离线</el-button><el-button v-hasPermi="['work:iot:simulate']" link type="warning" @click="scenario(row.id,'traffic')">流量告警</el-button><el-button v-hasPermi="['work:iot:simulate']" link type="success" @click="scenario(row.id,'recover')">恢复</el-button></template></el-table-column></el-table></ContentWrap>
@@ -1921,7 +2934,7 @@ index 0000000..e567996
 +import {Echart} from '@/components/Echart'
 +import {brand,brandText} from '@/branding'
 +import {iotSummary,iotDevices,iotDevice,iotAlarms,deviceScenario,setSimulation,acknowledgeAlarm,type Device,type IotSummary,type Alarm} from '@/api/work/phase2'
-+defineOptions({name:'WorkIotDemo'})
++defineOptions({name:'WorkConnectivityDemo'})
 +const message=useMessage();const summary=ref<IotSummary>(),devices=ref<Device[]>([]),alarms=ref<Alarm[]>([]),selected=ref<Device>(),query=ref(''),alarmStatus=ref('open'),loading=ref(false),showDetail=ref(false)
 +let timer:ReturnType<typeof setInterval>
 +const cards=computed(()=>summary.value?[{label:'模拟设备',value:summary.value.total,icon:'ep:connection'},{label:'在线率',value:(summary.value.total?Math.round(summary.value.online/summary.value.total*100):0)+'%',icon:'ep:circle-check'},{label:'离线设备',value:summary.value.offline,icon:'ep:warning'},{label:'待确认告警',value:summary.value.unacknowledged,icon:'ep:bell'}]:[])
@@ -1942,13 +2955,13 @@ index 0000000..e567996
 +</style>
 diff --git a/src/views/work/iot/index.vue b/src/views/work/iot/index.vue
 new file mode 100644
-index 0000000..08376c4
+index 0000000..45874b0
 --- /dev/null
 +++ b/src/views/work/iot/index.vue
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,59 @@
 +<template>
 + <div class="iot-center">
-+  <header class="center-header"><div><h1>{{brandText('IoT 设备中心')}}</h1><p>连接设备、观察运行、联动处置</p></div><div><el-tag effect="plain">每 10 秒自动更新</el-tag><el-button class="ml-12px" :loading="loading" @click="refresh">刷新</el-button></div></header>
++  <header class="center-header"><div><h1>{{brandText('物联运营中心')}}</h1><p>连接设备、观察运行、联动处置</p></div><div><el-tag effect="plain">每 10 秒自动更新</el-tag><el-button class="ml-12px" :loading="loading" @click="refresh">刷新</el-button></div></header>
 +  <div class="metrics"><div><span>设备总量</span><strong>{{devices.length}}</strong><small>{{products.length}} 类产品</small></div><div><span>在线运行</span><strong class="online">{{devices.filter(d=>d.state===1).length}}</strong><small>持续采集环境、能源与设备状态</small></div><div><span>待处理告警</span><strong :class="{alarm:pending>0}">{{pending}}</strong><small>来自原生可配置规则</small></div><div><span>启用的联动规则</span><strong>{{overview.ruleCount||0}}</strong><small>阈值、事件与设备控制</small></div></div>
 +  <div class="iot-links"><button v-for="link in links" :key="link.path" @click="go(link.path)"><Icon :icon="link.icon" :size="22"/><span>{{brandText(link.name)}}</span><Icon icon="ep:arrow-right"/></button></div>
 +  <div class="section-header"><h2>运行监测</h2><el-button text type="primary" @click="go('/iot/device/device')">打开完整设备管理</el-button></div>
@@ -1961,7 +2974,7 @@ index 0000000..08376c4
 +  <VideoPanel />
 +  <ContentWrap title="设备运行台账"><el-table :data="devices" max-height="330"><el-table-column prop="nickname" label="设备" min-width="220"/><el-table-column prop="productName" label="产品" min-width="160"/><el-table-column label="运行状态" width="110"><template #default="{row}"><el-tag :type="row.state===1?'success':'info'">{{stateName(row.state)}}</el-tag></template></el-table-column><el-table-column label="最新数据" min-width="270"><template #default="{row}"><span>{{brief(row)}}</span></template></el-table-column><el-table-column label="操作" width="110"><template #default="{row}"><el-button link type="primary" @click="detail(row.id)">监控与控制</el-button></template></el-table-column></el-table></ContentWrap>
 +  <div class="bottom-grid"><ContentWrap title="告警与处置"><template #header><el-button text type="primary" @click="go('/iot/alert/record')">全部告警</el-button></template><el-empty v-if="!alarms.length" description="暂无告警，可运行右侧场景演练" :image-size="65"/><div v-for="alarm in alarms.slice(0,5)" :key="alarm.id" class="alarm-row"><Icon icon="ep:warning" :color="alarm.processed?'#94a3b8':'#ea8b23'"/><div><strong>{{alarm.name}}</strong><small>{{new Date(alarm.time).toLocaleString('zh-CN')}}</small></div><el-tag :type="alarm.processed?'info':'warning'">{{alarm.processed?'已处理':'待处理'}}</el-tag></div></ContentWrap>
-+   <ContentWrap title="场景演练"><p class="note">以下为明确标注的传感器 / 事件模拟，通过原生规则产生告警，可在设备消息中追踪来源。</p><div class="scenario-grid"><el-button v-for="scenario in scenarios" :key="scenario.kind" :loading="simulating===scenario.kind" @click="simulate(scenario.kind)">{{scenario.name}}</el-button></div><p class="note">高温演练会联动 01 号照明控制器。打开设备详情可查看亮度变化和指令回执。</p><el-button text @click="go('/work-iot-demo')">查看通信设备演示</el-button></ContentWrap></div>
++   <ContentWrap title="场景演练"><p class="note">以下为明确标注的传感器 / 事件模拟，通过原生规则产生告警，可在设备消息中追踪来源。</p><div class="scenario-grid"><el-button v-for="scenario in scenarios" :key="scenario.kind" :loading="simulating===scenario.kind" @click="simulate(scenario.kind)">{{scenario.name}}</el-button></div><p class="note">高温演练会联动 01 号照明控制器。打开设备详情可查看亮度变化和指令回执。</p><el-button text @click="go('/iot/demo')">完整演示场景</el-button><el-button text @click="go('/iot/connectivity-demo')">通信设备模拟</el-button></ContentWrap></div>
 + </div>
 +</template>
 +<script setup lang="ts">
@@ -1983,10 +2996,11 @@ index 0000000..08376c4
 + {name:'场景联动',icon:'ep:connection',path:'/iot/rule/scene'},
 + {name:'告警中心',icon:'ep:bell',path:'/iot/alert/record'},
 + {name:'OTA 与运维',icon:'ep:upload',path:'/iot/operation/ota/firmware'},
-+ {name:'消息与统计',icon:'ep:data-line',path:'/iot/home'},
++ {name:'视频监控',icon:'ep:video-camera',path:'/iot/video'},
 + {name:'数据流转',icon:'ep:sort',path:'/iot/rule/data-rule'}]
 +const scenarios=[{kind:'temperature',name:'机房高温联动'},{kind:'power',name:'用电功率越限'},{kind:'smoke',name:'烟感阈值告警'},{kind:'access',name:'门禁异常事件'}]
 +const labels:Record<string,string>={temperature:'温度',humidity:'湿度',pm25:'PM2.5',rssi:'信号',voltage:'电压',current:'电流',power:'功率',energy:'累计电量',powerSwitch:'开关',brightness:'亮度',doorOpen:'开门状态',passCount:'通行计数',battery:'电量',cpuUsage:'CPU',memoryUsage:'内存',uptime:'运行时长',smoke:'烟雾浓度'}
++Object.assign(labels,{frameRate:'视频帧率',personCount:'人员事件'})
 +const units:Record<string,string>={temperature:'℃',humidity:'%',pm25:'μg/m³',rssi:'dBm',voltage:'V',current:'A',energy:'kWh',brightness:'%',battery:'%',cpuUsage:'%',memoryUsage:'%',uptime:'s',smoke:'ppm'}
 +const propertyLabel=(key:string)=>labels[key]||key,unit=(key:string)=>units[key]||''
 +const formatValue=(value:unknown)=>value==null?'等待上报':typeof value==='number'?Number(value.toFixed(2)):String(value)
@@ -1994,7 +3008,7 @@ index 0000000..08376c4
 +function deviceIcon(name:string){return name.includes('environment')?'ep:sunny':name.includes('meter')?'ep:lightning':name.includes('light')?'ep:open':name.includes('access')?'ep:key':name.includes('gateway')?'ep:cpu':'ep:warning'}
 +function brief(device:Device){return Object.entries(device.properties||{}).slice(0,3).map(([key,p])=>propertyLabel(key)+' '+formatValue(p.value)+unit(key)).join(' · ')||'等待设备上报'}
 +function go(path:string){router.push(path)}
-+function detail(id:number){go('/iot/device/detail/'+id)}
++function detail(id:number){router.push({name:'IoTDeviceDetail',params:{id}})}
 +let timer:ReturnType<typeof setInterval>|undefined
 +async function refresh(){loading.value=true;try{overview.value=await request.get({url:'/work/native-iot/overview'})}finally{loading.value=false}}
 +async function simulate(kind:string){simulating.value=kind;try{await request.post({url:'/work/native-iot/scenario',data:{kind}});message.success('演示消息已提交，原生规则正在处理');setTimeout(refresh,1500)}finally{simulating.value=''}}
@@ -2004,6 +3018,42 @@ index 0000000..08376c4
 +<style scoped>
 +.center-header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 22px}.center-header h1{font-size:25px;margin:0 0 8px}.center-header p{color:var(--el-text-color-secondary);font-size:13px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}.metrics>div{display:flex;flex-direction:column;gap:9px;padding:22px;background:var(--el-bg-color);border:1px solid var(--el-border-color-light);border-radius:9px}.metrics span,.metrics small{font-size:12px;color:var(--el-text-color-secondary)}.metrics strong{font-size:29px}.online{color:#16a34a}.alarm{color:#d97706}.iot-links{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}.iot-links button{display:flex;align-items:center;gap:10px;padding:18px 12px;background:var(--el-bg-color);border:1px solid var(--el-border-color-light);border-radius:8px;cursor:pointer;color:var(--el-text-color-primary);font-size:13px}.iot-links button>span{flex:1}.iot-links button:hover{border-color:var(--el-color-primary)}.section-header{display:flex;align-items:center;justify-content:space-between;margin:22px 0 12px}.section-header h2{font-size:18px;margin:0}.monitor-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:22px}.monitor-grid article{padding:20px;background:var(--el-bg-color);border:1px solid var(--el-border-color-light);border-radius:8px;cursor:pointer}.monitor-heading{display:flex;gap:12px;align-items:center}.monitor-heading>div{flex:1}.monitor-heading strong{font-size:14px;display:block}.monitor-heading small{font-size:11px;color:var(--el-text-color-secondary);display:block;margin-top:5px}.property-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin:22px 0}.property-grid span{font-size:12px;color:var(--el-text-color-secondary);display:block;margin-bottom:8px}.property-grid b{font-size:20px}.property-grid small{font-size:10px;font-weight:400}.card-foot{font-size:11px;color:var(--el-text-color-secondary);border-top:1px solid var(--el-border-color-lighter);padding-top:13px;display:flex;align-items:center;justify-content:space-between;margin-bottom:0}.bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.alarm-row{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--el-border-color-lighter)}.alarm-row>div{flex:1}.alarm-row strong{font-size:13px;display:block}.alarm-row small{font-size:11px;color:var(--el-text-color-secondary);display:block;margin-top:7px}.note{font-size:12px;line-height:1.8;color:var(--el-text-color-secondary)}.scenario-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}.scenario-grid .el-button{margin:0}@media(max-width:1250px){.iot-links{grid-template-columns:repeat(3,1fr)}}@media(max-width:950px){.monitor-grid,.metrics{grid-template-columns:repeat(2,1fr)}.bottom-grid{grid-template-columns:1fr}}
 +</style>
+diff --git a/src/views/work/iot/scenarios.vue b/src/views/work/iot/scenarios.vue
+new file mode 100644
+index 0000000..0ccfac1
+--- /dev/null
++++ b/src/views/work/iot/scenarios.vue
+@@ -0,0 +1,19 @@
++<template>
++ <div><h1 class="text-24px font-bold mb-10px">演示场景</h1><p class="note">通过原生物模型上报、规则联动和设备回执，演示从监测到处置的完整过程。</p>
++  <div class="scenario-cards"><ContentWrap v-for="item in scenarios" :key="item.kind" :title="item.name"><p>{{item.description}}</p><div class="steps">设备上报 <Icon icon="ep:arrow-right"/> 场景规则 <Icon icon="ep:arrow-right"/> 告警与控制</div><el-button type="primary" :loading="running===item.kind" @click="run(item.kind)">运行演示</el-button><el-button @click="go('/iot/rule/scene')">查看规则</el-button></ContentWrap></div>
++  <ContentWrap title="视频与运维"><div class="flex flex-wrap gap-12px"><el-button @click="go('/iot/video')">观看实时视频</el-button><el-button @click="go('/iot/alert/record')">告警记录与处置</el-button><el-button @click="go('/iot/device/device')">设备历史与影子</el-button><el-button @click="go('/iot/operation/ota/firmware')">固件与 OTA 升级</el-button><el-button @click="go('/iot/connectivity-demo')">通信设备模拟</el-button></div></ContentWrap>
++  <ContentWrap title="最近的演示告警"><el-table :data="alarms"><el-table-column label="告警" prop="name"/><el-table-column label="设备" prop="deviceId" width="100"/><el-table-column label="时间"><template #default="{row}">{{new Date(row.time).toLocaleString()}}</template></el-table-column><el-table-column label="状态" width="110"><template #default="{row}"><el-tag :type="row.processed?'info':'warning'">{{row.processed?'已处理':'待处理'}}</el-tag></template></el-table-column></el-table></ContentWrap>
++ </div>
++</template>
++<script setup lang="ts">
++import{ref,onMounted}from'vue'
++import request from '@/config/axios'
++defineOptions({name:'WorkIotScenarios'})
++const router=useRouter(),message=useMessage(),running=ref(''),alarms=ref<any[]>([])
++const scenarios=[{kind:'temperature',name:'机房高温联动',description:'环境温度超过阈值，生成告警并打开 01 号照明，亮度设置为 100。'},{kind:'power',name:'用电功率越限',description:'智能电表上报超限功率，原生规则触发能耗告警。'},{kind:'smoke',name:'烟感阈值告警',description:'模拟烟雾传感器浓度升高，展示规则报警与人工处置。'},{kind:'access',name:'门禁异常事件',description:'设备上报异常事件，生成入口告警并留存消息记录。'}]
++const go=(path:string)=>router.push(path)
++async function refresh(){alarms.value=(await request.get({url:'/work/native-iot/overview'})).alarms}
++async function run(kind:string){running.value=kind;try{await request.post({url:'/work/native-iot/scenario',data:{kind}});message.success('演示已触发，可查看规则、设备回执和告警');await new Promise(r=>setTimeout(r,1500));await refresh()}finally{running.value=''}}
++onMounted(refresh)
++</script>
++<style scoped>.note{color:var(--el-text-color-secondary);font-size:13px;line-height:1.8;margin-bottom:20px}.scenario-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}.scenario-cards p{font-size:13px;line-height:1.8;min-height:46px}.steps{display:flex;gap:10px;align-items:center;color:var(--el-text-color-secondary);font-size:12px;margin:18px 0}@media(max-width:850px){.scenario-cards{grid-template-columns:1fr}}</style>
+diff --git a/src/views/work/iot/video.vue b/src/views/work/iot/video.vue
+new file mode 100644
+index 0000000..33f1f84
+--- /dev/null
++++ b/src/views/work/iot/video.vue
+@@ -0,0 +1,5 @@
++<template><div><div class="mb-20px"><h1 class="text-24px font-bold">视频监控</h1><p class="text-13px text-[var(--el-text-color-secondary)]">从设备查看实时画面、检测截图与告警</p></div><VideoPanel/></div></template>
++<script setup lang="ts">
++import VideoPanel from './VideoPanel.vue'
++defineOptions({name:'WorkIotVideo'})
++</script>
 diff --git a/src/views/work/mobile/index.vue b/src/views/work/mobile/index.vue
 new file mode 100644
 index 0000000..8a35c04

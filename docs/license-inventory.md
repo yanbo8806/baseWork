@@ -48,3 +48,5 @@
 | Eclipse Paho MQTT | 2.1.0 wheel 与 SHA256 固定 | EPL 2.0 / EDL 1.0，保留 wheel 内许可；虚拟设备标准协议客户端 |
 
 引入组件的源文件 / 镜像摘要见 `extensions/park/sources.json`、`deploy/compose.native.yaml`、`deploy/compose.video.yaml`。外部素材署名与第三方许可证保持独立于企业品牌配置。
+
+连续视频更新：PC 新增复用 go2rtc v1.9.14 官方 `VideoRTC` 播放器，MIT 许可保留在 `src/components/WorkVideo/vendor/LICENSE`，未自建编解码或转流引擎。DeepSeek 对话通过用户配置的服务访问，未下载或打包其模型权重。

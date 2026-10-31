@@ -5,7 +5,7 @@ roles=api('/system/role/page?pageNo=1&pageSize=100')['list']
 role=next(r for r in roles if r['code']=='work_demo')
 menus=api('/system/menu/list')
 current=set(api('/system/permission/list-role-menus?roleId='+str(role['id'])))
-safe_pages={930000,930010,930020,930030,930040,930050,930100,931010,860,861,862,868,874,885,891,901,902,903,904,905,932,938,939,942,148,163,753,164,165,177,166,167,179}
+safe_pages={930000,920100,920200,930010,930020,930030,930040,930050,930100,931010,931020,931021,860,861,862,868,874,885,891,901,902,903,904,905,932,938,939,942,148,163,753,164,165,177,166,167,179}
 safe_ai={'ai1:home:query','ai1:agent:query','ai1:knowledge:query','ai1:knowledge:search','ai1:knowledge-document:query','ai1:skill:query','ai1:session:my'}
 for menu in menus:
     p=menu.get('permission') or ''

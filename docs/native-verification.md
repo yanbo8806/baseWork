@@ -2,6 +2,8 @@
 
 日期：2026-10-31。本文件描述实际运行的验证，不将源码存在等同于功能已接通。
 
+后续更新已将专家切换到 DeepSeek，并统一导航、修复 404 和连续视频播放；最新结果见 [模型与视频更新验证](centers-model-video-update.md)。下文保留首轮原生能力验证记录。
+
 ## 构建与运行
 
 - JDK17 Maven 构建：AI1、IoT biz/core/gateway、server 成功。
