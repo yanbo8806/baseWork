@@ -20,6 +20,16 @@ spring:
           url: jdbc:mysql://${DB_HOST:127.0.0.1}:${MYSQL_PORT:13306}/${MYSQL_DATABASE:work_workbench}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true&rewriteBatchedStatements=true
           username: ${MYSQL_USER:work}
           password: ${MYSQL_PASSWORD}
+        iotdb:
+          lazy: true
+          type: com.zaxxer.hikari.HikariDataSource
+          url: jdbc:iotdb://iotdb:6667/work_iot?sql_dialect=table
+          driver-class-name: org.apache.iotdb.jdbc.IoTDBDriver
+          username: root
+          password: ${IOTDB_PASSWORD:root}
+          hikari:
+            maximum-pool-size: 8
+            connection-test-query: SHOW DATABASES
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
@@ -38,6 +48,28 @@ management:
       show-details: never
 
 yudao:
+  bpm:
+    message:
+      sms-enabled: false
+  ai1:
+    milvus:
+      uri: http://milvus:19530
+      collection-prefix: work_knowledge_
+    skill:
+      root: /work/ai-skills
+      execution-enabled: false
+    session:
+      worker:
+        count: 1
+      history:
+        limit: 8
+      stream:
+        timeout-ms: 180000
+  iot:
+    message-bus:
+      type: redis
+    storage:
+      type: iotdb
   security:
     mock-enable: false
   captcha:
@@ -61,6 +93,10 @@ logging:
     cn.iocoder.yudao.module.crm.dal.mysql: INFO
     cn.iocoder.yudao.module.erp.dal.mysql: INFO
     cn.iocoder.yudao.module.bpm.dal.mysql: INFO
+    cn.iocoder.yudao.module.ai1.dal.mysql: INFO
+    cn.iocoder.yudao.module.iot.dal: INFO
+    cn.iocoder.yudao.module.iot.dal.mysql: INFO
+    cn.iocoder.yudao.module.iot.service.rule: INFO
     cn.iocoder.yudao.framework.apilog.core.interceptor.ApiAccessLogInterceptor: WARN
 
 work:

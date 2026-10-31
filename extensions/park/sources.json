@@ -1,0 +1,182 @@
+[
+  {
+    "source": "https://raw.githubusercontent.com/zenitlab/smartPark-3D/46d2ff03fa0118fc7d61173b913a2e4f580b5083/src/components/three/modules/Lights/AmbientLight.js",
+    "path": "vendor/smartpark/Lights/AmbientLight.js",
+    "sha256": "07e399e1b2e45cc7dcc6e6f6a175113ad24b19851d2d4ea3f3f76b6ae591be93",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/zenitlab/smartPark-3D/46d2ff03fa0118fc7d61173b913a2e4f580b5083/src/components/three/modules/Lights/DirectionalLight.js",
+    "path": "vendor/smartpark/Lights/DirectionalLight.js",
+    "sha256": "17ce329bb406c5712f42df6c8df2ac248c8aece43488ea915ab51625a3ba01e9",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/zenitlab/smartPark-3D/46d2ff03fa0118fc7d61173b913a2e4f580b5083/src/components/three/modules/Lights/Light.js",
+    "path": "vendor/smartpark/Lights/Light.js",
+    "sha256": "613e518d23992e6a8f2c56f7cad59963aa995a24466a12a18eb71330cab5a727",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/zenitlab/smartPark-3D/46d2ff03fa0118fc7d61173b913a2e4f580b5083/src/components/three/modules/Lights/PointLight.js",
+    "path": "vendor/smartpark/Lights/PointLight.js",
+    "sha256": "63debf8d8529174a40295ffe10b6a8b4bf3aa2ac794ea7038bc2b38c9e62df3a",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/zenitlab/smartPark-3D/46d2ff03fa0118fc7d61173b913a2e4f580b5083/src/components/three/modules/Lights/RectAreaLight.js",
+    "path": "vendor/smartpark/Lights/RectAreaLight.js",
+    "sha256": "4a411318c3a98553196f717fefbd197662260d24e48c14446c5f7a96f3092a47",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/zenitlab/smartPark-3D/46d2ff03fa0118fc7d61173b913a2e4f580b5083/src/components/three/modules/Lights/SpotLight.js",
+    "path": "vendor/smartpark/Lights/SpotLight.js",
+    "sha256": "eafb460de13e90ad0ef07af18d5e0794dc9f2b0cc3f299ec31b23fc8f8927a2f",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/zenitlab/smartPark-3D/46d2ff03fa0118fc7d61173b913a2e4f580b5083/src/components/three/modules/Lights/SunLensflare.js",
+    "path": "vendor/smartpark/Lights/SunLensflare.js",
+    "sha256": "4cbb844c03529e892867bd806429a6f54d84cef5b45d60b0cef2cbbb8d5ebb74",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/zenitlab/smartPark-3D/46d2ff03fa0118fc7d61173b913a2e4f580b5083/src/components/three/modules/Lights/index.js",
+    "path": "vendor/smartpark/Lights/index.js",
+    "sha256": "cb90612d7581041cbaefdf029fc6e4273ee8189d460e20906b8f74100d529f61",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/zenitlab/smartPark-3D/46d2ff03fa0118fc7d61173b913a2e4f580b5083/src/components/three/modules/MouseEvent/index.js",
+    "path": "vendor/smartpark/MouseEvent/index.js",
+    "sha256": "eb021476c5390374b265f014adf55e53fa54de8cffbc9a52b680edd9e3ef7336",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/zenitlab/smartPark-3D/46d2ff03fa0118fc7d61173b913a2e4f580b5083/src/components/three/modules/SkyBoxs/index.js",
+    "path": "vendor/smartpark/SkyBoxs/index.js",
+    "sha256": "7ec6c6a518e31fbefa3cf6c51cebd4b7b3a3c3b288423155b2ecf52967a19cda",
+    "modified": true
+  },
+  {
+    "source": "https://raw.githubusercontent.com/zenitlab/smartPark-3D/46d2ff03fa0118fc7d61173b913a2e4f580b5083/src/components/three/modules/Viewer/index.js",
+    "path": "vendor/smartpark/Viewer/index.js",
+    "sha256": "6a024425e778084ecd5408561786adeec8ba8c8037b199b338c23d16aca489b3",
+    "modified": true
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/Textures/colormap.png",
+    "path": "public/models/Textures/colormap.png",
+    "sha256": "106cf02e0d6dccded6d9f90c2ae6a51eb94c6301645fea159e834c44ed4708a3",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/building-garage.glb",
+    "path": "public/models/building-garage.glb",
+    "sha256": "7373b558fc9b1e27e60b60ca1ce53000af7e132d7304eeb6d49b47528a3b6806",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/building-small-a.glb",
+    "path": "public/models/building-small-a.glb",
+    "sha256": "22ce989013bd16b1732e81798e343cf85f947e92b6c93825b18131feded48e07",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/building-small-b.glb",
+    "path": "public/models/building-small-b.glb",
+    "sha256": "0bc8459045975158524753d6b648ff77e5f91fe8c033bc4886930b6d55543a2b",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/building-small-c.glb",
+    "path": "public/models/building-small-c.glb",
+    "sha256": "3ea0f46fbed4e0acba7fda365cd968b3f23a6e02b9fee79dd54c99c42ffadf2f",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/building-small-d.glb",
+    "path": "public/models/building-small-d.glb",
+    "sha256": "0ab476fbd7956cea52e590a8e68e351ce2f6fc04df158aa3f5a76b7744bf37a0",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/grass-trees-tall.glb",
+    "path": "public/models/grass-trees-tall.glb",
+    "sha256": "d23e3b722453236bf6f4f8922b7bf64f81a7f3f804848a89c4b100ccbf13abef",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/grass-trees.glb",
+    "path": "public/models/grass-trees.glb",
+    "sha256": "cb06d03cc1c64ca7e7692c0aef3628d8e7cd4afee69093025f9ddd668653a4ce",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/grass.glb",
+    "path": "public/models/grass.glb",
+    "sha256": "3e3ec91132ad8519967aa2e4c0bedbab2aeed39b5714d66068bb75648ae73a52",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/pavement-fountain.glb",
+    "path": "public/models/pavement-fountain.glb",
+    "sha256": "ea2996089e90a79ba13d764106d374486bb8137666cf1cdbaebd1927ef365185",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/pavement.glb",
+    "path": "public/models/pavement.glb",
+    "sha256": "60152776325d436761a13eb0c2ec9368b393bc82cf754b63cab810d79639ade9",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/road-corner.glb",
+    "path": "public/models/road-corner.glb",
+    "sha256": "85aec60d66c5084bb658274a1468139a5def1e9e9575c01286ed6c2069916789",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/road-intersection.glb",
+    "path": "public/models/road-intersection.glb",
+    "sha256": "0212ffe9945b933535503372855c54dee20d54ddfc07e1c72963e67558a14183",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/road-split.glb",
+    "path": "public/models/road-split.glb",
+    "sha256": "31bf582953db8315edfade4ba49d81145a78bda9757b6442dc417e14cc84b5ff",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/road-straight-lightposts.glb",
+    "path": "public/models/road-straight-lightposts.glb",
+    "sha256": "fc5340621fefdd43ab0bbf4bdaa41de9822dc545ce787fbfd92b75ce85d51e62",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/models/road-straight.glb",
+    "path": "public/models/road-straight.glb",
+    "sha256": "008a6305de778439d1a99be78a3e0945c72a9bc9cc0bade1b51a666d5db01d0b",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/zenitlab/smartPark-3D/46d2ff03fa0118fc7d61173b913a2e4f580b5083/LICENSE",
+    "path": "vendor/smartpark/LICENSE",
+    "sha256": "c8ef9c256baaaa69ee41490712f2cf386d809e7d2879ab2bb1cb4aceac113c8d",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/LICENSE.md",
+    "path": "public/models/LICENSE.md",
+    "sha256": "8e99e4045f71bb96d77a1765c815511c63c9f9185bfada2b8917e041ced00754",
+    "modified": false
+  },
+  {
+    "source": "https://raw.githubusercontent.com/kenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/README.md",
+    "path": "public/models/SOURCE.md",
+    "sha256": "0d6f9a90d2177658b56c47d4cbc4d759b151f8c3a09b24586da450c969de697d",
+    "modified": false
+  }
+]

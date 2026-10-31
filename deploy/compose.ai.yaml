@@ -2,7 +2,7 @@ services:
   model:
     image: ghcr.io/ggml-org/llama.cpp:server@sha256:b32890309c1a33a534a01b0b461e953dc2c5a6bac20213abcf48e22847a19c85
     restart: unless-stopped
-    command: ["-m", "/models/qwen3-4b-instruct-q4km.gguf", "--alias", "qwen3-work", "--host", "0.0.0.0", "--port", "8080", "-c", "4096", "-t", "12", "-tb", "24", "--parallel", "1", "--no-warmup"]
+    command: ["-m", "/models/qwen3-4b-instruct-q4km.gguf", "--alias", "qwen3-work", "--host", "0.0.0.0", "--port", "8080", "-c", "16384", "-t", "12", "-tb", "24", "--parallel", "1", "--jinja", "--no-warmup"]
     ports:
       - "127.0.0.1:11434:8080"
     volumes:

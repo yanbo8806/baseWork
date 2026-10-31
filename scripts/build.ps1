@@ -6,11 +6,18 @@ if (-not $SkipBackend) {
     Push-Location (Join-Path $taskRoot 'app/yudao')
     try {
         $env:MAVEN_OPTS='-Xmx4g -Dfile.encoding=UTF-8'
-        & mvn -B -ntp '-DskipTests' package -pl yudao-server -am *> (Join-Path $taskRoot '.runtime/logs/backend-build.log')
+        & mvn -B -ntp '-DskipTests' package -pl yudao-server,yudao-module-iot/yudao-module-iot-gateway -am *> (Join-Path $taskRoot '.runtime/logs/backend-build.log')
         if ($LASTEXITCODE -ne 0) { throw 'Backend build failed: .runtime/logs/backend-build.log' }
     } finally { Pop-Location }
 }
 if (-not $SkipFrontend) {
+    Push-Location (Join-Path $taskRoot 'extensions/park')
+    try {
+        & pnpm install --frozen-lockfile *> (Join-Path $taskRoot '.runtime/logs/park-install.log')
+        if ($LASTEXITCODE -ne 0) { throw 'Park dependency installation failed.' }
+        & pnpm build *> (Join-Path $taskRoot '.runtime/logs/park-build.log')
+        if ($LASTEXITCODE -ne 0) { throw 'Park scene build failed.' }
+    } finally { Pop-Location }
     Push-Location (Join-Path $taskRoot 'app/yudao-ui-admin-vue3')
     try {
         & pnpm install --frozen-lockfile *> (Join-Path $taskRoot '.runtime/logs/frontend-install.log')

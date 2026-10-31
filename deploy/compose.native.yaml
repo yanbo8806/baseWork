@@ -1,0 +1,116 @@
+services:
+  iotdb:
+    image: apache/iotdb:2.0.8-standalone@sha256:b922fa40b8feb22f5985d51cf0cabd0a7756c256fac964981ff68d96cb0c1b72
+    restart: unless-stopped
+    command: ["bash", "/work/start-iotdb.sh"]
+    environment:
+      dn_rpc_address: 0.0.0.0
+      enable_partial_insert: "false"
+      timestamp_precision: ms
+    volumes:
+      - iotdb-data:/iotdb/data
+      - iotdb-logs:/iotdb/logs
+      - ./native/start-iotdb.sh:/work/start-iotdb.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/6667'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    mem_limit: 5g
+
+  milvus:
+    image: milvusdb/milvus:v2.6.4@sha256:27f1732a6668c813ee96d21364e3ba220ce1dd1d6e07660106d646dc33d1c654
+    restart: unless-stopped
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      ETCD_CONFIG_PATH: /milvus/configs/embedEtcd.yaml
+      COMMON_STORAGETYPE: local
+      DEPLOY_MODE: STANDALONE
+    volumes:
+      - milvus-data:/var/lib/milvus
+      - ./native/embedEtcd.yaml:/milvus/configs/embedEtcd.yaml:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+    mem_limit: 6g
+
+  embedding:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:b32890309c1a33a534a01b0b461e953dc2c5a6bac20213abcf48e22847a19c85
+    restart: unless-stopped
+    command: ["-m", "/models/bge-m3-f16.gguf", "--alias", "bge-m3", "--embedding", "--pooling", "cls", "--host", "0.0.0.0", "--port", "8080", "-c", "8192", "-b", "8192", "-ub", "8192", "-t", "8", "--parallel", "1", "--no-warmup"]
+    volumes:
+      - ../.runtime/models:/models:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+    mem_limit: 4g
+
+  gateway:
+    build:
+      context: ..
+      dockerfile: deploy/native/gateway.Dockerfile
+    image: work-workbench-gateway:0.2.0
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      WORK_GATEWAY_SECRET: ${REDIS_PASSWORD}
+    ports:
+      - "127.0.0.1:1883:1883"
+      - "127.0.0.1:8092:8092"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/1883; exec 3>&-'"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  api:
+    environment:
+      IOTDB_PASSWORD: ${IOTDB_PASSWORD:-root}
+    volumes:
+      - ai-skills:/work/ai-skills
+    depends_on:
+      iotdb:
+        condition: service_healthy
+      milvus:
+        condition: service_healthy
+      embedding:
+        condition: service_healthy
+
+  simulator:
+    build:
+      context: ..
+      dockerfile: deploy/demo/simulator.Dockerfile
+    image: work-workbench-simulator:0.2.0
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: gateway
+    volumes:
+      - ../.runtime/native-devices.json:/work/devices.json:ro
+      - simulator-state:/state
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from pathlib import Path;import time;assert time.time()-Path('/state/heartbeat').stat().st_mtime<60"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  iotdb-data:
+  iotdb-logs:
+  milvus-data:
+  ai-skills:
+  simulator-state:

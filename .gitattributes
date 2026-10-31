@@ -3,3 +3,7 @@
 *.patch text eol=lf -whitespace
 *.sh text eol=lf
 *.cmd text eol=crlf
+*.py text eol=lf
+extensions/park/**/*.js text eol=lf
+extensions/park/**/*.md text eol=lf
+extensions/park/**/LICENSE text eol=lf

@@ -1,0 +1,31 @@
+services:
+  video:
+    image: ghcr.io/blakeblackshear/frigate:0.18.2@sha256:fd60f99ffd4eb6c42360ed4e14953e270586f239309ab3983e55b2e97ffac09a
+    restart: unless-stopped
+    shm_size: 256mb
+    environment:
+      OMP_NUM_THREADS: 4
+      OPENBLAS_NUM_THREADS: 2
+      PLUS_API_KEY: ""
+      GO2RTC_ALLOW_ARBITRARY_EXEC: "true"
+    volumes:
+      - ../.runtime/frigate:/config
+      - ../.runtime/media:/demo:ro
+      - video-media:/media/frigate
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5000/api/version"]
+      interval: 20s
+      timeout: 10s
+      retries: 20
+      start_period: 90s
+    mem_limit: 4g
+    cpus: 6
+  web:
+    volumes:
+      - ../extensions/park/dist:/work-park:ro
+      - ./demo/firmware:/work-firmware:ro
+    depends_on:
+      video:
+        condition: service_healthy
+volumes:
+  video-media:

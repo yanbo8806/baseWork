@@ -1,9 +1,9 @@
 diff --git a/.env.work b/.env.work
 new file mode 100644
-index 0000000..862fc0e
+index 0000000..687394c
 --- /dev/null
 +++ b/.env.work
-@@ -0,0 +1,20 @@
+@@ -0,0 +1,21 @@
 +VITE_DEV=false
 +VITE_APP_TITLE=Work工作台
 +VITE_PORT=5180
@@ -16,6 +16,7 @@ index 0000000..862fc0e
 +VITE_APP_CAPTCHA_ENABLE=false
 +VITE_APP_DOCALERT_ENABLE=false
 +VITE_APP_BAIDU_CODE=
++VITE_BAIDU_MAP_KEY=
 +VITE_APP_API_ENCRYPT_ENABLE=false
 +VITE_APP_DEFAULT_LOGIN_TENANT=Work演示企业
 +VITE_APP_DEFAULT_LOGIN_USERNAME=admin
@@ -1163,6 +1164,89 @@ index a0d2f13..a7b5d26 100644
  import { parseId } from '@/utils/id'
  
  import { ChatConversationApi, ChatConversationVO } from '@/api/ai/chat/conversation'
+diff --git a/src/views/ai1/home/index.vue b/src/views/ai1/home/index.vue
+index 807c750..e36f611 100644
+--- a/src/views/ai1/home/index.vue
++++ b/src/views/ai1/home/index.vue
+@@ -5,7 +5,7 @@
+   >
+     <div>
+       <div class="text-20px font-600 leading-28px text-[var(--el-text-color-primary)]">
+-        AI1 首页
++        智能资源总览
+       </div>
+       <div class="text-13px text-[var(--el-text-color-secondary)]">资源总览 / 会话消息统计</div>
+     </div>
+diff --git a/src/views/ai1/session/SessionList.vue b/src/views/ai1/session/SessionList.vue
+index e09432a..8dbc5fb 100644
+--- a/src/views/ai1/session/SessionList.vue
++++ b/src/views/ai1/session/SessionList.vue
+@@ -14,9 +14,9 @@
+         class="!w-1/1"
+         @change="(value: number) => emit('agent-change', value)"
+       >
+-        <el-option v-for="item in agentList" :key="item.id" :label="item.name" :value="item.id!">
++        <el-option v-for="item in agentList" :key="item.id" :label="brandText(item.name)" :value="item.id!">
+           <div class="flex items-center justify-between gap-8px">
+-            <span class="truncate">{{ item.name }}</span>
++            <span class="truncate">{{ brandText(item.name) }}</span>
+             <span class="text-12px text-[var(--el-text-color-secondary)] truncate">
+               {{ item.modelName }}
+             </span>
+@@ -28,7 +28,7 @@
+         class="mt-10px border border-[var(--el-border-color-lighter)] border-solid rounded-8px bg-[var(--el-bg-color)] px-12px py-10px text-13px"
+       >
+         <div class="flex items-center justify-between gap-8px">
+-          <span class="font-bold truncate">{{ agent.name }}</span>
++          <span class="font-bold truncate">{{ brandText(agent.name) }}</span>
+           <el-tag v-if="agent.modelName" size="small" type="info" class="max-w-120px">
+             <span class="truncate">{{ agent.modelName }}</span>
+           </el-tag>
+@@ -118,6 +118,7 @@
+ </template>
+ 
+ <script setup lang="ts">
++import { brandText } from '@/branding'
+ import type { Agent } from '@/api/ai1/agent'
+ import type { Session } from '@/api/ai1/session'
+ 
+diff --git a/src/views/ai1/session/index.vue b/src/views/ai1/session/index.vue
+index 5291d63..c5c3ab8 100644
+--- a/src/views/ai1/session/index.vue
++++ b/src/views/ai1/session/index.vue
+@@ -60,7 +60,7 @@
+             v-else-if="activeAgent"
+             class="mx-auto h-full max-w-720px flex flex-col items-center justify-center px-20px pb-15vh"
+           >
+-            <div class="text-26px font-bold truncate">{{ activeAgent.name }}</div>
++            <div class="text-26px font-bold truncate">{{ brandText(activeAgent.name) }}</div>
+             <div
+               v-if="activeAgent.introduction"
+               class="mt-10px text-15px text-[var(--el-text-color-secondary)] text-center"
+@@ -110,6 +110,7 @@
+ import { parseId } from '@/utils/id'
+ 
+ import { useFullscreen } from '@vueuse/core'
++import { brandText } from '@/branding'
+ import { useCache } from '@/hooks/web/useCache'
+ import { CommonStatusEnum } from '@/utils/constants'
+ import { AgentApi, Agent } from '@/api/ai1/agent'
+@@ -716,6 +717,7 @@ onMounted(async () => {
+     }
+   }
+   initialized = true
++  if (typeof route.query.prompt === 'string') prompt.value = route.query.prompt
+   syncUrl()
+ })
+ 
+@@ -725,6 +727,7 @@ onActivated(() => {
+   if (!initialized) {
+     return
+   }
++  if (typeof route.query.prompt === 'string') prompt.value = route.query.prompt
+   const agentId = parseId(route.query.agentId)
+   if (agentId && agentId !== handledQueryAgentId) {
+     handledQueryAgentId = agentId
 diff --git a/src/views/ai1/skill/file/SkillFileTree.vue b/src/views/ai1/skill/file/SkillFileTree.vue
 index b7edae9..9765f45 100644
 --- a/src/views/ai1/skill/file/SkillFileTree.vue
@@ -1236,6 +1320,75 @@ index e0bef5c..e912d38 100644
  import { dateFormatter } from '@/utils/formatTime'
  import { AlertRecordApi, AlertRecord } from '@/api/iot/alert/record'
  import { AlertConfigApi, AlertConfig } from '@/api/iot/alert/config'
+diff --git a/src/views/iot/device/device/detail/DeviceDetailsInfo.vue b/src/views/iot/device/device/detail/DeviceDetailsInfo.vue
+index ca7eb1c..859d940 100644
+--- a/src/views/iot/device/device/detail/DeviceDetailsInfo.vue
++++ b/src/views/iot/device/device/detail/DeviceDetailsInfo.vue
+@@ -36,7 +36,7 @@
+           <span v-else class="text-[var(--el-text-color-secondary)]">暂无位置信息</span>
+         </el-descriptions-item>
+         <el-descriptions-item label="认证信息">
+-          <el-button type="primary" @click="handleAuthInfoDialogOpen" plain size="small">
++          <el-button v-hasPermi="['iot:device:auth-info']" type="primary" @click="handleAuthInfoDialogOpen" plain size="small">
+             查看
+           </el-button>
+         </el-descriptions-item>
+diff --git a/src/views/iot/device/device/detail/index.vue b/src/views/iot/device/device/detail/index.vue
+index 7c703ab..9199e5a 100644
+--- a/src/views/iot/device/device/detail/index.vue
++++ b/src/views/iot/device/device/detail/index.vue
+@@ -27,6 +27,9 @@
+       <el-tab-pane label="设备消息" name="log">
+         <DeviceDetailsMessage v-if="activeTab === 'log'" :device-id="device.id" />
+       </el-tab-pane>
++      <el-tab-pane label="设备影子" name="shadow">
++        <DeviceShadow v-if="activeTab === 'shadow'" :device-id="device.id" />
++      </el-tab-pane>
+       <el-tab-pane label="模拟设备" name="simulator">
+         <DeviceDetailsSimulator
+           v-if="activeTab === 'simulator'"
+@@ -76,6 +79,7 @@ import DeviceDetailsSimulator from './DeviceDetailsSimulator.vue'
+ import DeviceDetailConfig from './DeviceDetailConfig.vue'
+ import DeviceModbusConfig from './DeviceModbusConfig.vue'
+ import DeviceDetailsSubDevice from './DeviceDetailsSubDevice.vue'
++import DeviceShadow from '@/views/work/iot/DeviceShadow.vue'
+ 
+ defineOptions({ name: 'IoTDeviceDetail' })
+ 
+diff --git a/src/views/iot/home/components/DeviceMapCard.vue b/src/views/iot/home/components/DeviceMapCard.vue
+index 6d8631e..7d4638e 100644
+--- a/src/views/iot/home/components/DeviceMapCard.vue
++++ b/src/views/iot/home/components/DeviceMapCard.vue
+@@ -1,5 +1,6 @@
+ <template>
+-  <el-card class="chart-card" shadow="never">
++  <ParkScene v-if="!hasMapKey" :devices="deviceList" :alarms="[]" />
++  <el-card v-else class="chart-card" shadow="never">
+     <template #header>
+       <div class="flex items-center justify-between">
+         <span class="text-base font-medium text-gray-600">设备分布地图</span>
+@@ -30,6 +31,8 @@ import { useRouter } from 'vue-router'
+ import { DICT_TYPE, getDictObj, getIntDictOptions } from '@/utils/dict'
+ import { DeviceStateEnum } from '@/views/iot/utils/constants'
+ import { loadBaiduMapSdk } from '@/components/Map/src/utils'
++import ParkScene from '@/views/work/iot/ParkScene.vue'
++const hasMapKey = Boolean(import.meta.env.VITE_BAIDU_MAP_KEY)
+ 
+ defineOptions({ name: 'DeviceMapCard' })
+ 
+@@ -164,10 +167,10 @@ const loadDeviceData = async () => {
+ /** 初始化 */
+ const init = async () => {
+   await loadDeviceData()
+-  if (!hasData.value) {
++  if (!hasData.value || !hasMapKey) {
+     return
+   }
+-  await loadBaiduMapSdk()
++  try { await loadBaiduMapSdk() } catch { return }
+   await nextTick()
+   initMap()
+ }
 diff --git a/src/views/mes/wm/barcode/components/PrinterLabel.vue b/src/views/mes/wm/barcode/components/PrinterLabel.vue
 index f00f372..2322194 100644
 --- a/src/views/mes/wm/barcode/components/PrinterLabel.vue
@@ -1286,9 +1439,67 @@ index 7d3956a..c98f5db 100644
    type KnowledgeContentView,
 diff --git a/src/views/work/ai/index.vue b/src/views/work/ai/index.vue
 new file mode 100644
-index 0000000..c579fd9
+index 0000000..ffad87a
 --- /dev/null
 +++ b/src/views/work/ai/index.vue
+@@ -0,0 +1,52 @@
++<template>
++  <div class="work-center" v-loading="loading">
++    <header class="center-header">
++      <div><h1>{{ brandText('AI 智能中心') }}</h1><p>让数字员工连接业务、知识与日常工作</p></div>
++      <el-button @click="refresh"><Icon icon="ep:refresh" class="mr-5px" />刷新</el-button>
++    </header>
++    <div class="center-metrics">
++      <div v-for="item in metrics" :key="item.label"><span>{{ brandText(item.label) }}</span><strong>{{ item.value }}</strong><small>{{ item.note }}</small></div>
++    </div>
++    <div class="section-heading"><h2>数字员工与专家</h2><el-button text type="primary" @click="go('/ai1/agent')">管理专家配置<Icon icon="ep:arrow-right" /></el-button></div>
++    <div class="expert-grid">
++      <article v-for="(agent, index) in agents" :key="agent.id" class="expert-card">
++        <div class="expert-top"><div class="expert-icon"><Icon :icon="icons[index % icons.length]" :size="28" /></div><el-tag size="small" effect="plain">{{ agent.knowledgeBaseIds?.length ? '知识库已连接' : '通用助手' }}</el-tag></div>
++        <h3>{{ brandText(agent.name) }}</h3><p>{{ agent.introduction }}</p>
++        <div class="expert-resources"><span><Icon icon="ep:collection" /> {{ agent.knowledgeBaseIds?.length || 0 }} 个知识库</span><span><Icon icon="ep:reading" /> {{ agent.skillIds?.length || 0 }} 项技能</span><span v-if="agent.memoryEnabled"><Icon icon="ep:notebook" /> 长期记忆</span></div>
++        <el-button type="primary" plain class="w-full" @click="go('/ai1/session', { agentId: String(agent.id) })">开始会话<Icon icon="ep:chat-dot-round" class="ml-8px" /></el-button>
++      </article>
++    </div>
++    <div class="section-heading"><h2>工作与资源</h2><el-button text @click="go('/ai1/home')">查看使用统计</el-button></div>
++    <div class="resource-grid"><button v-for="item in resources" :key="item.path" @click="go(item.path)"><Icon :icon="item.icon" :size="23"/><div><strong>{{ brandText(item.title) }}</strong><p>{{ item.description }}</p></div><Icon icon="ep:arrow-right"/></button></div>
++    <ContentWrap title="试着交给专家处理">
++      <div class="prompt-list"><el-button v-for="(prompt,index) in prompts" :key="prompt" @click="go('/ai1/session',{agentId:String(agents[index]?.id || agents[0]?.id || ''),prompt})">{{ prompt }}</el-button></div>
++      <p class="center-note">专家会话支持流式回复、历史记录、知识检索与长期记忆。经营和设备专家可查询当前账号有权查看的业务数据。</p>
++    </ContentWrap>
++  </div>
++</template>
++<script setup lang="ts">
++import { computed, onMounted, ref } from 'vue'
++import { brandText } from '@/branding'
++import { AgentApi, type Agent } from '@/api/ai1/agent'
++import { HomeApi, type HomeSummary } from '@/api/ai1/home'
++defineOptions({name:'WorkAi'})
++const router=useRouter(),loading=ref(false),agents=ref<Agent[]>([]),summary=ref<HomeSummary>()
++const icons=['ep:data-analysis','ep:user','ep:cpu','ep:office-building','ep:collection','ep:edit-pen']
++const metrics=computed(()=>[
++ {label:'可用专家',value:agents.value.length,note:'面向不同岗位的工作助手'},
++ {label:'知识资源',value:new Set(agents.value.flatMap(a=>a.knowledgeBaseIds||[])).size,note:'文档向量检索与来源引用'},
++ {label:'业务技能',value:summary.value?.skillCount||0,note:'可编辑的任务方法与规范'},
++ {label:'模型资源',value:summary.value?.modelCount||0,note:'语言模型与知识嵌入模型'}])
++const resources=[
++ {title:'经营报告',description:'真实统计、销售日报、客户跟进建议',icon:'ep:data-line',path:'/work-ai-reports'},
++ {title:'知识库',description:'维护企业制度、产品手册与运维文档',icon:'ep:collection',path:'/ai1/knowledge'},
++ {title:'技能库',description:'管理专家的任务步骤和输出规范',icon:'ep:reading',path:'/ai1/skill'},
++ {title:'专家会话',description:'继续对话、回看记录与切换专家',icon:'ep:chat-dot-round',path:'/ai1/session'}]
++const prompts=['请分析当前可见业务的经营情况。','帮我制定企业专线客户的首次拜访清单。','查看当前设备与告警，给出检查顺序。','生成一份园区值班交接记录。','出差预算超过 5000 元如何审批？','把本周事项整理成周报模板。']
++function go(path:string,query?:Record<string,string>){router.push({path,query})}
++async function refresh(){loading.value=true;try{const [page,counts]=await Promise.all([AgentApi.getAgentPage({pageNo:1,pageSize:100,status:0}),HomeApi.getSummary()]);agents.value=page.list.sort((a:Agent,b:Agent)=>(a.id||0)-(b.id||0));summary.value=counts}finally{loading.value=false}}
++onMounted(refresh)
++</script>
++<style scoped>
++.center-header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 22px}.center-header h1{font-size:25px;margin:0 0 8px}.center-header p,.center-note{color:var(--el-text-color-secondary);font-size:13px;line-height:1.8}.center-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.center-metrics>div{background:var(--el-bg-color);border:1px solid var(--el-border-color-light);padding:20px 24px;border-radius:9px;display:flex;flex-direction:column;gap:9px}.center-metrics span{font-size:13px;color:var(--el-text-color-secondary)}.center-metrics strong{font-size:29px}.center-metrics small{color:var(--el-text-color-placeholder);font-size:12px}.section-heading{display:flex;align-items:center;justify-content:space-between;margin:22px 0 12px}.section-heading h2{font-size:18px;margin:0}.expert-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.expert-card{padding:24px;border:1px solid var(--el-border-color-light);border-radius:9px;background:var(--el-bg-color)}.expert-top{display:flex;justify-content:space-between;align-items:center}.expert-icon{background:var(--el-color-primary-light-9);color:var(--el-color-primary);padding:12px;border-radius:12px}.expert-card h3{margin:18px 0 10px;font-size:18px}.expert-card p{color:var(--el-text-color-secondary);font-size:13px;line-height:1.8;min-height:47px}.expert-resources{display:flex;gap:12px;margin:20px 0;font-size:11px;color:var(--el-text-color-secondary);flex-wrap:wrap}.expert-resources span{display:flex;gap:4px;align-items:center}.resource-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:24px}.resource-grid button{display:flex;align-items:center;gap:14px;text-align:left;padding:20px;background:var(--el-bg-color);border:1px solid var(--el-border-color-light);border-radius:8px;color:var(--el-text-color-primary);cursor:pointer}.resource-grid button>div{flex:1}.resource-grid strong{font-size:14px}.resource-grid p{font-size:12px;color:var(--el-text-color-secondary);line-height:1.6}.resource-grid button:hover{border-color:var(--el-color-primary)}.prompt-list{display:flex;gap:10px;flex-wrap:wrap}.prompt-list .el-button{margin:0}@media(max-width:1200px){.resource-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:900px){.expert-grid{grid-template-columns:repeat(2,1fr)}.center-metrics{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){.expert-grid,.resource-grid{grid-template-columns:1fr}}
++</style>
+diff --git a/src/views/work/ai/reports.vue b/src/views/work/ai/reports.vue
+new file mode 100644
+index 0000000..4cebe65
+--- /dev/null
++++ b/src/views/work/ai/reports.vue
 @@ -0,0 +1,46 @@
 +<template>
 + <div class="ai-workspace">
@@ -1318,7 +1529,7 @@ index 0000000..c579fd9
 +import MarkdownIt from 'markdown-it'
 +import {brand,brandText} from '@/branding'
 +import {aiStatus,aiReports,aiReport,generateReport,type AiReport,type AiStatus} from '@/api/work/phase2'
-+defineOptions({name:'WorkAi'})
++defineOptions({name:'WorkAiReports'})
 +const message=useMessage();const model=ref<AiStatus>(),reports=ref<AiReport[]>([]),report=ref<AiReport>();const kind=ref('analysis'),question=ref('请分析当前销售表现，区分数据事实与推测，并给出下一步营销建议。'),submitting=ref(false)
 +const generating=computed(()=>!!report.value&&['pending','running'].includes(report.value.status));const markdown=new MarkdownIt({html:false,linkify:false})
 +const answerHtml=computed(()=>markdown.render(report.value?.answer||''));let timer:ReturnType<typeof setInterval>
@@ -1610,11 +1821,90 @@ index 0000000..dd350cb
 +@media(max-width:760px) { .metric-grid { grid-template-columns:repeat(2,1fr); } .chart-grid { grid-template-columns:1fr; } .work-welcome { align-items:flex-start; } .welcome-side>span { display:none; } .metric-card { padding:16px; } .metric-card strong { font-size:24px; } }
 +@media(max-width:440px) { .quick-grid { grid-template-columns:repeat(2,1fr); } }
 +</style>
-diff --git a/src/views/work/iot/index.vue b/src/views/work/iot/index.vue
+diff --git a/src/views/work/iot/DeviceShadow.vue b/src/views/work/iot/DeviceShadow.vue
 new file mode 100644
-index 0000000..fb69cac
+index 0000000..5fa2e0e
 --- /dev/null
-+++ b/src/views/work/iot/index.vue
++++ b/src/views/work/iot/DeviceShadow.vue
+@@ -0,0 +1,19 @@
++<template>
++ <ContentWrap title="设备影子">
++  <template #header><el-button :loading="loading" @click="load">刷新</el-button></template>
++  <p class="note">期望状态由平台下发，上报状态来自设备。版本 {{shadow?.version||0}} · {{shadow?.shadowTime?new Date(shadow.shadowTime*1000).toLocaleString():'等待设备'}}</p>
++  <el-table :data="shadow?.properties||[]"><el-table-column prop="name" label="属性"/><el-table-column prop="identifier" label="标识"/><el-table-column prop="desiredValue" label="期望值"/><el-table-column prop="reportedValue" label="设备上报值"/><el-table-column label="同步状态"><template #default="{row}"><el-tag :type="row.desiredValue==null?'info':String(row.desiredValue)===String(row.reportedValue)?'success':'warning'">{{row.desiredValue==null?'未设置':String(row.desiredValue)===String(row.reportedValue)?'已同步':'等待同步'}}</el-tag></template></el-table-column></el-table>
++  <el-form v-hasPermi="['iot:device:shadow-update']" label-position="top" class="mt-20px" @submit.prevent><el-form-item label="期望状态（JSON）"><el-input v-model="desired" type="textarea" :rows="3" placeholder='例如：{"brightness": 65}' /></el-form-item><el-button type="primary" @click="save" :loading="saving">保存期望状态</el-button></el-form>
++ </ContentWrap>
++</template>
++<script setup lang="ts">
++import {ref,onMounted,onUnmounted} from 'vue'
++import request from '@/config/axios'
++const props=defineProps<{deviceId:number}>(),message=useMessage(),shadow=ref<any>(),desired=ref('{}'),loading=ref(false),saving=ref(false)
++let timer:ReturnType<typeof setInterval>|undefined
++async function load(){loading.value=true;try{shadow.value=await request.get({url:'/iot/device/shadow/get',params:{deviceId:props.deviceId}})}finally{loading.value=false}}
++async function save(){let value;try{value=JSON.parse(desired.value);if(!value||Array.isArray(value)||typeof value!=='object')throw Error()}catch{message.error('请输入 JSON 对象');return}saving.value=true;try{await request.put({url:'/iot/device/shadow/update-desired',data:{deviceId:props.deviceId,desired:value}});message.success('期望状态已保存，等待设备同步');await load()}finally{saving.value=false}}
++onMounted(()=>{load();timer=setInterval(()=>{if(!document.hidden)load()},5000)})
++onUnmounted(()=>clearInterval(timer))
++</script>
++<style scoped>.note{font-size:13px;color:var(--el-text-color-secondary);line-height:1.8}</style>
+diff --git a/src/views/work/iot/ParkScene.vue b/src/views/work/iot/ParkScene.vue
+new file mode 100644
+index 0000000..87b8f09
+--- /dev/null
++++ b/src/views/work/iot/ParkScene.vue
+@@ -0,0 +1,19 @@
++<template>
++ <ContentWrap title="园区与工程联动">
++  <template #header><el-tag effect="plain">三维演示 · 原生设备状态</el-tag></template>
++  <iframe ref="frame" src="/park/" title="园区三维场景" class="park-frame" @load="sync" />
++  <p class="scene-note">园区为示例布局。点击标记进入原生设备详情，告警与右侧设备中心同步。</p>
++ </ContentWrap>
++</template>
++<script setup lang="ts">
++import {ref,watch,onMounted,onUnmounted} from 'vue'
++import {brand} from '@/branding'
++const props=defineProps<{devices:unknown[];alarms:unknown[]}>()
++const frame=ref<HTMLIFrameElement>(),router=useRouter()
++function sync(){frame.value?.contentWindow?.postMessage({type:'work:state',devices:JSON.parse(JSON.stringify(props.devices)),alarms:JSON.parse(JSON.stringify(props.alarms))},location.origin);frame.value?.contentWindow?.postMessage({type:'work:brand',brand:JSON.parse(JSON.stringify(brand))},location.origin)}
++function receive(event:MessageEvent){if(event.origin!==location.origin||event.source!==frame.value?.contentWindow)return;if(event.data?.type==='work:park-ready')sync();if(event.data?.type==='work:device'&&Number.isSafeInteger(event.data.id))router.push('/iot/device/detail/'+event.data.id)}
++watch(()=>[props.devices,props.alarms,brand.revision],sync,{deep:true})
++onMounted(()=>window.addEventListener('message',receive))
++onUnmounted(()=>window.removeEventListener('message',receive))
++</script>
++<style scoped>.park-frame{width:100%;height:470px;border:0;border-radius:8px;display:block}.scene-note{font-size:12px;color:var(--el-text-color-secondary);margin:12px 0 0}</style>
+diff --git a/src/views/work/iot/VideoPanel.vue b/src/views/work/iot/VideoPanel.vue
+new file mode 100644
+index 0000000..1c2e68d
+--- /dev/null
++++ b/src/views/work/iot/VideoPanel.vue
+@@ -0,0 +1,23 @@
++<template>
++ <ContentWrap title="视频监测">
++  <template #header><el-tag effect="plain">Frigate · 实际帧检测</el-tag></template>
++  <div class="video-layout">
++   <div><div class="video-frame"><img v-if="snapshot" :src="snapshot" alt="演示摄像头画面与人员检测框"/><div v-else class="video-empty">{{error||'正在连接视频通道…'}}</div><span>演示素材 · 每 2 秒更新画面</span></div><p class="note">人物检测与受限区域判断由视频模型执行。烟感演练来自设备规则。</p></div>
++   <div class="video-events"><h3>{{camera?.label||'视频通道'}}</h3><p class="note">绿色区域为演示受限区域，人员进入后与原生告警中心联动。</p><el-alert v-if="error" :title="error" type="warning" :closable="false"/><el-empty v-else-if="!events.length" description="正在等待人员经过检测区域" :image-size="50"/><button v-for="event in events.slice(0,4)" :key="event.id" @click="showEvidence(event)"><Icon icon="ep:video-camera"/><div><strong>{{event.zones?.length?'人员进入区域':'检测到人员'}}</strong><small>{{new Date(event.time*1000).toLocaleTimeString()}} · {{Math.round(event.score*100)}}%</small></div><span>画面</span></button><p class="credit">素材：Sintel © Blender Foundation · CC BY 3.0<br/><a href="https://durian.blender.org/sharing/" target="_blank" rel="noopener">来源与许可</a> · 无音频、缩放循环播放</p></div>
++  </div>
++  <el-dialog v-model="evidenceOpen" title="事件画面" width="720px"><img v-if="evidence" :src="evidence" class="evidence" alt="人员检测事件画面"/></el-dialog>
++ </ContentWrap>
++</template>
++<script setup lang="ts">
++import {ref,onMounted,onUnmounted} from 'vue'
++import request from '@/config/axios'
++import {getAccessToken,getTenantId} from '@/utils/auth'
++const camera=ref<{cameraKey:string;label:string}>(),events=ref<any[]>([]),snapshot=ref(''),error=ref(''),evidence=ref(''),evidenceOpen=ref(false)
++let timer:ReturnType<typeof setInterval>|undefined,busy=false,stopped=false,ticks=0
++async function fetchImage(path:string){const response=await fetch('/admin-api/work/video/'+path,{headers:{Authorization:'Bearer '+getAccessToken(),'tenant-id':String(getTenantId())}});if(!response.ok||!response.headers.get('content-type')?.includes('image/'))throw Error('视频通道暂未就绪');return URL.createObjectURL(await response.blob())}
++async function refresh(){if(busy||stopped||document.hidden)return;busy=true;try{if(!camera.value){const cameras=await request.get({url:'/work/video/cameras'});camera.value=cameras[0];if(!camera.value){error.value='当前企业尚未配置演示视频';return}}const image=await fetchImage(camera.value.cameraKey+'/snapshot');if(stopped){URL.revokeObjectURL(image);return}if(snapshot.value)URL.revokeObjectURL(snapshot.value);snapshot.value=image;error.value='';if(ticks++%5===0)events.value=await request.get({url:'/work/video/'+camera.value.cameraKey+'/events'})}catch(e){error.value=(e as Error).message}finally{busy=false}}
++async function showEvidence(event:any){if(!event.hasSnapshot)return;evidence.value&&URL.revokeObjectURL(evidence.value);evidence.value=await fetchImage(camera.value!.cameraKey+'/events/'+encodeURIComponent(event.id)+'/snapshot');evidenceOpen.value=true}
++onMounted(()=>{refresh();timer=setInterval(refresh,2000)})
++onUnmounted(()=>{stopped=true;clearInterval(timer);snapshot.value&&URL.revokeObjectURL(snapshot.value);evidence.value&&URL.revokeObjectURL(evidence.value)})
++</script>
++<style scoped>.video-layout{display:grid;grid-template-columns:1.6fr 1fr;gap:22px}.video-frame{background:#102236;aspect-ratio:16/9;border-radius:8px;position:relative;overflow:hidden}.video-frame img{width:100%;height:100%;object-fit:contain}.video-frame>span{position:absolute;top:10px;left:12px;padding:5px 9px;background:#102236d0;color:#fff;font-size:11px;border-radius:3px}.video-empty{display:grid;place-items:center;height:100%;color:#adbfce;font-size:13px}.note,.credit{font-size:12px;line-height:1.8;color:var(--el-text-color-secondary)}.credit{font-size:11px;margin-top:18px}.credit a{color:var(--el-color-primary)}.video-events h3{font-size:16px;margin:5px 0 10px}.video-events button{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid var(--el-border-color-lighter);background:transparent;text-align:left;padding:13px 0;cursor:pointer;color:var(--el-text-color-primary)}.video-events button>div{flex:1}.video-events strong{font-size:13px;display:block}.video-events small{font-size:11px;color:var(--el-text-color-secondary);display:block;margin-top:6px}.video-events button>span{font-size:12px;color:var(--el-color-primary)}.evidence{width:100%;border-radius:5px}@media(max-width:900px){.video-layout{grid-template-columns:1fr}}</style>
+diff --git a/src/views/work/iot/demo.vue b/src/views/work/iot/demo.vue
+new file mode 100644
+index 0000000..e567996
+--- /dev/null
++++ b/src/views/work/iot/demo.vue
 @@ -0,0 +1,34 @@
 +<template>
 + <div><div class="iot-heading"><div><h1>{{brandText('IoT 设备中心')}}</h1><p>设备遥测与告警处理</p></div><div class="iot-actions"><el-tag type="warning">虚拟设备 · 模拟数据</el-tag><el-switch :model-value="(summary?.simulating||0)>0" active-text="自动模拟" @change="toggleSimulation"/><el-button @click="refresh">刷新</el-button></div></div>
@@ -1631,7 +1921,7 @@ index 0000000..fb69cac
 +import {Echart} from '@/components/Echart'
 +import {brand,brandText} from '@/branding'
 +import {iotSummary,iotDevices,iotDevice,iotAlarms,deviceScenario,setSimulation,acknowledgeAlarm,type Device,type IotSummary,type Alarm} from '@/api/work/phase2'
-+defineOptions({name:'WorkIot'})
++defineOptions({name:'WorkIotDemo'})
 +const message=useMessage();const summary=ref<IotSummary>(),devices=ref<Device[]>([]),alarms=ref<Alarm[]>([]),selected=ref<Device>(),query=ref(''),alarmStatus=ref('open'),loading=ref(false),showDetail=ref(false)
 +let timer:ReturnType<typeof setInterval>
 +const cards=computed(()=>summary.value?[{label:'模拟设备',value:summary.value.total,icon:'ep:connection'},{label:'在线率',value:(summary.value.total?Math.round(summary.value.online/summary.value.total*100):0)+'%',icon:'ep:circle-check'},{label:'离线设备',value:summary.value.offline,icon:'ep:warning'},{label:'待确认告警',value:summary.value.unacknowledged,icon:'ep:bell'}]:[])
@@ -1649,6 +1939,70 @@ index 0000000..fb69cac
 +</script>
 +<style scoped>
 +.iot-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:22px}.iot-heading h1{font-size:25px;margin:5px 0}.iot-heading p{color:#8490a2;font-size:14px}.iot-actions{display:flex;gap:16px;align-items:center}.iot-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:22px}.iot-metrics>div{background:var(--el-bg-color);border:1px solid var(--el-border-color-light);padding:24px;border-radius:10px;display:grid;grid-template-columns:1fr auto;gap:15px}.iot-metrics span{font-size:13px;color:#8490a2}.iot-metrics strong{font-size:31px;grid-column:1/-1}.filter{display:flex;align-items:center;gap:12px;margin-bottom:18px}.filter span{font-size:12px;color:#8490a2;margin-left:auto}@media(max-width:950px){.iot-metrics{grid-template-columns:repeat(2,1fr)}.iot-heading{flex-wrap:wrap}.filter{flex-wrap:wrap}}
++</style>
+diff --git a/src/views/work/iot/index.vue b/src/views/work/iot/index.vue
+new file mode 100644
+index 0000000..08376c4
+--- /dev/null
++++ b/src/views/work/iot/index.vue
+@@ -0,0 +1,58 @@
++<template>
++ <div class="iot-center">
++  <header class="center-header"><div><h1>{{brandText('IoT 设备中心')}}</h1><p>连接设备、观察运行、联动处置</p></div><div><el-tag effect="plain">每 10 秒自动更新</el-tag><el-button class="ml-12px" :loading="loading" @click="refresh">刷新</el-button></div></header>
++  <div class="metrics"><div><span>设备总量</span><strong>{{devices.length}}</strong><small>{{products.length}} 类产品</small></div><div><span>在线运行</span><strong class="online">{{devices.filter(d=>d.state===1).length}}</strong><small>持续采集环境、能源与设备状态</small></div><div><span>待处理告警</span><strong :class="{alarm:pending>0}">{{pending}}</strong><small>来自原生可配置规则</small></div><div><span>启用的联动规则</span><strong>{{overview.ruleCount||0}}</strong><small>阈值、事件与设备控制</small></div></div>
++  <div class="iot-links"><button v-for="link in links" :key="link.path" @click="go(link.path)"><Icon :icon="link.icon" :size="22"/><span>{{brandText(link.name)}}</span><Icon icon="ep:arrow-right"/></button></div>
++  <div class="section-header"><h2>运行监测</h2><el-button text type="primary" @click="go('/iot/device/device')">打开完整设备管理</el-button></div>
++  <ParkScene :devices="devices" :alarms="alarms" />
++  <div class="monitor-grid"><article v-for="device in representatives" :key="device.id" @click="detail(device.id)">
++   <div class="monitor-heading"><Icon :icon="deviceIcon(device.deviceName)" :size="24"/><div><strong>{{device.nickname||device.deviceName}}</strong><small>{{device.productName}}</small></div><el-tag :type="device.state===1?'success':'info'" size="small">{{stateName(device.state)}}</el-tag></div>
++   <div class="property-grid"><div v-for="[key,property] in Object.entries(device.properties||{}).slice(0,4)" :key="key"><span>{{propertyLabel(key)}}</span><b>{{formatValue(property.value)}} <small>{{unit(key)}}</small></b></div></div>
++   <p class="card-foot">查看历史曲线、上下行消息、设备控制与影子<Icon icon="ep:arrow-right"/></p>
++  </article></div>
++  <VideoPanel />
++  <ContentWrap title="设备运行台账"><el-table :data="devices" max-height="330"><el-table-column prop="nickname" label="设备" min-width="220"/><el-table-column prop="productName" label="产品" min-width="160"/><el-table-column label="运行状态" width="110"><template #default="{row}"><el-tag :type="row.state===1?'success':'info'">{{stateName(row.state)}}</el-tag></template></el-table-column><el-table-column label="最新数据" min-width="270"><template #default="{row}"><span>{{brief(row)}}</span></template></el-table-column><el-table-column label="操作" width="110"><template #default="{row}"><el-button link type="primary" @click="detail(row.id)">监控与控制</el-button></template></el-table-column></el-table></ContentWrap>
++  <div class="bottom-grid"><ContentWrap title="告警与处置"><template #header><el-button text type="primary" @click="go('/iot/alert/record')">全部告警</el-button></template><el-empty v-if="!alarms.length" description="暂无告警，可运行右侧场景演练" :image-size="65"/><div v-for="alarm in alarms.slice(0,5)" :key="alarm.id" class="alarm-row"><Icon icon="ep:warning" :color="alarm.processed?'#94a3b8':'#ea8b23'"/><div><strong>{{alarm.name}}</strong><small>{{new Date(alarm.time).toLocaleString('zh-CN')}}</small></div><el-tag :type="alarm.processed?'info':'warning'">{{alarm.processed?'已处理':'待处理'}}</el-tag></div></ContentWrap>
++   <ContentWrap title="场景演练"><p class="note">以下为明确标注的传感器 / 事件模拟，通过原生规则产生告警，可在设备消息中追踪来源。</p><div class="scenario-grid"><el-button v-for="scenario in scenarios" :key="scenario.kind" :loading="simulating===scenario.kind" @click="simulate(scenario.kind)">{{scenario.name}}</el-button></div><p class="note">高温演练会联动 01 号照明控制器。打开设备详情可查看亮度变化和指令回执。</p><el-button text @click="go('/work-iot-demo')">查看通信设备演示</el-button></ContentWrap></div>
++ </div>
++</template>
++<script setup lang="ts">
++import {computed,onMounted,onUnmounted,ref} from 'vue'
++import request from '@/config/axios'
++import {brandText} from '@/branding'
++import ParkScene from './ParkScene.vue'
++import VideoPanel from './VideoPanel.vue'
++defineOptions({name:'WorkIot'})
++type Property={value:unknown;updateTime?:string}
++type Device={id:number;deviceName:string;nickname:string;productName:string;productId:number;state:number;properties:Record<string,Property>}
++type Alarm={id:number;name:string;processed:boolean;time:string}
++const router=useRouter(),message=useMessage(),loading=ref(false),simulating=ref(''),overview=ref<{devices?:Device[];products?:unknown[];alarms?:Alarm[];ruleCount?:number;pendingAlarmCount?:number}>({})
++const devices=computed(()=>overview.value.devices||[]),products=computed(()=>overview.value.products||[]),alarms=computed(()=>overview.value.alarms||[])
++const pending=computed(()=>overview.value.pendingAlarmCount||0)
++const representatives=computed(()=>devices.value.filter((d,index,all)=>all.findIndex(x=>x.productId===d.productId)===index))
++const links=[
++ {name:'产品与物模型',icon:'ep:box',path:'/iot/device/product'},
++ {name:'场景联动',icon:'ep:connection',path:'/iot/rule/scene'},
++ {name:'告警中心',icon:'ep:bell',path:'/iot/alert/record'},
++ {name:'OTA 与运维',icon:'ep:upload',path:'/iot/operation/ota/firmware'},
++ {name:'消息与统计',icon:'ep:data-line',path:'/iot/home'},
++ {name:'数据流转',icon:'ep:sort',path:'/iot/rule/data-rule'}]
++const scenarios=[{kind:'temperature',name:'机房高温联动'},{kind:'power',name:'用电功率越限'},{kind:'smoke',name:'烟感阈值告警'},{kind:'access',name:'门禁异常事件'}]
++const labels:Record<string,string>={temperature:'温度',humidity:'湿度',pm25:'PM2.5',rssi:'信号',voltage:'电压',current:'电流',power:'功率',energy:'累计电量',powerSwitch:'开关',brightness:'亮度',doorOpen:'开门状态',passCount:'通行计数',battery:'电量',cpuUsage:'CPU',memoryUsage:'内存',uptime:'运行时长',smoke:'烟雾浓度'}
++const units:Record<string,string>={temperature:'℃',humidity:'%',pm25:'μg/m³',rssi:'dBm',voltage:'V',current:'A',energy:'kWh',brightness:'%',battery:'%',cpuUsage:'%',memoryUsage:'%',uptime:'s',smoke:'ppm'}
++const propertyLabel=(key:string)=>labels[key]||key,unit=(key:string)=>units[key]||''
++const formatValue=(value:unknown)=>value==null?'等待上报':typeof value==='number'?Number(value.toFixed(2)):String(value)
++const stateName=(state:number)=>['未激活','在线','离线'][state]||'未知'
++function deviceIcon(name:string){return name.includes('environment')?'ep:sunny':name.includes('meter')?'ep:lightning':name.includes('light')?'ep:open':name.includes('access')?'ep:key':name.includes('gateway')?'ep:cpu':'ep:warning'}
++function brief(device:Device){return Object.entries(device.properties||{}).slice(0,3).map(([key,p])=>propertyLabel(key)+' '+formatValue(p.value)+unit(key)).join(' · ')||'等待设备上报'}
++function go(path:string){router.push(path)}
++function detail(id:number){go('/iot/device/detail/'+id)}
++let timer:ReturnType<typeof setInterval>|undefined
++async function refresh(){loading.value=true;try{overview.value=await request.get({url:'/work/native-iot/overview'})}finally{loading.value=false}}
++async function simulate(kind:string){simulating.value=kind;try{await request.post({url:'/work/native-iot/scenario',data:{kind}});message.success('演示消息已提交，原生规则正在处理');setTimeout(refresh,1500)}finally{simulating.value=''}}
++onMounted(()=>{refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},10000)})
++onUnmounted(()=>clearInterval(timer))
++</script>
++<style scoped>
++.center-header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 22px}.center-header h1{font-size:25px;margin:0 0 8px}.center-header p{color:var(--el-text-color-secondary);font-size:13px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}.metrics>div{display:flex;flex-direction:column;gap:9px;padding:22px;background:var(--el-bg-color);border:1px solid var(--el-border-color-light);border-radius:9px}.metrics span,.metrics small{font-size:12px;color:var(--el-text-color-secondary)}.metrics strong{font-size:29px}.online{color:#16a34a}.alarm{color:#d97706}.iot-links{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}.iot-links button{display:flex;align-items:center;gap:10px;padding:18px 12px;background:var(--el-bg-color);border:1px solid var(--el-border-color-light);border-radius:8px;cursor:pointer;color:var(--el-text-color-primary);font-size:13px}.iot-links button>span{flex:1}.iot-links button:hover{border-color:var(--el-color-primary)}.section-header{display:flex;align-items:center;justify-content:space-between;margin:22px 0 12px}.section-header h2{font-size:18px;margin:0}.monitor-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:22px}.monitor-grid article{padding:20px;background:var(--el-bg-color);border:1px solid var(--el-border-color-light);border-radius:8px;cursor:pointer}.monitor-heading{display:flex;gap:12px;align-items:center}.monitor-heading>div{flex:1}.monitor-heading strong{font-size:14px;display:block}.monitor-heading small{font-size:11px;color:var(--el-text-color-secondary);display:block;margin-top:5px}.property-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin:22px 0}.property-grid span{font-size:12px;color:var(--el-text-color-secondary);display:block;margin-bottom:8px}.property-grid b{font-size:20px}.property-grid small{font-size:10px;font-weight:400}.card-foot{font-size:11px;color:var(--el-text-color-secondary);border-top:1px solid var(--el-border-color-lighter);padding-top:13px;display:flex;align-items:center;justify-content:space-between;margin-bottom:0}.bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.alarm-row{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--el-border-color-lighter)}.alarm-row>div{flex:1}.alarm-row strong{font-size:13px;display:block}.alarm-row small{font-size:11px;color:var(--el-text-color-secondary);display:block;margin-top:7px}.note{font-size:12px;line-height:1.8;color:var(--el-text-color-secondary)}.scenario-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}.scenario-grid .el-button{margin:0}@media(max-width:1250px){.iot-links{grid-template-columns:repeat(3,1fr)}}@media(max-width:950px){.monitor-grid,.metrics{grid-template-columns:repeat(2,1fr)}.bottom-grid{grid-template-columns:1fr}}
 +</style>
 diff --git a/src/views/work/mobile/index.vue b/src/views/work/mobile/index.vue
 new file mode 100644

@@ -11,3 +11,5 @@ branding/current.json
 branding/history/
 branding/uploads/
 app/
+__pycache__/
+extensions/*/dist/

@@ -1,0 +1,64 @@
+mqtt:
+  enabled: false
+auth:
+  enabled: false
+tls:
+  enabled: false
+detectors:
+  ov:
+    type: openvino
+    device: CPU
+model:
+  width: 300
+  height: 300
+  input_tensor: nhwc
+  input_pixel_format: bgr
+  path: /openvino-model/ssdlite_mobilenet_v2.xml
+  labelmap_path: /openvino-model/coco_91cl_bkgr.txt
+detect:
+  fps: 2
+objects:
+  track:
+    - person
+  filters:
+    person:
+      min_score: 0.4
+      threshold: 0.55
+snapshots:
+  enabled: true
+  bounding_box: true
+  timestamp: true
+  retain:
+    default: 1
+record:
+  enabled: false
+go2rtc:
+  streams:
+    demo_gate:
+      - "exec:/usr/lib/ffmpeg/7.0/bin/ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -i /demo/sintel-trailer.mp4 -an -c:v libx264 -preset ultrafast -tune zerolatency -vf scale=640:-2 -r 10 -g 20 -f rtsp {{output}}"
+cameras:
+  demo_gate:
+    enabled: true
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/demo_gate
+          input_args: preset-rtsp-restream
+          roles:
+            - detect
+    detect:
+      width: 640
+      height: 360
+      fps: 2
+    live:
+      streams:
+        演示摄像头: demo_gate
+    zones:
+      restricted_area:
+        coordinates: 0.35,0.2,0.95,0.2,0.95,0.98,0.35,0.98
+        inertia: 2
+        objects:
+          - person
+    review:
+      alerts:
+        required_zones:
+          - restricted_area

@@ -1,5 +1,7 @@
 # 部署与日常开发
 
+当前原生能力版的完整入口、服务与演示范围见 [native-delivery.md](native-delivery.md)。旧的两文件 Compose 仅描述初版，日常请用 `scripts/start.ps1` / `scripts/stop.ps1` 管理全部 12 个服务。
+
 ## 已验证环境
 
 Windows + Docker Desktop 26.1.1 / Compose 2.27.0；JDK 17.0.18、Maven 3.8.6、Node 24.19、pnpm 10.33、Python 3.11。后端 Spring Boot 3.5.15；前端 Vue 3.5.34 / Element Plus 2.13.7 / Vite 8.1.4。
@@ -21,7 +23,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml -f deploy/compose.f
 docker compose --env-file deploy/.env -f deploy/compose.yaml -f deploy/compose.full.yaml logs --tail 100 api
 ```
 
-工作台默认绑定 `127.0.0.1:8080`；API `127.0.0.1:48080`；MySQL `127.0.0.1:13306`；Redis `127.0.0.1:16379`。如需手机访问本机，修改 web 的端口绑定为 `0.0.0.0:8080:80` 并按本机防火墙策略放行，然后使用电脑的局域网 IP。当前自测包含 390px 手机视口，但未交付独立 uni-app 应用。
+工作台默认绑定 `127.0.0.1:8080`；API `127.0.0.1:48080`；MySQL `127.0.0.1:13306`；Redis `127.0.0.1:16379`。独立 uni-app H5 已交付在 `0.0.0.0:8081`，手机用本机局域网 IP 的 8081 端口访问。原生网关 MQTT / HTTP 绑定本机 1883 / 8092；Milvus、IoTDB、嵌入和视频服务只供容器内部访问。
 
 ## 配置与持久化
 
@@ -37,6 +39,8 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml -f deploy/compose.f
 SQL 文件由 `.gitattributes` 固定为 LF，避免 Windows / Linux 检出时换行变化导致迁移校验和不一致。
 
 ## 手工部署与 Linux
+
+下列步骤为初版记录，原生能力版还需 `compose.ai.yaml`、`compose.h5.yaml`、`compose.native.yaml`、`compose.video.yaml`。Windows 的完整顺序已经包含在 `scripts/start.ps1`：先准备模型/视频和数据库，再启动主服务，最后通过原生接口初始化资源并启动虚拟设备。不得仅用初版两文件启动启用了 IoT 的新后端。
 
 从当前代码构建好 jar / dist，安装 Python 3、Docker Compose 后：
 

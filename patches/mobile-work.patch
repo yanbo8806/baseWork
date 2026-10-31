@@ -1016,6 +1016,70 @@ index 0000000..3949d60
 +input,textarea { font:inherit; box-sizing:border-box; }
 +* { box-sizing:border-box; }
 +</style>
+diff --git a/work-src/components/NativeAgents.vue b/work-src/components/NativeAgents.vue
+new file mode 100644
+index 0000000..97cd2d3
+--- /dev/null
++++ b/work-src/components/NativeAgents.vue
+@@ -0,0 +1,36 @@
++<template>
++ <view class="native-agents">
++  <view class="agent-grid"><button v-for="agent in agents" :key="agent.id" :class="{active:active?.id===agent.id}" @click="select(agent)">{{text(agent.name)}}</button></view>
++  <view v-if="active" class="agent-card"><text class="name">{{text(active.name)}}</text><text class="intro">{{active.introduction}}</text><button class="reset" :disabled="sending" @click="newSession">新会话</button></view>
++  <view v-for="message in messages" :key="message.id" class="chat-message" :class="message.role"><text class="role">{{message.role==='user'?'我':text(active?.name||'专家')}}</text><text class="body">{{message.content||'正在查询知识并生成回复…'}}</text></view>
++  <view v-if="error" class="error">{{error}}</view>
++  <view class="compose"><textarea v-model="question" :disabled="sending" maxlength="1200" placeholder="向专家提问，回复与 PC 会话同步"/><button :disabled="sending||!question.trim()" @click="send">{{sending?'专家正在回复…':'发送给专家'}}</button><button v-if="sending" class="stop" @click="stop">停止生成</button></view>
++ </view>
++</template>
++<script setup lang="ts">
++import {ref,onMounted,onUnmounted} from 'vue'
++import {api,session,text} from '../work'
++const agents=ref<any[]>([]),active=ref<any>(),messages=ref<any[]>([]),question=ref('出差预算超过 5000 元如何审批？'),error=ref(''),sending=ref(false),sessionId=ref<number>()
++let controller:AbortController|undefined,disposed=false
++async function select(agent:any){if(sending.value)return;active.value=agent;error.value='';try{const list=await api('/ai1/session/my-list?agentId='+agent.id);sessionId.value=list[0]?.id;messages.value=sessionId.value?await api('/ai1/session/message/my-list?sessionId='+sessionId.value):[]}catch(e){error.value=(e as Error).message}}
++function newSession(){sessionId.value=undefined;messages.value=[];error.value=''}
++async function send(){
++ if(sending.value||!question.value.trim()||!active.value)return
++ sending.value=true;error.value='';const content=question.value;question.value=''
++ try{
++  if(!sessionId.value)sessionId.value=await api('/ai1/session/create-my',{agentId:active.value.id,title:content.slice(0,40)})
++  messages.value.push({id:Date.now(),role:'user',content},{id:Date.now()+1,role:'assistant',content:''})
++  const assistant=messages.value[messages.value.length-1]
++  controller=new AbortController()
++  const response=await fetch('/admin-api/ai1/session/message/send-stream',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.accessToken,'tenant-id':String(session.tenantId)},body:JSON.stringify({sessionId:sessionId.value,content}),signal:controller.signal})
++  if(!response.ok||!response.headers.get('content-type')?.includes('text/event-stream')){const result=await response.json();throw Error(result.msg||'专家暂时不可用')}
++  const reader=response.body!.getReader(),decoder=new TextDecoder();let buffer=''
++  while(true){const result=await reader.read();if(result.done)break;buffer+=decoder.decode(result.value,{stream:true});buffer=buffer.replace(/\r\n/g,'\n');let boundary:number;while((boundary=buffer.indexOf('\n\n'))>=0){const block=buffer.slice(0,boundary);buffer=buffer.slice(boundary+2);const kind=block.split('\n').find(l=>l.startsWith('event:'))?.slice(6).trim();const raw=block.split('\n').filter(l=>l.startsWith('data:')).map(l=>l.slice(5)).join('\n');if(!raw)continue;let data;try{data=JSON.parse(raw)}catch{data=raw}if(kind==='message')assistant.content+=data;if(kind==='error')throw Error(String(data))}}
++  if(!disposed)messages.value=await api('/ai1/session/message/my-list?sessionId='+sessionId.value)
++ }catch(e){if(!disposed)error.value=(e as Error).message}finally{sending.value=false}
++}
++async function stop(){if(sessionId.value)await api('/ai1/session/message/stop-my?sessionId='+sessionId.value,{},'POST')}
++onMounted(async()=>{try{agents.value=await api('/ai1/agent/simple-list?status=0');const choice=agents.value.find(a=>a.name==='制度问答专家')||agents.value[0];if(choice)await select(choice)}catch(e){error.value=(e as Error).message}})
++onUnmounted(()=>{disposed=true;controller?.abort()})
++</script>
++<style scoped>.agent-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.agent-grid button{margin:0;background:white;font-size:13px;line-height:40px;padding:0 6px;border-radius:7px;color:#5b6b81}.agent-grid button.active{background:var(--primary);color:white}.agent-card{background:#fff;margin:14px 0;padding:16px;border-radius:10px}.name{font-size:16px;font-weight:600;display:block}.intro{font-size:12px;color:#778399;line-height:1.7;display:block;margin-top:8px}.reset{font-size:12px;color:var(--primary);background:transparent;text-align:right;line-height:24px;padding:0;margin-top:8px}.chat-message{padding:16px;background:white;border-radius:10px;margin:12px 0}.chat-message.user{background:#eaf1fc}.role{display:block;color:#73859e;font-size:11px;margin-bottom:7px}.body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.8;display:block}.compose{padding:15px;background:white;border-radius:10px}.compose textarea{width:100%;height:95px;font-size:14px;line-height:1.7}.compose button{background:var(--primary);color:white;font-size:14px;line-height:42px;margin-top:12px}.compose button.stop{background:#f4f6f9;color:#65758a}.error{color:#b42318;font-size:12px;margin:12px 0;line-height:1.8}</style>
+diff --git a/work-src/components/NativeDevices.vue b/work-src/components/NativeDevices.vue
+new file mode 100644
+index 0000000..7bd81c4
+--- /dev/null
++++ b/work-src/components/NativeDevices.vue
+@@ -0,0 +1,16 @@
++<template>
++ <view><view class="metrics"><view><text>{{devices.length}}</text><small>设备</small></view><view><text>{{devices.filter(d=>d.state===1).length}}</text><small>在线</small></view><view><text>{{alarms.filter(a=>!a.processed).length}}</text><small>近期待处理</small></view></view><text class="intro">原生 IoT · 环境、能源、门禁、照明与视频</text>
++  <view v-for="device in devices" :key="device.id" class="device"><view class="row"><text>{{device.nickname||device.deviceName}}</text><text class="status">{{['未激活','在线','离线'][device.state]}}</text></view><text class="intro">{{device.productName}}</text><view class="values"><view v-for="[key,property] in Object.entries(device.properties||{})" :key="key"><text class="intro">{{labels[key]||key}}</text><text>{{(property as any).value}}</text></view></view></view>
++  <view v-for="alarm in alarms.slice(0,6)" :key="alarm.id" class="device"><text>{{alarm.name}}</text><text class="intro">{{alarm.processed?'已处理':'待处理'}} · {{new Date(alarm.time).toLocaleString()}}</text></view><view v-if="error" class="intro">{{error}}</view>
++ </view>
++</template>
++<script setup lang="ts">
++import {ref,onMounted,onUnmounted} from 'vue'
++import {api} from '../work'
++const devices=ref<any[]>([]),alarms=ref<any[]>([]),error=ref('');let timer:ReturnType<typeof setInterval>|undefined
++const labels:Record<string,string>={temperature:'温度 ℃',humidity:'湿度 %',pm25:'PM2.5',rssi:'信号 dBm',voltage:'电压 V',current:'电流 A',power:'功率',energy:'电量 kWh',powerSwitch:'开关',brightness:'亮度 %',doorOpen:'门状态',passCount:'通行数',battery:'电量 %',cpuUsage:'CPU %',memoryUsage:'内存 %',uptime:'运行秒数',smoke:'烟雾 ppm',frameRate:'视频帧率',personCount:'近期人员事件'}
++async function refresh(){try{const data=await api('/work/native-iot/overview');devices.value=data.devices;alarms.value=data.alarms;error.value=''}catch(e){error.value=(e as Error).message}}
++onMounted(()=>{refresh();timer=setInterval(()=>{if(!document.hidden)refresh()},10000)})
++onUnmounted(()=>clearInterval(timer))
++</script>
++<style scoped>.metrics{display:flex;gap:10px;background:white;border-radius:10px;padding:18px 12px;margin:10px 0}.metrics>view{flex:1;text-align:center}.metrics text{font-size:23px;display:block}.metrics small{font-size:12px;color:#758398}.intro{font-size:12px;color:#758398;line-height:1.8;display:block}.device{background:white;padding:16px;border-radius:10px;margin:12px 0;font-size:14px}.row{display:flex;justify-content:space-between;gap:12px;margin-bottom:7px}.status{color:#16835a;font-size:12px;white-space:nowrap}.values{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}</style>
 diff --git a/work-src/components/WorkIcon.vue b/work-src/components/WorkIcon.vue
 new file mode 100644
 index 0000000..876836b
@@ -1066,10 +1130,10 @@ index 0000000..36d9847
 +}
 diff --git a/work-src/pages/index/index.vue b/work-src/pages/index/index.vue
 new file mode 100644
-index 0000000..a7998ab
+index 0000000..c4cf4e1
 --- /dev/null
 +++ b/work-src/pages/index/index.vue
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,77 @@
 +<template>
 + <view class="mobile-app" :style="{'--primary':brand.primaryColor}">
 +  <view v-if="!session.accessToken" class="login">
@@ -1101,8 +1165,8 @@ index 0000000..a7998ab
 +     </view>
 +    </template>
 +    <template v-if="tab==='orders'"><button class="back" @click="switchTab('home')">‹ 返回工作台</button><view class="segmented"><button :class="{active:orderKind==='orders'}" @click="orderKind='orders'">销售订单</button><button :class="{active:orderKind==='opportunities'}" @click="orderKind='opportunities'">销售商机</button></view><view v-for="item in (orderKind==='orders'?orders:opportunities)" :key="item.id" class="card"><view class="row"><text class="item-title">{{item.no||item.name}}</text><text class="badge">{{item.stage||(item.status===20?'已审核':'未审核')}}</text></view><text class="muted">{{item.customerName}}</text><text class="amount">¥{{money(item.amount)}}</text></view></template>
-+    <template v-if="tab==='ai'"><text class="section-title">{{text('AI 智能助手')}}</text><view class="card"><text class="muted small">依据当前授权业务数据，真实模型生成。建议需人工判断。</text><view class="segmented"><button :class="{active:aiKind==='analysis'}" @click="setAiKind('analysis')">经营分析</button><button :class="{active:aiKind==='daily'}" @click="setAiKind('daily')">销售日报</button></view><textarea v-model="question" maxlength="1200" placeholder="输入经营分析问题"/><button class="primary" :disabled="aiBusy||busy" @click="generateAi">{{aiBusy?'模型正在生成…':'生成分析'}}</button></view><view v-if="report" class="card"><text class="small muted">{{report.model}} · {{aiStatus(report.status)}}</text><text v-if="report.status==='failed'" class="error">{{report.errorMessage}}</text><text v-if="report.answer" class="record ai-answer">{{report.answer}}</text><view v-if="report.snapshot" class="fact"><text>数据依据：客户 {{report.snapshot.business.customers}} · 商机 {{report.snapshot.business.opportunities}} · 订单 ¥{{money(report.snapshot.business.orderAmount)}}</text></view></view><text class="section-title">我的分析记录</text><view v-for="r in reports" :key="r.id" class="card" @click="loadReport(r.id)"><text>{{r.question}}</text><text class="muted small">{{aiStatus(r.status)}} · {{date(r.createTime)}}</text></view></template>
-+    <template v-if="tab==='iot'"><view class="row"><text class="section-title">{{text('IoT 设备中心')}}</text><text class="badge">虚拟设备</text></view><view v-if="iot" class="metrics"><view><text>{{iot.total}}</text><text class="muted">设备</text></view><view><text>{{iot.online}}</text><text class="muted">在线</text></view><view><text>{{iot.alarms}}</text><text class="muted">未恢复告警</text></view></view><text class="small muted">每 10 秒生成遥测 · 演示模拟数据</text><view v-for="d in devices" :key="d.id" class="card"><view class="row"><text class="item-title">{{d.name}}</text><text class="badge" :class="{danger:d.status==='offline'}">{{d.status==='online'?'在线':'离线'}}</text></view><text class="muted small">{{d.region}} · {{d.code}}</text><text class="small">信号 {{d.signalDbm}} dBm · 流量 {{money(d.trafficMb)}} MB</text></view></template>
++    <template v-if="tab==='ai'"><view class="segmented"><button :class="{active:aiMode==='experts'}" @click="aiMode='experts'">数字专家</button><button :class="{active:aiMode==='reports'}" @click="aiMode='reports'">经营报告</button></view><NativeAgents v-if="aiMode==='experts'"/><template v-else><text class="section-title">{{text('AI 智能助手')}}</text><view class="card"><text class="muted small">依据当前授权业务数据，真实模型生成。建议需人工判断。</text><view class="segmented"><button :class="{active:aiKind==='analysis'}" @click="setAiKind('analysis')">经营分析</button><button :class="{active:aiKind==='daily'}" @click="setAiKind('daily')">销售日报</button></view><textarea v-model="question" maxlength="1200" placeholder="输入经营分析问题"/><button class="primary" :disabled="aiBusy||busy" @click="generateAi">{{aiBusy?'模型正在生成…':'生成分析'}}</button></view><view v-if="report" class="card"><text class="small muted">{{report.model}} · {{aiStatus(report.status)}}</text><text v-if="report.status==='failed'" class="error">{{report.errorMessage}}</text><text v-if="report.answer" class="record ai-answer">{{report.answer}}</text><view v-if="report.snapshot" class="fact"><text>数据依据：客户 {{report.snapshot.business.customers}} · 商机 {{report.snapshot.business.opportunities}} · 订单 ¥{{money(report.snapshot.business.orderAmount)}}</text></view></view><text class="section-title">我的分析记录</text><view v-for="r in reports" :key="r.id" class="card" @click="loadReport(r.id)"><text>{{r.question}}</text><text class="muted small">{{aiStatus(r.status)}} · {{date(r.createTime)}}</text></view></template></template>
++    <template v-if="tab==='iot'"><text class="section-title">{{text('IoT 设备中心')}}</text><NativeDevices /></template>
 +   </view>
 +   <view class="bottom-nav"><button v-for="n in nav" :key="n.id" :class="{selected:tab===n.id}" @click="switchTab(n.id)"><WorkIcon :name="n.icon" :size="24"/><text>{{text(n.label)}}</text></button></view>
 +  </template>
@@ -1113,8 +1177,11 @@ index 0000000..a7998ab
 +<script setup lang="ts">
 +import {computed,onMounted,onUnmounted,ref} from 'vue'
 +import WorkIcon from '../../components/WorkIcon.vue'
++import NativeAgents from '../../components/NativeAgents.vue'
++import NativeDevices from '../../components/NativeDevices.vue'
 +import {brand,text,session,api,login,clearSession,loadBrand,money,date,allowed} from '../../work'
 +const tenant=ref('Work演示企业'),username=ref('admin'),password=ref(''),busy=ref(false),notice=ref(''),tab=ref('home')
++const aiMode=ref('experts')
 +const summary=ref<any>(),customers=ref<any[]>([]),customerTotal=ref(0),search=ref(''),page=ref(1),customer=ref<any>(),showVisit=ref(false),visitContent=ref('')
 +const tomorrow=new Date(Date.now()+86400000);const visitDate=ref(`${tomorrow.getFullYear()}-${String(tomorrow.getMonth()+1).padStart(2,'0')}-${String(tomorrow.getDate()).padStart(2,'0')}`)
 +const newKey=()=>globalThis.crypto?.randomUUID?.() || `visit_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;let requestKey=newKey();const orders=ref<any[]>([]),opportunities=ref<any[]>([]),orderKind=ref('orders'),iot=ref<any>(),devices=ref<any[]>([])
@@ -1126,7 +1193,7 @@ index 0000000..a7998ab
 +async function run(action:()=>Promise<void>){try{await action()}catch(e){toast((e as Error).message)}}
 +async function signIn(){if(!password.value||!tenant.value||!username.value){toast('请填写企业、账号和密码');return}busy.value=true;await run(async()=>{await login(tenant.value,username.value,password.value);password.value='';await refresh()});busy.value=false}
 +async function logout(){await run(async()=>{await api('/system/auth/logout',{},'POST')});clearSession();customer.value=null;report.value=null;tab.value='home'}
-+async function refresh(){if(!session.accessToken)return;if(tab.value==='home')summary.value=await api('/work/mobile/summary');if(tab.value==='customers'&&!customer.value)await loadCustomers();if(tab.value==='iot')await loadIot();if(tab.value==='ai')reports.value=await api('/work/ai/reports')}
++async function refresh(){if(!session.accessToken)return;if(tab.value==='home')summary.value=await api('/work/mobile/summary');if(tab.value==='customers'&&!customer.value)await loadCustomers();if(tab.value==='ai')reports.value=await api('/work/ai/reports')}
 +async function switchTab(value:string){tab.value=value;if(value==='customers')customer.value=null;await run(refresh)}
 +async function loadCustomers(){page.value=1;const r=await api('/work/mobile/customers?search='+encodeURIComponent(search.value));customers.value=r.list;customerTotal.value=r.total}
 +async function moreCustomers(){await run(async()=>{page.value++;const r=await api('/work/mobile/customers?search='+encodeURIComponent(search.value)+'&page='+page.value);customers.value.push(...r.list)})}
@@ -1138,7 +1205,7 @@ index 0000000..a7998ab
 +function aiStatus(status:string){return ({pending:'排队中',running:'生成中',completed:'已完成',failed:'生成失败'} as Record<string,string>)[status]||status}
 +async function generateAi(){busy.value=true;await run(async()=>{const id=await api('/work/ai/reports',{kind:aiKind.value,question:question.value});await loadReport(id);reports.value=await api('/work/ai/reports')});busy.value=false}
 +async function loadReport(id:number){await run(async()=>{report.value=await api('/work/ai/reports/'+id);if(report.value.status==='completed'||report.value.status==='failed')reports.value=await api('/work/ai/reports')})}
-+onMounted(async()=>{await loadBrand();if(session.accessToken)await run(async()=>{const info=await api('/system/auth/get-permission-info');Object.assign(session,{nickname:info.user.nickname,permissions:info.permissions})});await run(refresh);timer=setInterval(()=>{if(document.hidden)return;void loadBrand();if(aiBusy.value)void loadReport(report.value.id);if(tab.value==='iot'&&session.accessToken)void run(loadIot)},5000)})
++onMounted(async()=>{await loadBrand();if(session.accessToken)await run(async()=>{const info=await api('/system/auth/get-permission-info');Object.assign(session,{nickname:info.user.nickname,permissions:info.permissions})});await run(refresh);timer=setInterval(()=>{if(document.hidden)return;void loadBrand();if(aiBusy.value)void loadReport(report.value.id);},5000)})
 +onUnmounted(()=>{clearInterval(timer);clearTimeout(noticeTimer)})
 +</script>
 +<style scoped>

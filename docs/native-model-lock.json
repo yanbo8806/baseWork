@@ -1,0 +1,12 @@
+{
+  "name": "BGE-M3",
+  "file": ".runtime/models/bge-m3-f16.gguf",
+  "bytes": 1157671200,
+  "sha256": "daec91ffb5dd0c27411bd71f29932917c49cf529a641d0168496c3a501e3062c",
+  "source": "https://registry.ollama.ai/v2/library/bge-m3/manifests/latest",
+  "modelLicense": "MIT",
+  "runtime": "ghcr.io/ggml-org/llama.cpp:server@sha256:b32890309c1a33a534a01b0b461e953dc2c5a6bac20213abcf48e22847a19c85",
+  "dimensions": 1024,
+  "pooling": "cls",
+  "purpose": "native AI1 knowledge embeddings"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "work-park-scene",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "vite build --base=/park/"},
+  "dependencies": {"three": "0.146.0"},
+  "devDependencies": {"vite": "8.1.4"}
+}

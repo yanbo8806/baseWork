@@ -30,3 +30,21 @@
 - H5 图标：随工程内置 Element Plus 图标数据，其 info/license 保留。
 - 没有下载官方受限 AI/IoT SQL；新增表均为本项目自主编写，未引入第三方 IoT 平台。
 - 配套移动工程的全依赖许可快照见 `mobile-dependency-licenses.json`；本次 H5 仅构建 Work 专用入口，未启用原仓库其他业务页面。
+
+## 原生能力版新增
+
+| 来源 | 版本 / 锁定信息 | 用途与许可 |
+| --- | --- | --- |
+| 原生 AI1 / IoT | 与原底座同一固定提交 | MIT 源码；独立编写 27 张模块表和 Work 关联表，不使用受限 SQL |
+| Spring AI / Milvus | BOM 1.1.8 / Milvus 2.6.4 镜像固定摘要 | Apache 2.0；原生 RAG 与向量存储 |
+| BGE-M3 | SHA256 `daec91ff…e3062c`，完整值见 `scripts/download-native-models.py` | MIT，多语言文档嵌入；模型来自公开 Ollama registry |
+| Apache IoTDB | 2.0.8，镜像与 JDBC 对齐 | Apache 2.0，时序存储 |
+| Frigate / go2rtc | 0.18.2 / 容器所含 1.9.14 | MIT；画面、检测、事件；仅内部组件，保留其版权和商标标识 |
+| OpenVINO / SSDlite MobileNet v2 | Frigate 固定镜像内转换模型 | Apache 2.0 来源；模型下载链见核验的 Frigate Dockerfile |
+| Sintel 预告片 | SHA256 `b670602f…c51254` | Blender Foundation，CC BY 3.0；页面署名，许可与修改说明在 `deploy/video/NOTICE.md` |
+| smartPark-3D 渲染模块 | `46d2ff03…b5083` | MIT，仅复用 Viewer / 灯光 / 鼠标交互模块；没有使用来源不明的上游模型、视频和天空纹理 |
+| Kenney City Builder 模型与纹理 | `4535092b…815b84a` | 作者明确声明所含模型为 CC0；原文随 `extensions/park/public/models/SOURCE.md` 保留 |
+| Three.js | 0.146.0 | MIT，独立构建园区，不升级主前端 Three 依赖 |
+| Eclipse Paho MQTT | 2.1.0 wheel 与 SHA256 固定 | EPL 2.0 / EDL 1.0，保留 wheel 内许可；虚拟设备标准协议客户端 |
+
+引入组件的源文件 / 镜像摘要见 `extensions/park/sources.json`、`deploy/compose.native.yaml`、`deploy/compose.video.yaml`。外部素材署名与第三方许可证保持独立于企业品牌配置。
