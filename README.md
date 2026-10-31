@@ -54,3 +54,5 @@ docs/                      架构、部署、许可证、演示与验收记录
 本次没有下载或使用受单独条款限制的官方 CRM / ERP SQL 附件。业务 SQL 根据已公开的实体、枚举和服务查询自行编写；基础 system / infra / quartz 初始化来自 MIT 仓库内 SQL。保留上游许可证。品牌替换不等于获得商标授权，更多依赖范围见 [许可证清单](docs/license-inventory.md)。
 
 参见 [演示脚本](docs/demo-script.md)、[数据库设计](docs/database-design.md)、[验收记录](docs/verification.md) 和 [后续计划](docs/next-steps.md)。
+
+最新源码核查与丰富功能路线：[底座能力核查与复用优先方案](docs/native-capability-audit.md)。下一版以原生 AI1 / IoT 和已有业务模块为主，视频与三维仅作补缺。
