@@ -58,7 +58,7 @@ if not any(u["username"] == "workdemo" for u in users):
     role_id = role["id"] if role else api("/system/role/create", {"name":"演示业务员", "code":"work_demo", "sort":10, "status":0, "remark":"客户、商机、跟进、产品、订单与个人经营数据"})
     menus = api("/system/menu/list")
     # Use the verified menu hierarchy; omit administrator-only screens and destructive actions.
-    allowed = {480,597,910002,910003}
+    allowed = {480,597,910002,910003,920100,920101,920102,920200,920201,920202,920203,920300,920301,920302}
     children = {m["id"]:m for m in menus}
     changed = True
     while changed:

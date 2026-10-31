@@ -6,6 +6,13 @@
     "path": "app/yudao",
     "patch": "patches/backend-work.patch"
   },
+  "mobile": {
+    "url": "https://github.com/yudaocode/yudao-ui-admin-uniapp.git",
+    "branch": "master",
+    "commit": "1375a027081d1af649c8a3bf322cce02fded1e60",
+    "path": "app/yudao-ui-admin-uniapp",
+    "patch": "patches/mobile-work.patch"
+  },
   "frontend": {
     "url": "https://github.com/yudaocode/yudao-ui-admin-vue3.git",
     "branch": "master",

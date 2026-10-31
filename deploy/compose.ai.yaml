@@ -1,0 +1,21 @@
+services:
+  model:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:b32890309c1a33a534a01b0b461e953dc2c5a6bac20213abcf48e22847a19c85
+    restart: unless-stopped
+    command: ["-m", "/models/qwen3-4b-instruct-q4km.gguf", "--alias", "qwen3-work", "--host", "0.0.0.0", "--port", "8080", "-c", "4096", "-t", "12", "-tb", "24", "--parallel", "1", "--no-warmup"]
+    ports:
+      - "127.0.0.1:11434:8080"
+    volumes:
+      - ../.runtime/models:/models:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+
+  api:
+    environment:
+      WORK_AI_PROTOCOL: ${WORK_AI_PROTOCOL:-chat-completions}
+      WORK_AI_BASE_URL: ${WORK_AI_BASE_URL:-http://model:8080/v1}
+      WORK_AI_MODEL: ${WORK_AI_MODEL:-qwen3-work}
+      WORK_AI_API_KEY: ${WORK_AI_API_KEY:-}

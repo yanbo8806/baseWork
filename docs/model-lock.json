@@ -1,0 +1,11 @@
+{
+  "name": "Qwen3-4B-Instruct-2507",
+  "quantization": "Q4_K_M",
+  "file": ".runtime/models/qwen3-4b-instruct-q4km.gguf",
+  "bytes": 2497280480,
+  "sha256": "85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9",
+  "source": "https://ollama.com/library/qwen3:4b-instruct-2507-q4_K_M",
+  "modelLicense": "Apache-2.0",
+  "runtime": "ghcr.io/ggml-org/llama.cpp:server@sha256:b32890309c1a33a534a01b0b461e953dc2c5a6bac20213abcf48e22847a19c85",
+  "runtimeLicense": "MIT"
+}

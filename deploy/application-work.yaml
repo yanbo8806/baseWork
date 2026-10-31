@@ -64,6 +64,11 @@ logging:
     cn.iocoder.yudao.framework.apilog.core.interceptor.ApiAccessLogInterceptor: WARN
 
 work:
+  ai:
+    protocol: ${WORK_AI_PROTOCOL:chat-completions}
+    base-url: ${WORK_AI_BASE_URL:http://model:8080/v1}
+    model: ${WORK_AI_MODEL:qwen3-work}
+    api-key: ${WORK_AI_API_KEY:}
   brand:
     directory: ${WORK_BRAND_DIR:branding}
     admin-tenant-id: 1

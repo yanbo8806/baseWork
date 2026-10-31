@@ -5,7 +5,7 @@ Set-Location -LiteralPath $taskRoot
 $taskLock = Get-Content -LiteralPath 'upstream-lock.json' -Raw | ConvertFrom-Json
 $taskGitOptions = @()
 if ($Proxy) { $taskGitOptions = @('-c', "http.proxy=$Proxy") }
-foreach ($taskRepository in @($taskLock.backend, $taskLock.frontend)) {
+foreach ($taskRepository in @($taskLock.backend, $taskLock.frontend, $taskLock.mobile)) {
     $taskCheckout = Join-Path $taskRoot $taskRepository.path
     if (Test-Path -LiteralPath $taskCheckout) {
         Write-Output "Existing checkout retained: $($taskRepository.path)"

@@ -70,3 +70,9 @@ SQL 文件由 `.gitattributes` 固定为 LF，避免 Windows / Linux 检出时�
 - Linux 的临时文件默认权限为 0600，品牌原子保存时显式设置公开配置文件为 0644，确保 Nginx 的非 root 用户可以读取；品牌历史不通过 Nginx 暴露。
 - 前端首次类型检查缺少插件生成的 auto-import 声明，改为构建也生成真实类型声明。
 - 已关闭第三方统计、原版推广链接和未配置的登录方式；仅展示当前启用的业务模块。
+
+## 第二阶段新增服务
+
+`start.ps1` 现启动六个服务，包含 `compose.ai.yaml` 与 `compose.h5.yaml`。H5 默认监听 0.0.0.0:8081 供同局域网手机演示，PC/API/模型管理端口仍绑定本机。可将 H5_BIND 改为 127.0.0.1 限制本机访问。模型本体保存在 .runtime/models，首次下载后本地校验复用。参考 phase2-demo.md。
+
+H5 独立构建：进入 app/yudao-ui-admin-uniapp，运行 `node scripts/build-work.mjs`；类型检查 `pnpm exec vue-tsc --noEmit -p tsconfig.work.json`。原始工程保持不动，专用入口是 work-src。

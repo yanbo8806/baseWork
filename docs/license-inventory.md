@@ -21,3 +21,12 @@
 没有引入 Dify、FastGPT、ThingsBoard 或 Superset。原计划关于 Superset AGPL 的表述不作为当前依赖判断，本项目未部署它。
 
 依赖清单可通过 `pnpm licenses list --json` 导出，当前快照为 `frontend-dependency-licenses.json`。企业对外授权前仍需按最终交付形式审阅完整依赖清单、图片/图标许可及商标权；本项目不伪造已经完成法律审查的结论。
+
+## 第二阶段新增
+
+- yudao-ui-admin-uniapp：固定提交 1375a027081d1af649c8a3bf322cce02fded1e60，MIT，保留原 LICENSE。
+- llama.cpp server：MIT，镜像摘要见 model-lock.json。
+- Qwen3-4B-Instruct-2507 Q4_K_M：模型页面声明 Apache 2.0；文件 SHA-256 和来源已锁定。
+- H5 图标：随工程内置 Element Plus 图标数据，其 info/license 保留。
+- 没有下载官方受限 AI/IoT SQL；新增表均为本项目自主编写，未引入第三方 IoT 平台。
+- 配套移动工程的全依赖许可快照见 `mobile-dependency-licenses.json`；本次 H5 仅构建 Work 专用入口，未启用原仓库其他业务页面。

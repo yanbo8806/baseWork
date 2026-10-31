@@ -1,0 +1,11 @@
+const {chromium}=require('../.runtime/qa/node_modules/playwright-core')
+;(async()=>{
+ const browser=await chromium.launch({channel:'msedge',headless:true})
+ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+ const errors=[];page.on('pageerror',e=>errors.push(e.message))
+ await page.goto('http://localhost:8081',{waitUntil:'networkidle',timeout:45000})
+ await page.screenshot({path:'.runtime/h5-login.png',fullPage:true})
+ console.log('TITLE',await page.title());console.log('BODY',(await page.locator('body').innerText()).slice(0,1600));console.log('ERRORS',errors)
+ console.log('INPUTS',await page.locator('input').evaluateAll(x=>x.map(i=>({placeholder:i.placeholder,type:i.type}))))
+ await browser.close()
+})().catch(e=>{console.error(e.stack);process.exit(1)})
