@@ -1,0 +1,224 @@
+{
+  "business": {
+    "appId": "8fe12b2d-f2a2-4665-aae1-2f4492b85a1d",
+    "reportId": "544cc265-1516-4cab-b362-f5ac9d8bca38",
+    "documentId": "1040f119-11dc-430a-a348-2e884939ab37",
+    "checks": [
+      "three tables and three generated pages published",
+      "unassigned member cannot view application",
+      "shared app visible to editor",
+      "editor cannot alter model",
+      "reference label resolves from stored customer",
+      "foreign record reference rejected",
+      "referenced customer cannot be deleted",
+      "invalid calendar date rejected",
+      "submission starts real Flowable instance",
+      "pending record cannot be changed",
+      "non-assignee cannot approve task",
+      "native approval updates application record",
+      "native rejection updates record",
+      "approval threshold evaluated by server",
+      "viewer can read but cannot write",
+      "own-row scope excludes other owner",
+      "own-row scope cannot reference other owner",
+      "stale record update rejected",
+      "release cannot remove populated field",
+      "release restore creates editable draft",
+      "generated AMIS relational page saves and publishes",
+      "unsafe page URL is rejected",
+      "batch import rollback is atomic",
+      "local document extracted and stored",
+      "research request idempotent",
+      "local research includes immutable citations",
+      "review and archive preserve edited report",
+      "archived report immutable",
+      "research docx export",
+      "research pdf export",
+      "membership revocation takes effect immediately"
+    ]
+  },
+  "tools": {
+    "checks": [
+      "BI viewer uses own Work identity",
+      "viewer cannot enumerate database credentials",
+      "analyst has only readonly connection",
+      "database analyst is not server admin",
+      "developer can access project development connection",
+      "BI author can use data source API",
+      "database role downgrade removes writable connection",
+      "role change revokes previous privileged cookie",
+      "revoked BI cookie fails at gateway",
+      "revoked database cookie fails at gateway"
+    ]
+  },
+  "browser": {
+    "checks": [
+      "unified workspace loads",
+      "multi-page application reads relational records",
+      "real approval results shown in application",
+      "Chinese model and approval editor usable",
+      "original visual editor retained for relational pages",
+      "visual layout saves through model version lock",
+      "archived research PDF downloads",
+      "database Work brand and Chinese navigation",
+      "BI Chinese navigation",
+      "BI actual chart canvases",
+      "BI icon uses Work asset",
+      "no page JavaScript errors",
+      "no external resources in verified flow"
+    ],
+    "errors": [],
+    "remote": []
+  },
+  "csv": {
+    "checks": [
+      "Excel tab-delimited paste preview and actual import",
+      "quoted CSV comma parsed correctly",
+      "unknown Chinese header rejected before submit",
+      "only verification record removed"
+    ]
+  },
+  "jobs": {
+    "reportId": "6d1def74-89c5-4e4f-a1c7-8ab7a3e35e72",
+    "checks": [
+      "running report can be cancelled",
+      "retry uses fresh generation",
+      "old model completion cannot overwrite cancelled or retried generation"
+    ]
+  },
+  "load60min": {
+    "users": 25,
+    "activeSecondsPerUser": 3600,
+    "elapsedSeconds": 3630,
+    "samples": {
+      "setup": 209,
+      "business": 94022,
+      "bi": 646,
+      "sql": 27
+    },
+    "errors": [],
+    "aiReportId": "f43628e0-7e87-4276-93b0-38655c7dffdd",
+    "aiReportStatus": "COMPLETED",
+    "latencySummary": null,
+    "qualification": "All workers completed their 60-minute load without workload errors. Finalization administrator token expired before in-memory percentiles were saved. Counts recovered from periodic progress and final log; no 60-minute P95 is asserted. Short-load percentiles are recorded separately.",
+    "hardware": {
+      "cpu": "2 x Intel Xeon E5-2690 v3, total 24 physical cores / 48 threads",
+      "hostMemoryBytes": 205736361984,
+      "dockerMemoryBytes": 101035827200,
+      "platform": "Windows Docker Desktop"
+    }
+  },
+  "loadSmoke": {
+    "users": 25,
+    "activeSecondsPerUser": 40,
+    "elapsedSeconds": 60,
+    "errors": [],
+    "rounds": 428,
+    "groups": {
+      "setup": {
+        "requests": 153,
+        "p95Milliseconds": 234.0,
+        "maximumMilliseconds": 250.0
+      },
+      "business": {
+        "requests": 1031,
+        "p95Milliseconds": 219.0,
+        "maximumMilliseconds": 250.0
+      },
+      "bi": {
+        "requests": 12,
+        "p95Milliseconds": 375.0,
+        "maximumMilliseconds": 453.0
+      },
+      "sql": {
+        "requests": 1,
+        "p95Milliseconds": 500.0,
+        "maximumMilliseconds": 500.0
+      }
+    },
+    "aiReportId": "03ee654e-4e98-4348-94b3-aa9080808be4",
+    "aiReportStatus": "COMPLETED"
+  },
+  "viewerRegression": {
+    "role": "VIEWER",
+    "reloads": 8,
+    "errors": [],
+    "p95Milliseconds": 5576,
+    "maximumMilliseconds": 6243,
+    "fix": "Only editors persist color configuration; viewers retain read-only chart queries"
+  },
+  "databaseRestore": {
+    "backup": "E:\\gongju\\baseWork\\.runtime\\appliance\\backups\\complete-20261125-191848",
+    "isolatedContainer": "work-appliance-restore-d5461a81c8",
+    "counts": {
+      "system_users": 56,
+      "work_workspace_app": 2,
+      "work_workspace_model": 1,
+      "work_workspace_row": 6,
+      "work_workspace_document": 1,
+      "work_workspace_report": 5,
+      "work_workspace_audit": 23
+    },
+    "dashboards": 2,
+    "verified": "Checksums, full Work SQL restoration, report/document blobs, relational records and BI metadata in fresh MySQL; CloudBeaver cold archive extracted separately."
+  },
+  "workspaceRestore": {
+    "archive": "E:\\gongju\\baseWork\\.runtime\\appliance\\backups\\complete-20261125-191848\\database-workspace.tar",
+    "restoredDirectory": "E:\\gongju\\baseWork\\.runtime\\appliance\\database-restore-7cef663a27",
+    "isolatedContainer": "work-db-restore-f4a83386",
+    "verified": "Cold database workspace extracted; H2 metadata and saved connections booted in a separate network-isolated server without production ports."
+  },
+  "standalone": {
+    "checks": [
+      "new enterprise admin can manage professional tools",
+      "independent enterprise contains no SaaS applications",
+      "native approval works in a clean enterprise database",
+      "clean enterprise approval reaches completed state",
+      "standalone rejects tenant administration",
+      "BI identity uses standalone tenant",
+      "database connections available offline",
+      "standalone network is internal with no internet route"
+    ],
+    "instance": "E:\\gongju\\baseWork\\.runtime\\appliance\\isolated-install-20261125",
+    "port": 8196,
+    "tenant": 10001,
+    "appId": "a6f850e9-b02a-4372-af92-93b20fc9cfb9",
+    "network": "work-private-97ee9f182f94_default",
+    "networkInternal": true
+  },
+  "standaloneBrowser": {
+    "checks": [
+      "fresh enterprise ordinary login and workspace",
+      "independent application visible",
+      "database uses standalone Work identity",
+      "bi uses standalone Work identity"
+    ],
+    "errors": [],
+    "remote": []
+  },
+  "documents": {
+    "reportId": "03ee654e-4e98-4348-94b3-aa9080808be4",
+    "model": "qwen3-work",
+    "sections": 4,
+    "interpretationCharacters": 523,
+    "pdfPages": 1,
+    "citationsVerified": "[S1] references immutable source snapshot; original text retained",
+    "docx": "Rendered with LibreOffice in a network-isolated local QA container; both pages inspected, Chinese text and citations readable, no overlap or clipping.",
+    "paragraphs": 15,
+    "docxPages": 2,
+    "docxRendering": "documents/render_docx.py"
+  },
+  "finalInstallation": {
+    "version": "2026.11.25.5",
+    "status": "ready",
+    "originalRecordsRetained": 1,
+    "approval": "APPROVED",
+    "biIdentity": "work_10001_10001",
+    "backendInternalNetwork": true,
+    "entryPort": 8196,
+    "previousRelease": "E:\\gongju\\baseWork\\deliverables\\work-appliance-2026.11.25.3",
+    "backup": "E:\\gongju\\baseWork\\.runtime\\appliance\\isolated-install-20261125\\backups\\20261125T124318Z-5d81f3"
+  },
+  "release": "2026.11.25.5",
+  "deliveryNote": "60-minute workload counts passed; percentile summary not persisted due test-controller token expiry. Viewer color auto-save fixed and separately verified on eight reloads."
+}

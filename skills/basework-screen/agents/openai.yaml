@@ -1,0 +1,6 @@
+interface:
+  display_name: "Work 底座大屏制作"
+  short_description: "图片转可按套餐交付的客户独立大屏，复用账号，支持独立数据管理、精细边框和动效"
+  default_prompt: "使用 $basework-screen 按参考图制作可按套餐交付的客户大屏，复用账号并隔离业务数据，接入数据管理与权限，校准边框和局部动效。"
+policy:
+  allow_implicit_invocation: true

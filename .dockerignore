@@ -4,3 +4,8 @@
 .runtime
 deploy/.env
 branding
+!branding/
+branding/*
+!branding/assets/
+branding/assets/*
+!branding/assets/work-logo.svg

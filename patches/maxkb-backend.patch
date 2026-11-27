@@ -1,0 +1,455 @@
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioController.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioController.java
+new file mode 100644
+index 0000000..385a697
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioController.java
+@@ -0,0 +1,53 @@
++package cn.iocoder.yudao.server.work.aistudio;
++
++import cn.iocoder.yudao.framework.common.pojo.CommonResult;
++import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
++import jakarta.annotation.security.PermitAll;
++import jakarta.validation.Valid;
++import jakarta.validation.constraints.*;
++import org.springframework.security.access.prepost.PreAuthorize;
++import org.springframework.web.bind.annotation.*;
++import java.time.LocalDateTime;
++import java.util.*;
++import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
++
++@RestController
++@RequestMapping("/admin-api/work")
++public class WorkAiStudioController {
++    private final WorkAiStudioService service;
++    private final WorkAiStudioSso sso;
++    public WorkAiStudioController(WorkAiStudioService service,WorkAiStudioSso sso){this.service=service;this.sso=sso;}
++    public record Run(@NotBlank @Size(max=8000) String message,@NotBlank @Pattern(regexp="[A-Za-z0-9_-]{16,80}") String requestKey,Long customerId){}
++    public record Confirm(@NotBlank @Size(max=2000) String content,@NotNull LocalDateTime nextTime){}
++    public record Configure(@NotBlank String baseUrl,@NotBlank String key){}
++    public record Designer(@NotBlank @Pattern(regexp="[a-f0-9]{64}") String challenge,@NotBlank @Pattern(regexp="https?://[^/?#]{1,300}") String origin){}
++    public record DesignerCheck(@NotBlank @Pattern(regexp="[a-f0-9-]{36}") String sessionId){}
++    @PostMapping("/ai-studio/designer-session") @PreAuthorize("@ss.hasPermission('work:ai-studio:design')") @ApiAccessLog(requestEnable=false,responseEnable=false)
++    public CommonResult<?> designer(@RequestHeader("Authorization") String authorization,@RequestHeader(value="Origin",defaultValue="") String requestOrigin,@RequestBody @Valid Designer input,jakarta.servlet.http.HttpServletResponse response){response.setHeader("Cache-Control","no-store");return success(sso.issue(authorization,input.challenge(),input.origin(),requestOrigin));}
++    @PostMapping("/ai-studio-sso/check") @PermitAll @ApiAccessLog(enable=false)
++    public CommonResult<?> designerCheck(@RequestHeader(value="X-Work-Sso-Secret",defaultValue="") String secret,@RequestBody @Valid DesignerCheck input){return success(sso.check(input.sessionId(),secret));}
++    @GetMapping("/ai-studio/bootstrap") @PreAuthorize("@ss.hasPermission('work:ai-studio:query')")
++    public CommonResult<?> bootstrap(){return success(service.bootstrap());}
++    @GetMapping("/ai-studio/runs") @PreAuthorize("@ss.hasPermission('work:ai-studio:query')")
++    public CommonResult<?> runs(){return success(service.list());}
++    @GetMapping("/ai-studio/runs/{id}") @PreAuthorize("@ss.hasPermission('work:ai-studio:query')")
++    public CommonResult<?> run(@PathVariable String id){return success(service.get(id));}
++    @PostMapping("/workspace/apps/{app}/ai-runs") @PreAuthorize("@ss.hasPermission('work:ai-studio:run')") @ApiAccessLog(enable=false)
++    public CommonResult<?> workspaceRun(@PathVariable String app,@RequestParam(defaultValue="") String checkId,@RequestBody @Valid Run input){return success(service.createWorkspace(app,checkId,input));}
++    @PostMapping("/workspace/apps/{app}/data-ai-runs") @PreAuthorize("@ss.hasPermission('work:ai-studio:run')") @ApiAccessLog(enable=false)
++    public CommonResult<?> dataRun(@PathVariable String app,@RequestParam(defaultValue="") String sourceId,@RequestParam(defaultValue="") String datasetId,@RequestBody @Valid Run input){return success(service.createWorkspaceData(app,sourceId,datasetId,input));}
++    @PostMapping("/ai-studio/applications/{code}/runs") @PreAuthorize("@ss.hasPermission('work:ai-studio:run')") @ApiAccessLog(requestEnable=false,responseEnable=false)
++    public CommonResult<?> create(@PathVariable String code,@RequestBody @Valid Run input){return success(service.create(code,input));}
++    @PostMapping("/ai-studio/runs/{id}/confirm") @PreAuthorize("@ss.hasPermission('work:mobile:visit')") @ApiAccessLog(requestEnable=false,responseEnable=false)
++    public CommonResult<?> confirm(@PathVariable String id,@RequestBody @Valid Confirm input){return success(service.confirm(id,input));}
++    @PostMapping("/ai-studio/runs/{id}/cancel") @PreAuthorize("@ss.hasPermission('work:ai-studio:run')")
++    public CommonResult<?> cancel(@PathVariable String id){service.cancel(id);return success(true);}
++    @PutMapping("/ai-studio/config") @PreAuthorize("@ss.hasPermission('work:ai-studio:configure')") @ApiAccessLog(requestEnable=false,responseEnable=false)
++    public CommonResult<?> configure(@RequestBody @Valid Configure input){service.configure(input);return success(true);}
++    @PostMapping("/ai-studio-connector") @PermitAll @ApiAccessLog(enable=false)
++    public CommonResult<?> connector(@RequestHeader(value="X-Work-Run-Ticket",defaultValue="") String ticket){return success(service.connector(ticket));}
++    @ExceptionHandler(IllegalArgumentException.class)
++    public CommonResult<?> invalid(IllegalArgumentException e){return CommonResult.error(400,e.getMessage());}
++    @ExceptionHandler(IllegalStateException.class)
++    public CommonResult<?> conflict(IllegalStateException e){return CommonResult.error(409,e.getMessage());}
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioService.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioService.java
+new file mode 100644
+index 0000000..4f797d7
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioService.java
+@@ -0,0 +1,196 @@
++package cn.iocoder.yudao.server.work.aistudio;
++
++import cn.iocoder.yudao.server.work.*;
++import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
++import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import jakarta.annotation.*;
++import org.springframework.stereotype.Service;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.dao.DuplicateKeyException;
++import org.springframework.security.access.AccessDeniedException;
++import org.springframework.transaction.support.TransactionTemplate;
++import java.net.URI;
++import java.net.http.*;
++import java.nio.charset.StandardCharsets;
++import java.security.MessageDigest;
++import java.time.*;
++import java.util.*;
++import java.util.concurrent.*;
++
++@Service
++public class WorkAiStudioService {
++    @Resource @org.springframework.context.annotation.Lazy private cn.iocoder.yudao.server.work.appliance.WorkPortalAi portalAi;
++    @Resource private JdbcTemplate jdbc;
++    @Resource private cn.iocoder.yudao.server.work.appliance.WorkBusinessChecks businessChecks;
++    @Resource private WorkDeployment deployment;
++    @Resource private cn.iocoder.yudao.server.work.appliance.WorkExecutionIdentity identities;
++    @Resource private cn.iocoder.yudao.server.work.appliance.WorkDataSets dataSets;
++    @Resource private cn.iocoder.yudao.server.work.appliance.WorkDataSources dataSources;
++    @Resource private WorkScope scope;
++    @Resource private WorkMobileService mobile;
++    @Resource private WorkAgentTools tools;
++    @Resource private WorkModuleCatalog modules;
++    @Resource private WorkMcpSecrets secrets;
++    @Resource private WorkAiStudioSso sso;
++    @Resource private PermissionApi permissions;
++    @Resource private ObjectMapper json;
++    @Resource private TransactionTemplate transaction;
++    private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
++    private final ExecutorService executor=new ThreadPoolExecutor(2,2,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(12),new ThreadPoolExecutor.AbortPolicy());
++    private static final Set<String> CODES=Set.of("knowledge","sales","followup","purchase-advisor","service-advisor","training-planner","quality-reviewer","workspace-review");
++    private static final List<List<String>> SCENARIOS=List.of(
++        List.of("purchase-advisor","采购方案与预算顾问","目录 MCP、采购子流程、预算计算和方案复核","采购 ST-100 数量12，预算9000元。请核算总价、库存和审批要求，给出采购建议。"),
++        List.of("service-advisor","售后工单诊断与响应助手","故障分级、服务等级 MCP、制度资料与响应计划","GW-200 网关今天10点频繁离线，已检查供电和网络，造成生产数据中断。请给出服务响应计划。"),
++        List.of("training-planner","培训方案与实操教练","课程 MCP、资料源与培训 Skill，生成可验收方案","为12名运营同事设计半天 AI 和低代码实操培训，希望做报名网页和带工具的智能体。"),
++        List.of("quality-reviewer","质量整改与方案复核助手","结构检查、运营资料源和复核 Skill，形成验证清单","发现3台设备读数异常，原因待核实，措施是检查供电并更换探头，负责人张工，明天复核。请审阅整改方案。")
++    );
++    @PostConstruct public void recover(){jdbc.update("UPDATE work_ai_studio_run SET status='FAILED',ticket_hash=NULL,error_message='服务重启，本轮已中止，请重新运行' WHERE status IN ('QUEUED','RUNNING')");}
++    @PreDestroy public void close(){executor.shutdownNow();}
++    private String encode(Object value){try{return json.writeValueAsString(value);}catch(Exception e){throw new IllegalArgumentException("数据无法编码");}}
++    private Map<String,Object> decode(String value){try{return value==null?Map.of():json.readValue(value,Map.class);}catch(Exception e){throw new IllegalStateException("结果记录无法读取");}}
++    public static String hash(String value){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));}catch(Exception e){throw new IllegalStateException();}}
++    private void allow(long tenant,long user,String code){
++        if(!modules.opened(tenant,"ai-studio")||!permissions.hasAnyPermissions(user,"work:ai-studio:run"))throw new AccessDeniedException("当前用户未获应用运行权限");
++        if(Set.of("sales","followup").contains(code)&&(!modules.opened(tenant,"crm")||!permissions.hasAnyPermissions(user,"work:mobile:query")))throw new AccessDeniedException("此应用需要客户经营查询权限");
++        if(code.equals("sales")&&!modules.opened(tenant,"erp"))throw new AccessDeniedException("此应用需要 ERP 模块");
++        Integer active=jdbc.queryForObject("SELECT COUNT(*) FROM system_users WHERE id=? AND tenant_id=? AND status=0 AND deleted=0",Integer.class,user,tenant);
++        if(active==null||active!=1)throw new AccessDeniedException("账号已停用");
++    }
++    private Map<String,Object> config(long tenant){
++        var rows=jdbc.queryForList("SELECT base_url,model_label FROM work_ai_studio_config WHERE tenant_id=? AND enabled=1",tenant);
++        if(rows.isEmpty())throw new IllegalStateException("当前企业尚未绑定独立 AI 应用引擎");
++        return rows.get(0);
++    }
++    public Map<String,Object> bootstrap(){
++        long tenant=scope.tenant(),user=scope.user();
++        boolean configured=jdbc.queryForObject("SELECT COUNT(*) FROM work_ai_studio_config WHERE tenant_id=? AND enabled=1",Integer.class,tenant)>0;
++        List<Map<String,Object>> apps=new ArrayList<>();
++        for(String code:List.of("knowledge","sales","followup")){
++            String name=switch(code){case "knowledge"->"企业制度与产品助手";case "sales"->"经营分析助手";default->"客户拜访整理助手";};
++            String description=switch(code){case "knowledge"->"检索演示知识库，提供有出处的制度与产品答复";case "sales"->"按当前账号权限查询客户、商机与订单，形成经营建议";default->"结合客户资料整理拜访笔记，确认后写入 CRM";};
++            String prompt=switch(code){case "knowledge"->"出差报销需要哪些材料，应该在几天内提交？";case "sales"->"请分析当前经营概况，给出三项可执行的跟进建议。";default->"今天拜访客户，客户希望先试用20套设备，下周提供报价与安装方案，联系人姓名待补充。请整理跟进记录。";};
++            String reason="";try{allow(tenant,user,code);}catch(AccessDeniedException e){reason=e.getMessage();}
++            apps.add(Map.of("code",code,"name",name,"description",description,"prompt",prompt,"enabled",configured&&reason.isEmpty(),"reason",reason));
++        }
++        for(var scenario:SCENARIOS){String reason="";try{allow(tenant,user,scenario.get(0));}catch(AccessDeniedException e){reason=e.getMessage();}apps.add(Map.of("code",scenario.get(0),"name",scenario.get(1),"description",scenario.get(2)+"（虚构场景数据）","prompt",scenario.get(3),"enabled",configured&&reason.isEmpty(),"reason",reason));}
++        apps.add(Map.of("code","workspace-review","name","业务核对与资料分析助手","description","读取当前业务应用授权的核对快照，结合企业规范解释差异、补证和复核步骤","prompt","请解释本次核对的差异与缺失资料，列出需要人工确认的事项。","enabled",configured,"reason","请从工作空间选择业务应用与核对结果"));
++        boolean customerAllowed=modules.opened(tenant,"crm")&&permissions.hasAnyPermissions(user,"work:mobile:query");
++        return Map.of("configured",configured,"engine","MaxKB v2.10.10-lts","model",configured?config(tenant).get("model_label"):"未配置",
++            "applications",apps,"customers",customerAllowed?mobile.customers("",1).get("list"):List.of(),
++            "canConfirm",permissions.hasAnyPermissions(user,"work:mobile:visit"),"canDesign",sso.canDesign(tenant,user));
++    }
++    public List<Map<String,Object>> list(){return jdbc.queryForList("SELECT id,application_code AS applicationCode,status,created_at AS createdAt FROM work_ai_studio_run WHERE tenant_id=? AND user_id=? ORDER BY created_at DESC LIMIT 30",scope.tenant(),scope.user());}
++    private Map<String,Object> owned(String id,boolean lock){
++        var rows=jdbc.queryForList("SELECT * FROM work_ai_studio_run WHERE id=? AND tenant_id=? AND user_id=?"+(lock?" FOR UPDATE":""),id,scope.tenant(),scope.user());
++        if(rows.isEmpty())throw new AccessDeniedException("运行记录不存在或不可访问");return rows.get(0);
++    }
++    public Map<String,Object> get(String id){
++        var row=owned(id,false);String code=row.get("application_code").toString();allow(scope.tenant(),scope.user(),code);
++        if(code.equals("workspace-review"))validateContext(id,scope.tenant(),scope.user());
++        if(row.get("customer_id")!=null)scope.customer(((Number)row.get("customer_id")).longValue(),false);
++        Map<String,Object> result=new LinkedHashMap<>();
++        result.put("id",id);result.put("applicationCode",code);result.put("status",row.get("status"));result.put("message",row.get("input_text"));
++        result.put("createdAt",row.get("created_at"));result.put("result",decode((String)row.get("result_json")));
++        result.put("error",row.get("error_message"));result.put("customerId",row.get("customer_id"));result.put("followupId",row.get("followup_id"));
++        result.put("connectorCalledAt",row.get("connector_called_at"));
++        if(code.equals("workspace-review")){var c=jdbc.queryForMap("SELECT app_id,context_json FROM work_ai_studio_context WHERE run_id=? AND tenant_id=? AND user_id=?",id,scope.tenant(),scope.user());var stored=decode(c.get("context_json").toString());var context=new LinkedHashMap<String,Object>();context.put("appId",c.get("app_id"));for(String key:List.of("checkId","sourceId","datasetId"))if(stored.get(key)!=null)context.put(key,stored.get(key));result.put("context",context);}
++        return result;
++    }
++    public Map<String,Object> create(String code,WorkAiStudioController.Run input){return createInternal(code,input,null,null);}
++    public Map<String,Object> createWorkspace(String app,String check,WorkAiStudioController.Run input){
++        var context=businessChecks.aiContext(app,check);return createInternal("workspace-review",input,app,context);
++    }
++    public Map<String,Object> createWorkspaceData(String app,String source,String dataset,WorkAiStudioController.Run input){
++        Map<String,Object> context=new LinkedHashMap<>();context.put("appId",app);
++        if(source!=null&&!source.isBlank()){var definition=dataSources.source(app,source);var rows=dataSources.read(app,source,null,2000);context.put("sourceId",source);context.put("sourceName",definition.get("name"));context.put("count",rows.size());context.put("rows",java.util.stream.StreamSupport.stream(rows.spliterator(),false).limit(20).toList());}
++        if(dataset!=null&&!dataset.isBlank()){context.put("datasetId",dataset);context.put("dataset",dataSets.query(app,dataset));}
++        if(context.size()==1)throw new IllegalArgumentException("请选择数据来源或数据集");if(encode(context).length()>18000)throw new IllegalArgumentException("数据片段过大，请选择汇总数据集");return createInternal("workspace-review",input,app,context);
++    }
++    private Map<String,Object> createInternal(String code,WorkAiStudioController.Run input,String app,Map<String,Object> context){
++        if(!CODES.contains(code))throw new IllegalArgumentException("应用不存在");
++        long tenant=scope.tenant(),user=scope.user();allow(tenant,user,code);var cfg=config(tenant);
++        if(code.equals("workspace-review")&&context==null)throw new IllegalArgumentException("请从工作空间选择业务应用后运行");
++        Long customer=code.equals("followup")?input.customerId():null;
++        if(code.equals("followup")){if(customer==null)throw new IllegalArgumentException("请选择有权跟进的客户");scope.customer(customer,false);}
++        String digest=hash(encode(List.of(code,input.message(),Objects.toString(customer,""),Objects.toString(context,""))));
++        var old=jdbc.queryForList("SELECT id,input_hash FROM work_ai_studio_run WHERE tenant_id=? AND user_id=? AND request_key=?",tenant,user,input.requestKey());
++        if(!old.isEmpty()){if(!old.get(0).get("input_hash").equals(digest))throw new IllegalStateException("请求标识已用于其他内容");return get(old.get(0).get("id").toString());}
++        String id=UUID.randomUUID().toString(),ticket=UUID.randomUUID()+"-"+UUID.randomUUID();
++        try{jdbc.update("INSERT INTO work_ai_studio_run (id,tenant_id,user_id,application_code,request_key,input_hash,input_text,customer_id,status,ticket_hash) VALUES (?,?,?,?,?,?,?,?,?,?)",id,tenant,user,code,input.requestKey(),digest,input.message(),customer,"QUEUED",hash(ticket));}
++        catch(DuplicateKeyException e){return createInternal(code,input,app,context);}
++        if(context!=null)jdbc.update("INSERT INTO work_ai_studio_context(run_id,tenant_id,user_id,app_id,check_id,context_json) VALUES(?,?,?,?,?,?)",id,tenant,user,app,context.get("checkId"),encode(context));
++        try{executor.submit(()->TenantUtils.execute(tenant,()->execute(id,tenant,user,code,input.message(),ticket,cfg.get("base_url").toString())));}
++        catch(RejectedExecutionException e){jdbc.update("UPDATE work_ai_studio_run SET status='FAILED',ticket_hash=NULL,error_message='演示队列已满，请稍后重试' WHERE id=?",id);}
++        return get(id);
++    }
++    private void execute(String id,long tenant,long user,String code,String message,String ticket,String base){
++        try{
++            allow(tenant,user,code);jdbc.update("UPDATE work_ai_studio_run SET status='RUNNING' WHERE id=? AND status='QUEUED'",id);
++            var request=HttpRequest.newBuilder(URI.create(base+"/work-api/run")).timeout(Duration.ofSeconds(Set.of("knowledge","sales","followup").contains(code)?170:360))
++                .header("Content-Type","application/json").header("Authorization","Bearer "+secrets.read(tenant,"maxkb-bridge"))
++                .POST(HttpRequest.BodyPublishers.ofString(encode(Map.of("runId",id,"tenant",tenant,"user",user,"app",code,"message",message,"ticket",ticket)))).build();
++            var response=http.send(request,HttpResponse.BodyHandlers.ofString());
++            if(response.statusCode()!=200)throw new IllegalStateException("AI 引擎未完成，请检查模型及编排配置");
++            var result=decode(response.body());if(!(result.get("answer") instanceof String answer)||answer.isBlank())throw new IllegalStateException("AI 引擎没有返回有效内容");
++            allow(tenant,user,code);
++            if(code.equals("workspace-review"))validateContext(id,tenant,user);
++            jdbc.update("UPDATE work_ai_studio_run SET status=?,result_json=?,ticket_hash=NULL WHERE id=? AND status='RUNNING'",code.equals("followup")?"WAITING_CONFIRMATION":"SUCCEEDED",encode(result),id);
++        }catch(Exception e){jdbc.update("UPDATE work_ai_studio_run SET status='FAILED',ticket_hash=NULL,error_message=? WHERE id=? AND status IN ('QUEUED','RUNNING')",e instanceof AccessDeniedException?"权限已变化，本轮已终止":"引擎连接或执行失败，请检查服务后重新运行",id);}
++    }
++    private void validateContext(String id,long tenant,long user){var contexts=jdbc.queryForList("SELECT app_id,check_id,context_json FROM work_ai_studio_context WHERE run_id=? AND tenant_id=? AND user_id=?",id,tenant,user);if(contexts.size()!=1)throw new AccessDeniedException("业务上下文不可访问");var c=contexts.get(0);businessChecks.authorizeCallback(tenant,user,c.get("app_id").toString(),Objects.toString(c.get("check_id"),""));var context=decode(c.get("context_json").toString());identities.as(tenant,user,()->{String app=c.get("app_id").toString();businessChecks.aiContext(app,"");String check=Objects.toString(c.get("check_id"),"");if(!check.isBlank())businessChecks.get(app,check);if(context.get("sourceId")!=null)dataSources.read(app,context.get("sourceId").toString(),null,2000);if(context.get("datasetId")!=null)dataSets.query(app,context.get("datasetId").toString());return null;});}
++    public Object connector(String ticket){
++        if(ticket.length()<60||ticket.length()>100)throw new AccessDeniedException("无效调用凭据");
++        long tenant=scope.tenant();
++        var rows=jdbc.queryForList("SELECT * FROM work_ai_studio_run WHERE tenant_id=? AND ticket_hash=? AND status='RUNNING' AND created_at>DATE_SUB(NOW(),INTERVAL 3 MINUTE)",tenant,hash(ticket));
++        if(rows.size()!=1)return portalAi.connector(ticket);
++        var run=rows.get(0);long user=((Number)run.get("user_id")).longValue();String code=run.get("application_code").toString();allow(tenant,user,code);
++        Object data;
++        if(code.equals("sales")) data=tools.new Sales(tenant,user).querySalesSummary();
++        else if(code.equals("followup")){
++            boolean all=permissions.hasAnyRoles(user,"super_admin");
++            var customers=jdbc.queryForList("SELECT id,name,remark FROM crm_customer WHERE id=? AND tenant_id=? AND deleted=0"+(all?"":" AND owner_user_id="+user),run.get("customer_id"),tenant);
++            if(customers.isEmpty())throw new AccessDeniedException("客户权限已变化");data=customers.get(0);
++        }else if(code.equals("workspace-review")){
++            var contexts=jdbc.queryForList("SELECT * FROM work_ai_studio_context WHERE run_id=? AND tenant_id=? AND user_id=?",run.get("id"),tenant,user);
++            if(contexts.size()!=1)throw new AccessDeniedException("业务上下文不存在");var ctx=contexts.get(0);
++            validateContext(run.get("id").toString(),tenant,user);data=decode(ctx.get("context_json").toString());
++        }else throw new AccessDeniedException("此应用不允许调用业务工具");
++        jdbc.update("UPDATE work_ai_studio_run SET connector_called_at=NOW() WHERE id=?",run.get("id"));
++        return Map.of("source","Work 已授权业务服务","queriedAt",OffsetDateTime.now().toString(),"data",data);
++    }
++    public Map<String,Object> confirm(String id,WorkAiStudioController.Confirm input){
++        return transaction.execute(status->{
++            var row=owned(id,true);allow(scope.tenant(),scope.user(),"followup");
++            if(!"followup".equals(row.get("application_code")))throw new IllegalArgumentException("此运行没有业务草稿");
++            if(row.get("followup_id")!=null)return Map.of("followupId",row.get("followup_id"),"replayed",true);
++            if(!"WAITING_CONFIRMATION".equals(row.get("status")))throw new IllegalStateException("草稿已处理或尚未就绪");
++            Object created=row.get("created_at");
++            LocalDateTime createdAt=created instanceof LocalDateTime time?time:((java.sql.Timestamp)created).toLocalDateTime();
++            if(createdAt.isBefore(LocalDateTime.now().minusDays(1)))throw new IllegalStateException("草稿已过期，请重新生成");
++            long followup=mobile.visit(((Number)row.get("customer_id")).longValue(),"【AI 应用草稿经人工确认】"+input.content(),input.nextTime(),"ai_"+id.replace("-",""));
++            jdbc.update("UPDATE work_ai_studio_run SET status='CONFIRMED',followup_id=?,confirmed_content=?,confirmed_next_time=? WHERE id=?",followup,input.content(),input.nextTime(),id);
++            return Map.of("followupId",followup,"replayed",false);
++        });
++    }
++    public void cancel(String id){owned(id,false);int changed=jdbc.update("UPDATE work_ai_studio_run SET status='CANCELLED',ticket_hash=NULL WHERE id=? AND tenant_id=? AND user_id=? AND status='WAITING_CONFIRMATION'",id,scope.tenant(),scope.user());if(changed!=1)throw new IllegalStateException("当前状态不能取消");}
++    public void configure(WorkAiStudioController.Configure input){
++        if(!(scope.tenant()==1&&scope.all())&&!(deployment.standalone()&&scope.tenant()==deployment.tenantId()&&permissions.hasAnyRoles(scope.user(),"tenant_admin")))throw new AccessDeniedException("引擎仅由部署管理员绑定");
++        if(!(deployment.standalone()?Set.of("http://maxkb:8080"):Set.of("http://work-maxkb-demo-integrated-1:8080","http://host.docker.internal:8189")).contains(input.baseUrl()))throw new IllegalArgumentException("请选择本机隔离演示引擎");
++        long revision=((Number)secrets.metadata(scope.tenant(),"maxkb-bridge").get("revision")).longValue();secrets.save(scope.tenant(),"maxkb-bridge",input.key(),revision);
++        jdbc.update("INSERT INTO work_ai_studio_config (tenant_id,base_url) VALUES (?,?) ON DUPLICATE KEY UPDATE base_url=VALUES(base_url),enabled=1",scope.tenant(),input.baseUrl());
++    }
++    public Map<String,Object> knowledgeForAgent(long tenant,long user,String question){
++        if(question==null||question.isBlank()||question.length()>3000)throw new IllegalArgumentException("请输入3000字以内的问题");
++        return TenantUtils.execute(tenant,()->{
++            allow(tenant,user,"knowledge");String base=config(tenant).get("base_url").toString();
++            String id=UUID.randomUUID().toString(),ticket=UUID.randomUUID()+"-"+UUID.randomUUID();
++            jdbc.update("INSERT INTO work_ai_studio_run (id,tenant_id,user_id,application_code,request_key,input_hash,input_text,status,ticket_hash) VALUES (?,?,?,'knowledge',?,?,?,'QUEUED',?)",id,tenant,user,"agent_"+id,hash(question),question,hash(ticket));
++            execute(id,tenant,user,"knowledge",question,ticket,base);
++            var row=jdbc.queryForMap("SELECT status,result_json,error_message FROM work_ai_studio_run WHERE id=? AND tenant_id=? AND user_id=?",id,tenant,user);
++            if(!"SUCCEEDED".equals(row.get("status")))return Map.of("runId",id,"status","FAILED","message","知识应用未完成，请查看 AI 应用工作台中的运行记录。");
++            var result=decode((String)row.get("result_json"));
++            return Map.of("runId",id,"status","SUCCEEDED","answer",result.get("answer"),"citations",result.getOrDefault("citations",List.of()),"source","MaxKB 实际执行的知识工作流");
++        });
++    }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioSso.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioSso.java
+new file mode 100644
+index 0000000..346e9a8
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioSso.java
+@@ -0,0 +1,115 @@
++package cn.iocoder.yudao.server.work.aistudio;
++
++import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
++import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
++import cn.iocoder.yudao.module.system.service.oauth2.OAuth2TokenService;
++import cn.iocoder.yudao.module.system.service.tenant.TenantService;
++import cn.iocoder.yudao.server.work.WorkMcpSecrets;
++import cn.iocoder.yudao.server.work.WorkModuleCatalog;
++import cn.iocoder.yudao.server.work.WorkScope;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import jakarta.annotation.Resource;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.security.access.AccessDeniedException;
++import org.springframework.stereotype.Service;
++import java.net.URI;
++import java.net.http.*;
++import java.security.SecureRandom;
++import java.time.*;
++import java.util.*;
++import static cn.iocoder.yudao.server.work.aistudio.WorkAiStudioService.hash;
++
++/** Delegates a browser handoff; the platform's refresh session remains authoritative. */
++@Service
++public class WorkAiStudioSso {
++    @Resource private JdbcTemplate jdbc;
++    @Resource private cn.iocoder.yudao.server.work.WorkDeployment deployment;
++    @Resource private WorkScope scope;
++    @Resource private WorkModuleCatalog modules;
++    @Resource private WorkMcpSecrets secrets;
++    @Resource private PermissionApi permissions;
++    @Resource private OAuth2TokenService tokens;
++    @Resource private TenantService tenants;
++    @Resource private ObjectMapper json;
++    @Value("${WORK_MAXKB_PLATFORM_PORT:39490}") private int externalPlatformPort;
++    @Value("${WORK_MAXKB_DESIGNER_PORT:39502}") private int externalDesignerPort;
++    private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
++    private final SecureRandom random=new SecureRandom();
++
++    public boolean canDesign(long tenant,long user){
++        // One reviewed engine is bound to the demo tenant. A new tenant needs its own instance.
++        return tenant==(deployment.standalone()?deployment.tenantId():1) && modules.opened(tenant,"ai-studio")
++            && permissions.hasAnyPermissions(user,"work:ai-studio:query")
++            && permissions.hasAnyPermissions(user,"work:ai-studio:design")
++            && jdbc.queryForObject("SELECT COUNT(*) FROM system_users WHERE tenant_id=? AND id=? AND deleted=0 AND status=0",Integer.class,tenant,user)==1
++            && jdbc.queryForObject("SELECT COUNT(*) FROM work_ai_studio_config WHERE tenant_id=? AND enabled=1",Integer.class,tenant)==1;
++    }
++    private void authorize(long tenant,long user){
++        tenants.validTenant(tenant);
++        if(!canDesign(tenant,user))throw new AccessDeniedException("当前账号没有应用设计权限，请联系平台管理员授权");
++    }
++    private String secret(){byte[] bytes=new byte[32];random.nextBytes(bytes);return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);}
++    static URI platformOrigin(String origin,String requestOrigin,int externalPort){
++        final URI parsed;
++        try{parsed=URI.create(origin);}catch(Exception e){throw new AccessDeniedException("工作台访问地址无效");}
++        String scheme=Objects.toString(parsed.getScheme(),"");
++        String host=Objects.toString(parsed.getHost(),"");
++        boolean local=Set.of("localhost","127.0.0.1","[::1]").contains(host)&&parsed.getPort()==8080;
++        if(!Set.of("http","https").contains(scheme)||host.isEmpty()||origin.length()>320
++                ||parsed.getRawUserInfo()!=null||!Objects.toString(parsed.getRawPath(),"").isEmpty()
++                ||parsed.getRawQuery()!=null||parsed.getRawFragment()!=null
++                ||parsed.getPort()!=externalPort&&!local
++                ||requestOrigin!=null&&!requestOrigin.isEmpty()&&!requestOrigin.equals(origin))
++            throw new AccessDeniedException("工作台访问来源无效，请从原工作台入口重新进入设计器");
++        return parsed;
++    }
++    static String designerOrigin(URI platform,int externalPort){
++        if(externalPort<1||externalPort>65535)throw new IllegalStateException("设计器外部端口配置无效");
++        boolean local=Set.of("localhost","127.0.0.1","[::1]").contains(platform.getHost())&&platform.getPort()==8080;
++        return platform.getScheme()+"://"+platform.getHost()+":"+(local?8189:externalPort);
++    }
++    public Map<String,Object> issue(String authorization,String challenge,String origin,String requestOrigin){
++        if(authorization==null||!authorization.startsWith("Bearer "))throw new AccessDeniedException("请先登录 Work 平台");
++        if(challenge==null||!challenge.matches("[a-f0-9]{64}"))throw new IllegalArgumentException("登录交接校验参数无效");
++        URI browserOrigin=platformOrigin(origin,requestOrigin,externalPlatformPort);
++        String destination=designerOrigin(browserOrigin,externalDesignerPort);
++        long tenant=scope.tenant(),user=scope.user();authorize(tenant,user);
++        var token=tokens.checkAccessToken(authorization.substring(7));
++        if(!Objects.equals(token.getTenantId(),tenant)||!Objects.equals(token.getUserId(),user)||!Objects.equals(token.getUserType(),2))throw new AccessDeniedException("登录身份与当前企业不匹配");
++        String refreshHash=hash(token.getRefreshToken());
++        var refresh=jdbc.queryForList("SELECT expires_time FROM system_oauth2_refresh_token WHERE tenant_id=? AND user_id=? AND user_type=2 AND SHA2(refresh_token,256)=? AND expires_time>NOW() AND deleted=0",tenant,user,refreshHash);
++        if(refresh.size()!=1)throw new AccessDeniedException("平台会话已失效，请重新登录");
++        LocalDateTime tokenExpiry=refresh.get(0).get("expires_time") instanceof LocalDateTime time?time:((java.sql.Timestamp)refresh.get(0).get("expires_time")).toLocalDateTime();
++        LocalDateTime expiry=tokenExpiry.isBefore(LocalDateTime.now().plusHours(8))?tokenExpiry:LocalDateTime.now().plusHours(8);
++        int seconds=(int)Math.max(1,Duration.between(LocalDateTime.now(),expiry).getSeconds());
++        String base=jdbc.queryForObject("SELECT base_url FROM work_ai_studio_config WHERE tenant_id=? AND enabled=1",String.class,tenant);
++        String id=UUID.randomUUID().toString(),checkSecret=secret();
++        jdbc.update("DELETE FROM work_ai_studio_sso_session WHERE expires_at<NOW()");
++        jdbc.update("INSERT INTO work_ai_studio_sso_session (id,tenant_id,user_id,refresh_token_hash,check_secret_hash,engine_base_url,expires_at) VALUES (?,?,?,?,?,?,?)",id,tenant,user,refreshHash,hash(checkSecret),base,expiry);
++        try{
++            String nickname=jdbc.queryForObject("SELECT nickname FROM system_users WHERE tenant_id=? AND id=?",String.class,tenant,user);
++            var body=Map.of("sessionId",id,"tenant",tenant,"user",user,"nickname",Objects.toString(nickname,"Work 用户"),"checkSecret",checkSecret,"challenge",challenge,"ttl",seconds,"platformOrigin",browserOrigin.getScheme()+"://"+browserOrigin.getRawAuthority());
++            var request=HttpRequest.newBuilder(URI.create(base+"/work-api/sso/issue")).timeout(Duration.ofSeconds(12))
++                .header("Authorization","Bearer "+secrets.read(tenant,"maxkb-bridge")).header("Content-Type","application/json")
++                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build();
++            var response=http.send(request,HttpResponse.BodyHandlers.ofString());
++            if(response.statusCode()!=200)throw new IllegalStateException();
++            String code=json.readTree(response.body()).path("code").asText();
++            if(!code.matches("[A-Za-z0-9_-]{40,100}"))throw new IllegalStateException();
++            return Map.of("action",destination+"/work-sso/consume","code",code,"expiresIn",60);
++        }catch(Exception e){
++            jdbc.update("DELETE FROM work_ai_studio_sso_session WHERE id=?",id);
++            throw new IllegalStateException("设计器暂时无法连接，请稍后重试");
++        }
++    }
++    public Map<String,Object> check(String sessionId,String checkSecret){
++        if(sessionId==null||!sessionId.matches("[a-f0-9-]{36}")||checkSecret==null||!checkSecret.matches("[A-Za-z0-9_-]{43}"))throw new AccessDeniedException("登录交接凭据无效");
++        long tenant=TenantContextHolder.getRequiredTenantId();
++        var rows=jdbc.queryForList("SELECT s.user_id FROM work_ai_studio_sso_session s JOIN system_oauth2_refresh_token r ON r.tenant_id=s.tenant_id AND r.user_id=s.user_id AND SHA2(r.refresh_token,256)=s.refresh_token_hash AND r.user_type=2 AND r.deleted=0 AND r.expires_time>NOW() JOIN work_ai_studio_config c ON c.tenant_id=s.tenant_id AND c.enabled=1 AND c.base_url=s.engine_base_url WHERE s.id=? AND s.tenant_id=? AND s.check_secret_hash=? AND s.expires_at>NOW()",sessionId,tenant,hash(checkSecret));
++        if(rows.size()!=1)throw new AccessDeniedException("平台会话已结束，请从平台重新进入设计器");
++        long user=((Number)rows.get(0).get("user_id")).longValue();authorize(tenant,user);
++        boolean admin=jdbc.queryForObject("SELECT COUNT(*) FROM system_user_role ur JOIN system_role r ON r.id=ur.role_id AND r.tenant_id=? AND r.status=0 AND r.deleted=0 WHERE ur.user_id=? AND ur.deleted=0 AND r.code IN ('super_admin','tenant_admin')",Integer.class,tenant,user)>0;
++        return Map.of("active",true,"tenant",tenant,"user",user,"role","WORKSPACE_MANAGE","administrator",admin);
++    }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioTools.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioTools.java
+new file mode 100644
+index 0000000..741b99f
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioTools.java
+@@ -0,0 +1,28 @@
++package cn.iocoder.yudao.server.work.aistudio;
++
++import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
++import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.Ai1AgentDO;
++import cn.iocoder.yudao.module.ai1.dal.dataobject.session.Ai1SessionDO;
++import cn.iocoder.yudao.module.ai1.harness.session.Ai1SessionToolProvider;
++import jakarta.annotation.Resource;
++import org.springframework.ai.tool.annotation.Tool;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.stereotype.Component;
++import java.util.*;
++
++@Component
++public class WorkAiStudioTools implements Ai1SessionToolProvider {
++    @Resource private WorkAiStudioService studio;
++    @Resource private JdbcTemplate jdbc;
++    @Override public List<Object> buildTools(Ai1AgentDO agent,Ai1SessionDO session){
++        if(session==null||!Objects.equals(session.getTenantId(),TenantContextHolder.getTenantId()))return List.of();
++        int count=jdbc.queryForObject("SELECT COUNT(*) FROM work_agent_tool_binding WHERE tenant_id=? AND agent_id=? AND tool_name='maxkb'",Integer.class,session.getTenantId(),agent.getId());
++        return count==0?List.of():List.of(new Knowledge(session.getTenantId(),session.getUserId()));
++    }
++    public class Knowledge {
++        private final long tenant,user;
++        Knowledge(long tenant,long user){this.tenant=tenant;this.user=user;}
++        @Tool(description="调用 AI 应用工作台中实际发布的 MaxKB 企业知识流程。用户询问企业制度或产品资料时使用；返回真实答案、资料片段与运行编号。失败时明确说明未完成，不编造答案。")
++        public Map<String,Object> askWorkKnowledge(String question){return studio.knowledgeForAgent(tenant,user,question);}
++    }
++}
+diff --git a/yudao-server/src/test/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioSsoTest.java b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioSsoTest.java
+new file mode 100644
+index 0000000..82baeba
+--- /dev/null
++++ b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioSsoTest.java
+@@ -0,0 +1,33 @@
++package cn.iocoder.yudao.server.work.aistudio;
++
++import java.net.URI;
++import org.junit.jupiter.api.Test;
++import org.springframework.security.access.AccessDeniedException;
++import static org.junit.jupiter.api.Assertions.*;
++
++class WorkAiStudioSsoTest {
++    @Test void mapsBrowserPortsWithoutChangingInternalEndpoints(){
++        for(String host:new String[]{"tunnel.example","198.51.100.8","192.168.1.8","[2001:db8::8]"}){
++            for(String scheme:new String[]{"http","https"}){
++                String origin=scheme+"://"+host+":39490";
++                URI parsed=WorkAiStudioSso.platformOrigin(origin,origin,39490);
++                assertEquals(scheme+"://"+host+":39502",WorkAiStudioSso.designerOrigin(parsed,39502));
++            }
++        }
++    }
++    @Test void preservesLocalhostEntryAndSupportsDifferentTunnelSettings(){
++        for(String host:new String[]{"localhost","127.0.0.1","[::1]"}){
++            String origin="http://"+host+":8080";
++            assertEquals("http://"+host+":8189",WorkAiStudioSso.designerOrigin(WorkAiStudioSso.platformOrigin(origin,"",39490),39502));
++        }
++        String origin="https://tunnel.example:4443";
++        assertEquals("https://tunnel.example:4444",WorkAiStudioSso.designerOrigin(WorkAiStudioSso.platformOrigin(origin,origin,4443),4444));
++    }
++    @Test void rejectsMalformedOriginsAndBrowserOriginMismatch(){
++        for(String origin:new String[]{"null","//tunnel.example:39490","javascript:alert(1)","file://host:39490","http://u:p@host:39490","http://host:39490/","http://host:39490/?x=1","http://host:39490#fragment","http://host:8189","http://host:65536"}){
++            assertThrows(AccessDeniedException.class,()->WorkAiStudioSso.platformOrigin(origin,origin,39490),origin);
++        }
++        assertThrows(AccessDeniedException.class,()->WorkAiStudioSso.platformOrigin("http://a.example:39490","http://b.example:39490",39490));
++        assertThrows(IllegalStateException.class,()->WorkAiStudioSso.designerOrigin(URI.create("http://host:39490"),70000));
++    }
++}

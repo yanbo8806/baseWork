@@ -1,0 +1,7 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
+const root=path.resolve(__dirname,'..'),evidence=path.join(root,'.runtime/pipe-erp/polish'),out=path.join(root,'deliverables/pipe-erp-polish-20261120')
+const result=JSON.parse(fs.readFileSync(path.join(evidence,'verification.json'),'utf8'))
+assert.equal(result.version,'2026.11.20.pipe-demo.6');assert.equal(result.count,30);assert.deepEqual(result.errors,[])
+for(const name of ['desktop-home.png','desktop-schedule.png','mobile-worker.png','mobile-report-form.png','mobile-reports.png','mobile-payslip.png','mobile-training.png','mobile-devices.png','mobile-knowledge.png','verification.json'])fs.copyFileSync(path.join(evidence,name),path.join(out,name))
+fs.copyFileSync(path.join(root,'docs/pipe-erp-polish-verification.md'),path.join(out,'调优与验证记录.md'))
+console.log('Packaged customer-facing screenshots and verification; no accounts, tokens or private fixture data included.')

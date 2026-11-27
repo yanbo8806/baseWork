@@ -1,0 +1,85 @@
+name: work-maxkb-demo
+services:
+  examples:
+    image: work-maxkb-demo:2026.11.23.1
+    entrypoint: ["python", "/opt/work-demo/example_server.py"]
+    restart: unless-stopped
+    mem_limit: 128m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+  model:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:b32890309c1a33a534a01b0b461e953dc2c5a6bac20213abcf48e22847a19c85
+    command: ["--model", "/models/qwen3-4b-instruct-q4km.gguf", "--alias", "work-maxkb-local", "--host", "0.0.0.0", "--port", "8080", "--ctx-size", "32768", "--parallel", "2", "--threads", "12", "--n-gpu-layers", "0", "--log-disable"]
+    volumes:
+      - ../.runtime/models:/models:ro
+    restart: unless-stopped
+    mem_limit: 8g
+    networks: [default, work]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+  standalone:
+    image: work-maxkb-demo:2026.11.23.1
+    build: ../extensions/maxkb-demo
+    env_file: ../.runtime/maxkb/standalone.env
+    environment:
+      WORK_EDITION: standalone
+      LANGCHAIN_OPENAI_STREAM_CHUNK_TIMEOUT_S: "300"
+      MAXKB_CONFIG_TYPE: ENV
+      TZ: Asia/Shanghai
+    ports: ["127.0.0.1:8188:8080"]
+    volumes: ["standalone-data:/opt/maxkb"]
+    restart: unless-stopped
+    mem_limit: 6g
+    shm_size: 256m
+    depends_on:
+      model: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/work-demo/config',timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 30
+      start_period: 120s
+  integrated:
+    image: work-maxkb-demo:2026.11.26.3
+    build: ../extensions/maxkb-demo
+    env_file: ../.runtime/maxkb/integrated.env
+    environment:
+      WORK_EDITION: integrated
+      LANGCHAIN_OPENAI_STREAM_CHUNK_TIMEOUT_S: "300"
+      MAXKB_CONFIG_TYPE: ENV
+      WORK_CALLBACK_URL: http://work-workbench-api-1:48080/admin-api/work/ai-studio-connector
+      WORK_SSO_CHECK_URL: http://work-workbench-api-1:48080/admin-api/work/ai-studio-sso/check
+      WORK_TENANT_ID: "1"
+      WORK_PLATFORM_HOME: http://localhost:8080/t/1/ai-studio/apps
+      WORK_PLATFORM_EXTERNAL_PORT: ${WORK_MAXKB_PLATFORM_PORT:-39490}
+      TZ: Asia/Shanghai
+    ports: ["127.0.0.1:${MAXKB_INTEGRATED_BIND_PORT:-8189}:8080"]
+    volumes: ["integrated-data:/opt/maxkb"]
+    networks: [default, work]
+    restart: unless-stopped
+    mem_limit: 6g
+    shm_size: 256m
+    depends_on:
+      model: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/work-demo/config',timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 30
+      start_period: 120s
+networks:
+  work:
+    external: true
+    name: work-workbench_default
+volumes:
+  standalone-data:
+  integrated-data:

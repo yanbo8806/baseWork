@@ -1,0 +1,2 @@
+# Only required for initializing new independent consumer demo member passwords.
+bcrypt==5.0.0

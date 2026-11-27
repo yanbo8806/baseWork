@@ -1,0 +1,95 @@
+name: ${COMPOSE_PROJECT_NAME:?Use manage.py to initialize a customer installation}
+services:
+  mysql:
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_DATABASE: work_customer
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      MYSQL_USER: work
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+    volumes: ["mysql-data:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+  redis:
+    image: redis:6.2@sha256:e7b96daa9a182b0a2639253fdab98244190ec2dca8a41da3fb31a147ef71a870
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  api:
+    image: eclipse-temurin:17-jre@sha256:4faa9eaf440514dd4f7ef71fecb92526e13679aea039bed5d2fc98e885c60dee
+    restart: unless-stopped
+    entrypoint: ["java", "-Xms256m", "-Xmx2048m", "-Dfile.encoding=UTF-8", "-jar", "/work/release/api/app.jar", "--spring.profiles.active=local,work,standalone", "--spring.config.additional-location=file:/work/release/config/"]
+    environment:
+      TZ: Asia/Shanghai
+      DB_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: work_customer
+      MYSQL_USER: work
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      WORK_FIXED_TENANT_ID: ${WORK_FIXED_TENANT_ID}
+      WORK_INSTALLATION_ID: ${WORK_INSTALLATION_ID}
+      WORK_MODULES: ${WORK_MODULES}
+      WORK_BRAND_DIR: /work/customer/branding
+      WORK_LOG_FILE: /work/logs/work-api.log
+      WORK_CONNECTOR_MASTER_KEY: ${WORK_CONNECTOR_MASTER_KEY:?}
+    volumes:
+      - ${WORK_RELEASE_DIR:?}:/work/release:ro
+      - ${WORK_CUSTOMER_DIR:?}:/work/customer
+      - api-logs:/work/logs
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:48080/admin-api/work/deployment/ready | grep -q '\"UP\"'"]
+      interval: 10s
+      timeout: 8s
+      retries: 36
+      start_period: 150s
+  web:
+    # Existing web service; optional speech is reachable only over the customer network.
+    image: nginx:alpine@sha256:df221db836e1754089190208cee7eeda94f233197056426eda74a43ab1abeac2
+    restart: unless-stopped
+    ports: ["${WORK_BIND_ADDRESS:-127.0.0.1}:${WORK_WEB_PORT:-8180}:80"]
+    volumes:
+      - ${WORK_RELEASE_DIR:?}/web:/usr/share/nginx/html:ro
+      - ${WORK_RELEASE_DIR:?}/static:/work-static:ro
+      - ${WORK_RELEASE_DIR:?}/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${WORK_CUSTOMER_DIR:?}/branding:/work-branding:ro
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  speech:
+    profiles: ["speech"]
+    build: ./speech
+    restart: unless-stopped
+    volumes: ["${WORK_CUSTOMER_DIR:?}/speech-model:/model:ro"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8766/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    mem_limit: 1g
+volumes:
+  mysql-data:
+  redis-data:
+  api-logs:

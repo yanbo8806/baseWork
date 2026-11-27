@@ -1,0 +1,13 @@
+{
+  "repository": "https://github.com/xiaomi-research/Xiaomi-OCR-0.git",
+  "commit": "b1a9bb4c07060c453785e9151715ccda6b96f0b1",
+  "skill": "https://raw.githubusercontent.com/xiaomi-research/Xiaomi-OCR-0/main/skills/xiaomi-ocr/SKILL.md",
+  "checkpoint": "longwayxu/xiaomi-ocr-0:bf16",
+  "checkpointManifest": "https://registry.ollama.ai/v2/longwayxu/xiaomi-ocr-0/manifests/bf16",
+  "textSha256": "f4f2f14b6d330a8e8df509b2de98bb4e2704a0ba6bead22e4d4b9361dc33c76f",
+  "visionSha256": "aa8b9bed474e2f5c34356c15e25c35a82f0da55ba6e76d36f710d6acdb82e2a8",
+  "layout": "PaddlePaddle/PP-DocLayoutV3",
+  "layoutRevision": "241f8bdfc77a7c7bee915a5057aaee58c235a8d3",
+  "runtime": "Ollama 0.40.13, CPU, BF16 community conversion",
+  "note": "Use actual shipped MCP task implementation from the pinned official repository. Experimental Ollama backend; no claim of HF accuracy parity. No global agent configuration changed."
+}

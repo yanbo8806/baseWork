@@ -1,0 +1,5 @@
+Local demonstration model: Qwen3-4B-Instruct-2507, Q4_K_M quantization.
+Weights provenance and SHA-256: models/model-manifest.json in the release.
+Qwen3 project license: Apache-2.0, fetched from https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/raw/main/LICENSE
+Original model: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+Quantized distribution: https://ollama.com/library/qwen3:4b-instruct-2507-q4_K_M

@@ -1,0 +1,48 @@
+const {chromium}=require('../.runtime/qa/node_modules/playwright-core');
+const fs=require('node:fs'),assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({channel:'msedge',headless:true}),context=await browser.newContext({viewport:{width:1540,height:1060}}),page=await context.newPage(),errors=[],checks=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error')console.log('BROWSER',m.text().slice(0,400))});
+ page.on('response',async r=>{if(r.url().includes('/admin-api/')){try{const data=await r.json();if(data.code!==0)console.log('API',new URL(r.url()).pathname,r.status(),data.code,data.msg)}catch{} }});
+ const check=(name,ok=true)=>{assert.ok(ok,name);checks.push(name);console.log('PASS',name)};
+ try{
+  const a=JSON.parse(fs.readFileSync('.runtime/demo-accounts.json','utf8')).admin;
+  await page.goto('http://localhost:8080/t/1/login');
+  await page.locator('.login-form input').nth(1).fill(a.username);
+  await page.locator('input[type=password]:visible').fill(a.password);
+  await page.getByRole('button',{name:'登录',exact:true}).click();
+  await page.waitForURL(url=>!url.pathname.endsWith('/login'),{timeout:30000});
+  await page.goto('http://localhost:8080/t/1/ai-studio/apps');
+  await page.getByText('让 AI 连接你的业务',{exact:true}).waitFor({timeout:30000});
+  await page.locator('.app-card').nth(6).waitFor({timeout:20000});
+  check('three business applications and four complex scenario agents render',await page.locator('.app-card').count()===7);
+  await page.screenshot({path:'.runtime/maxkb/platform-home.png',fullPage:true});
+  await page.locator('.app-card').filter({hasText:'质量整改与方案复核助手'}).click();
+  await page.getByRole('button',{name:'运行应用',exact:true}).click();
+  await page.getByText('等待执行',{exact:true}).or(page.getByText('正在处理你的任务',{exact:true})).waitFor({timeout:20000});
+  await page.locator('.history button').filter({hasText:'质量整改与方案复核助手'}).waitFor();
+  check('new scenario can start from Work platform UI');
+  await page.screenshot({path:'.runtime/maxkb/platform-quality-run.png',fullPage:true});
+  await page.locator('.app-card').filter({hasText:'经营分析助手'}).click();
+  await page.locator('.history button').filter({hasText:'经营分析助手'}).filter({hasText:'已完成'}).first().click();
+  await page.getByText('业务接口已实际调用',{exact:true}).waitFor({timeout:20000});
+  check('persisted business run opens in native platform UI');
+  await page.screenshot({path:'.runtime/maxkb/platform-sales.png',fullPage:true});
+  await page.locator('.app-card').filter({hasText:'客户拜访整理助手'}).click();
+  await page.locator('.input-panel .el-select').click();
+  await page.locator('.el-select-dropdown__item:visible').first().click();
+  await page.getByRole('button',{name:'运行应用',exact:true}).click();
+  await page.getByText('确认后保存到客户档案',{exact:true}).waitFor({timeout:170000});
+  check('UI generates a real customer draft',await page.locator('.draft-panel textarea').inputValue());
+  await page.screenshot({path:'.runtime/maxkb/platform-followup-draft.png',fullPage:true});
+  await page.getByRole('button',{name:'放弃草稿',exact:true}).click();
+  await page.getByText('已放弃此草稿，没有创建客户跟进记录。',{exact:true}).waitFor();
+  check('draft cancellation is reflected by server state');
+  await page.setViewportSize({width:430,height:932});
+  await page.screenshot({path:'.runtime/maxkb/platform-mobile.png',fullPage:true});
+  check('no horizontal overflow on small screen',await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+  check('no browser JavaScript exceptions',errors.length===0);
+  fs.writeFileSync('.runtime/maxkb/platform-ui-verification.json',JSON.stringify({checks,errors},null,2));
+ }catch(e){console.log('PAGE',page.url(),(await page.locator('body').innerText()).slice(-2400));console.log('INPUTS',await page.locator('input').evaluateAll(els=>els.map(x=>({type:x.type,placeholder:x.placeholder}))));await page.screenshot({path:'.runtime/maxkb/platform-ui-error.png',fullPage:true});throw e}finally{await browser.close()}
+})().catch(e=>{console.error(e.stack);process.exit(1)});

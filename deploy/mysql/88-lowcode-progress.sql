@@ -1,0 +1,15 @@
+SET NAMES utf8mb4;
+CREATE TABLE IF NOT EXISTS work_form_progress (
+ submission_id CHAR(36) PRIMARY KEY, tenant_id BIGINT NOT NULL, app_id CHAR(36) NOT NULL,
+ stage VARCHAR(16) NOT NULL DEFAULT 'NEW', note VARCHAR(2000) NOT NULL DEFAULT '',
+ revision INT NOT NULL DEFAULT 1, updated_by BIGINT NOT NULL,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ KEY ix_form_progress (tenant_id,app_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS work_form_activity (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, submission_id CHAR(36) NOT NULL,
+ tenant_id BIGINT NOT NULL, app_id CHAR(36) NOT NULL, stage VARCHAR(16) NOT NULL,
+ note VARCHAR(2000) NOT NULL, actor_id BIGINT NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ KEY ix_form_activity (tenant_id,app_id,submission_id,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

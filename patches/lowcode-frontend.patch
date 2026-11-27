@@ -1,0 +1,1024 @@
+diff --git a/src/api/work/forms.ts b/src/api/work/forms.ts
+new file mode 100644
+index 0000000..fb2b195
+--- /dev/null
++++ b/src/api/work/forms.ts
+@@ -0,0 +1,20 @@
++import request from '@/config/axios'
++export interface FieldConfig {step?:number;wide?:boolean;help?:string;format?:string;visibleWhen?:{enabled:boolean;field:string;operator:string;value:string};compute?:{operator:string;left:string;right:string}}
++export interface FormSchema {name:string;description:string;color:string;submitLabel:string;successMessage:string;category?:string;badge?:string;layout?:{steps:string[];columns:number};fieldConfig?:Record<string,FieldConfig>;collection?:{limit:number;closesAt:string};rules:any[];flow:{mode:'collect'|'approval';approvers:number[];condition?:{enabled:boolean;field:string;operator:string;value:string}}}
++export interface FormApp {canDesign:boolean;canData:boolean;canPublish:boolean;id:string;name:string;revision:number;publishedVersion:number;published:boolean;schema:FormSchema;publicPath:string;submissionCount:number;updatedAt:string}
++export interface FormSubmission {id:string;version:number;createdAt:string;answers:Record<string,unknown>;rules:any[];processInstanceId?:string;status:string;stage:string;note:string;handlingRevision:number}
++export const FormsApi={
++ list:()=>request.get<FormApp[]>({url:'/work/forms/apps'}),
++ get:(id:string)=>request.get<FormApp>({url:'/work/forms/apps/'+id}),
++ options:()=>request.get<{bpmAvailable:boolean;users:{id:number;name:string}[]}>({url:'/work/forms/options'}),
++ create:(data:FormSchema)=>request.post<FormApp>({url:'/work/forms/apps',data}),
++ save:(id:string,revision:number,schema:FormSchema)=>request.put<FormApp>({url:'/work/forms/apps/'+id,data:{revision,schema}}),
++ publish:(id:string,revision:number)=>request.post<FormApp>({url:'/work/forms/apps/'+id+'/publish',data:{revision},timeout:60000}),
++ unpublish:(id:string)=>request.post({url:'/work/forms/apps/'+id+'/unpublish'}),
++ submissions:(id:string)=>request.get<FormSubmission[]>({url:'/work/forms/apps/'+id+'/submissions'})
++ ,connector:(id:string)=>request.post<{key:string;path:string;scope:string}>({url:'/work/forms/apps/'+id+'/connector'})
++ ,revoke:(id:string)=>request.delete({url:'/work/forms/apps/'+id+'/connector'})
++ ,copy:(id:string)=>request.post<FormApp>({url:'/work/forms/apps/'+id+'/copy'})
++ ,handle:(id:string,submission:string,data:{revision:number;stage:string;note:string})=>request.put({url:'/work/forms/apps/'+id+'/submissions/'+submission,data})
++ ,activity:(id:string,submission:string)=>request.get<any[]>({url:'/work/forms/apps/'+id+'/submissions/'+submission+'/activity'})
++}
+diff --git a/src/permission.ts b/src/permission.ts
+index 68bffec..88add4d 100644
+--- a/src/permission.ts
++++ b/src/permission.ts
+@@ -17,6 +17,7 @@ const { loadStart, loadDone } = usePageLoading()
+ 
+ // 路由不重定向白名单
+ const whiteList = [
++  '/forms',
+   '/pipe-verify',
+   '/pipe-login',
+   '/login',
+@@ -76,6 +77,9 @@ router.beforeEach(async (to, from, next) => {
+         permissionStore.getAddRouters.forEach((route) => {
+           router.addRoute(route as unknown as RouteRecordRaw) // 动态添加可访问路由表
+         })
++        if (['/', '/index'].includes(to.path) && !from.query.redirect && userStore.getPermissions.has('work:portal:use') && !userStore.getPermissions.has('*:*:*') && !userStore.getPermissions.has('work:workspace:query')) {
++          return next({path:'/app-center',replace:true})
++        }
+         const redirectPath = from.query.redirect
+         // 修复跳转时不带参数的问题
+         const redirect = typeof redirectPath === 'string' ? redirectPath : to.fullPath
+diff --git a/src/router/modules/remaining.ts b/src/router/modules/remaining.ts
+index 603774a..56f9cbb 100644
+--- a/src/router/modules/remaining.ts
++++ b/src/router/modules/remaining.ts
+@@ -33,6 +33,10 @@ const { t } = useI18n()
+  }
+  **/
+ const remainingRouter: AppRouteRecordRaw[] = [
++  {path:'/workspace/collection',name:'WorkCollectionEmbedded',component:()=>import('@/views/work/forms/index.vue'),meta:{title:'调研与收集',hidden:true,canTo:true,noCache:true,noTagsView:true}},
++  {path:'/apps/:id',name:'WorkPortalRuntime',component:()=>import('@/views/work/appliance/PortalRuntime.vue'),meta:{title:'应用',hidden:true,canTo:true,noCache:true,noTagsView:true}},
++  {path:'/app-center',name:'WorkApplicationCenterRoute',component:()=>import('@/views/work/appliance/Portal.vue'),meta:{title:'应用中心',hidden:true,canTo:true,noCache:true,noTagsView:true}},
++  {path:'/forms/:token',name:'WorkPublicForm',component:()=>import('@/views/work/forms/public.vue'),meta:{title:'在线填写',hidden:true,canTo:true,noCache:true,noTagsView:true}},
+   {
+     path: '/report/government-screen', name: 'WorkGovernmentScreen', component: () => import('@/views/report/government/index.vue'),
+     meta: { title: '数字政府大屏', hidden: true, canTo: true, noCache: true, noTagsView: true, activeMenu: '/screen/instances' }
+diff --git a/src/views/work/forms/ExperienceRenderer.vue b/src/views/work/forms/ExperienceRenderer.vue
+new file mode 100644
+index 0000000..2417849
+--- /dev/null
++++ b/src/views/work/forms/ExperienceRenderer.vue
+@@ -0,0 +1,44 @@
++<template>
++  <div class="experience">
++    <div v-if="steps.length>1" class="steps"><button v-for="(name,i) in steps" :key="i" :class="{active:i===step,done:i<step}" @click="go(i)"><span>{{i<step?'✓':i+1}}</span>{{name}}</button></div>
++    <div class="step-caption" v-if="steps.length>1"><span>步骤 {{step+1}} / {{steps.length}}</span><h3>{{steps[step]}}</h3></div>
++    <div class="fields" :class="{columns:schema.layout?.columns===2}">
++      <div v-for="r in shown" :key="r.field" class="field" :class="{wide:config(r).wide||r.props?.type==='textarea',invalid:errors[r.field]}">
++        <label :for="'wf-'+r.field"><b v-if="r.$required">*</b>{{r.title}}<small v-if="config(r).compute?.operator">自动计算</small></label>
++        <el-input v-if="r.type==='input'" :id="'wf-'+r.field" :model-value="value(r)" @update:model-value="put(r,$event)" :type="r.props?.type||'text'" :rows="r.props?.rows||4" :maxlength="r.props?.maxlength||2000" :placeholder="r.props?.placeholder||'请输入'+r.title" />
++        <el-input-number v-else-if="r.type==='inputNumber'" :id="'wf-'+r.field" :model-value="value(r)" @update:model-value="put(r,$event)" :min="r.props?.min" :max="r.props?.max" :precision="r.props?.precision||0" :disabled="!!config(r).compute?.operator" controls-position="right" />
++        <el-radio-group v-else-if="r.type==='radio'" :model-value="value(r)" @update:model-value="put(r,$event)"><el-radio v-for="o in r.options" :key="o.value" :value="o.value" border>{{o.label}}</el-radio></el-radio-group>
++        <el-checkbox-group v-else-if="r.type==='checkbox'" :model-value="value(r)||[]" @update:model-value="put(r,$event)"><el-checkbox v-for="o in r.options" :key="o.value" :value="o.value" border>{{o.label}}</el-checkbox></el-checkbox-group>
++        <el-select v-else-if="r.type==='select'" :id="'wf-'+r.field" :model-value="value(r)" @update:model-value="put(r,$event)" placeholder="请选择" clearable><el-option v-for="o in r.options" :key="o.value" :value="o.value" :label="o.label" /></el-select>
++        <el-rate v-else-if="r.type==='rate'" :model-value="value(r)||0" @update:model-value="put(r,$event)" :max="r.props?.max||5" show-score />
++        <el-switch v-else-if="r.type==='switch'" :model-value="value(r)??false" @update:model-value="put(r,$event)" />
++        <el-date-picker v-else-if="r.type==='datePicker'" :id="'wf-'+r.field" :model-value="value(r)" @update:model-value="put(r,$event)" type="date" value-format="YYYY-MM-DD" placeholder="请选择日期" />
++        <p v-if="config(r).help" class="help">{{config(r).help}}</p><p v-if="errors[r.field]" class="error">{{errors[r.field]}}</p>
++      </div>
++    </div>
++    <div v-if="steps.length>1" class="step-actions"><el-button v-if="step>0" @click="step--">上一步</el-button><span>{{completion}} / {{visibleRules.length}} 项已填写</span><el-button v-if="step<steps.length-1" type="primary" @click="go(step+1)">下一步 →</el-button><el-tag v-else type="success">确认信息后提交</el-tag></div>
++  </div>
++</template>
++<script setup lang="ts">
++import type {FormSchema,FieldConfig} from '@/api/work/forms'
++const props=defineProps<{schema:FormSchema;modelValue:Record<string,any>}>(),emit=defineEmits(['update:modelValue'])
++const step=ref(0),errors=ref<Record<string,string>>({})
++const steps=computed(()=>props.schema.layout?.steps?.length?props.schema.layout.steps:['填写信息'])
++const config=(r:any):FieldConfig=>props.schema.fieldConfig?.[r.field]||{}
++const visible=(r:any,answers:Record<string,any>)=>{const w=config(r).visibleWhen;if(!w?.enabled)return true;const v=answers[w.field];if(v===undefined||v===null)return false;return w.operator==='contains'?Array.isArray(v)&&v.map(String).includes(w.value):w.operator==='ne'?String(v)!==w.value:String(v)===w.value}
++const normalized=computed(()=>{const result:Record<string,any>={};for(const r of props.schema.rules){if(!visible(r,result))continue;const c=config(r).compute;let v=props.modelValue[r.field];if(c?.operator){const a=result[c.left],b=result[c.right];v=typeof a==='number'&&typeof b==='number'?Number((c.operator==='multiply'?a*b:c.operator==='add'?a+b:a-b).toFixed(r.props?.precision||0)):undefined}if(v!==undefined&&v!==null&&v!=='')result[r.field]=v}return result})
++watch(normalized,v=>{if(JSON.stringify(v)!==JSON.stringify(props.modelValue))emit('update:modelValue',v)},{deep:true,immediate:true})
++const visibleRules=computed(()=>props.schema.rules.filter(r=>visible(r,normalized.value)))
++const shown=computed(()=>visibleRules.value.filter(r=>(config(r).step||0)===step.value))
++const value=(r:any):any=>normalized.value[r.field]
++const put=(r:any,v:any)=>{delete errors.value[r.field];emit('update:modelValue',{...props.modelValue,[r.field]:v})}
++const empty=(v:any)=>v==null||v===''||(Array.isArray(v)&&!v.length)
++const completion=computed(()=>visibleRules.value.filter(r=>!empty(value(r))).length)
++const validate=(all=true)=>{errors.value={};for(const r of all?visibleRules.value:shown.value){const v=value(r);if(empty(v)){if(r.$required)errors.value[r.field]='请填写'+r.title;continue}const f=config(r).format;if(f==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v)))errors.value[r.field]='请输入有效邮箱';if(f==='phone'&&!/^[+0-9][0-9 ()-]{5,23}$/.test(String(v)))errors.value[r.field]='请输入有效联系电话';if((r.type==='inputNumber'||r.type==='rate')&&(v<r.props?.min||v>r.props?.max))errors.value[r.field]='数值超出范围'}if(all&&Object.keys(errors.value).length){const r=props.schema.rules.find(r=>errors.value[r.field]);step.value=config(r).step||0}return Object.keys(errors.value).length===0}
++const go=(n:number)=>{if(n<=step.value||validate(false))step.value=n}
++watch(()=>props.schema.layout?.steps.length,()=>{step.value=Math.min(step.value,steps.value.length-1)})
++defineExpose({validate})
++</script>
++<style scoped>
++.steps{display:flex;gap:8px;border-bottom:1px solid #e5ecea;padding-bottom:24px;margin-bottom:26px}.steps button{flex:1;border:0;background:transparent;color:#899b94;display:flex;gap:9px;align-items:center;text-align:left;font-size:13px;cursor:pointer}.steps span{display:inline-grid;place-items:center;flex-shrink:0;width:27px;height:27px;border-radius:50%;background:#eff3f1;color:#80978d}.steps .active{color:var(--page-color,#176b61);font-weight:600}.steps .active span,.steps .done span{background:var(--page-color,#176b61);color:white}.step-caption span{font-size:11px;letter-spacing:1px;color:#8ca397}.step-caption h3{font-size:21px;margin:7px 0 24px}.fields{display:grid;grid-template-columns:1fr;gap:25px 22px}.fields.columns{grid-template-columns:1fr 1fr}.field.wide{grid-column:1/-1}.field label{display:flex;gap:5px;align-items:center;font-size:14px;font-weight:550;color:#354f46;margin-bottom:11px}.field label b{color:#dc755b}.field small{margin-left:auto;font-size:10px;padding:2px 7px;background:#eaf3ef;color:#278572;border-radius:5px;font-weight:400}.field :deep(.el-input-number),.field :deep(.el-select),.field :deep(.el-date-editor){width:100%}.field :deep(.el-radio-group),.field :deep(.el-checkbox-group){display:flex;gap:8px;flex-wrap:wrap}.field :deep(.el-radio),.field :deep(.el-checkbox){margin:0;height:auto;min-height:36px;padding:8px 12px;border-radius:7px}.help{font-size:12px;color:#8a9c94;margin:8px 0 0;line-height:1.6}.error{font-size:12px;color:#c85643;margin:6px 0}.invalid :deep(.el-input__wrapper){box-shadow:0 0 0 1px #d06d59}.step-actions{display:flex;align-items:center;gap:15px;margin-top:32px;border-top:1px solid #edf1ee;padding-top:20px}.step-actions span{font-size:12px;color:#8a9c94;margin-right:auto}@media(max-width:600px){.fields.columns{grid-template-columns:1fr}.steps button{flex-direction:column;text-align:center;font-size:11px}}
++</style>
+diff --git a/src/views/work/forms/FormLogic.vue b/src/views/work/forms/FormLogic.vue
+new file mode 100644
+index 0000000..791e0eb
+--- /dev/null
++++ b/src/views/work/forms/FormLogic.vue
+@@ -0,0 +1,20 @@
++<template><div class="logic"><div class="intro"><span>PAGE & LOGIC</span><h2>把填写过程组织得更清楚</h2><p>分步收集信息，用条件展示相关问题，计算字段自动生成结果。</p></div>
++ <div class="layout-settings"><div><h3>填写步骤</h3><div v-for="(_,i) in layout.steps" :key="i" class="step-row"><b>{{i+1}}</b><el-input v-model="layout.steps[i]" maxlength="30" /><el-button v-if="layout.steps.length>1" text @click="removeStep(i)">移除</el-button></div><el-button class="mt-10px" :disabled="layout.steps.length>=5" @click="layout.steps.push('新步骤')">＋ 添加步骤</el-button></div><div><h3>页面布局</h3><el-radio-group v-model="layout.columns"><el-radio-button :value="1">单栏 · 简洁</el-radio-button><el-radio-button :value="2">双栏 · 紧凑</el-radio-button></el-radio-group><p>手机自动变为单栏。条件引用前面的题目，计算引用前面的数字字段。</p><h3>收集设置</h3><el-form label-position="top"><el-form-item label="最多接收份数（0 表示不限）"><el-input-number v-model="collection.limit" :min="0" :max="100000" /></el-form-item><el-form-item label="截止时间（留空表示长期收集）"><el-date-picker :model-value="endDate" @update:model-value="setEnd" type="datetime" clearable /></el-form-item></el-form></div></div>
++ <el-collapse v-model="open"><el-collapse-item v-for="(r,index) in schema.rules" :key="r.field" :name="r.field"><template #title><span class="field-index">{{index+1}}</span><strong>{{r.title}}</strong><span class="field-meta">{{layout.steps[field(r).step||0]}} <em v-if="field(r).visibleWhen?.enabled">条件显示</em><em v-if="field(r).compute?.operator">自动计算</em></span></template><div class="field-settings"><el-form label-position="top"><el-form-item label="所属步骤"><el-select v-model="field(r).step"><el-option v-for="(s,i) in layout.steps" :key="i" :label="s" :value="i" /></el-select></el-form-item><el-form-item label="填写提示"><el-input v-model="field(r).help" maxlength="300" placeholder="帮助填写者理解这个问题" /></el-form-item><el-form-item v-if="r.type==='input'" label="格式校验"><el-select v-model="field(r).format"><el-option label="普通文本" value="" /><el-option label="邮箱地址" value="email" /><el-option label="联系电话" value="phone" /></el-select></el-form-item><el-checkbox v-model="field(r).wide">占据整行</el-checkbox></el-form><div><h4>显示条件</h4><el-switch v-model="when(r).enabled" :disabled="index===0" active-text="满足条件才出现" /><div v-if="when(r).enabled" class="condition-grid"><el-select v-model="when(r).field" placeholder="前置字段"><el-option v-for="p in schema.rules.slice(0,index)" :key="p.field" :label="p.title" :value="p.field" /></el-select><el-select v-model="when(r).operator"><el-option label="等于" value="eq" /><el-option label="不等于" value="ne" /><el-option label="多选包含" value="contains" /></el-select><el-input v-model="when(r).value" placeholder="选项值或 true / false" /></div><template v-if="r.type==='inputNumber'"><h4>自动计算</h4><div class="condition-grid"><el-select v-model="compute(r).operator"><el-option label="由用户填写" value="" /><el-option label="相乘 ×" value="multiply" /><el-option label="相加 +" value="add" /><el-option label="相减 −" value="subtract" /></el-select><template v-if="compute(r).operator"><el-select v-model="compute(r).left" placeholder="数字字段 A"><el-option v-for="p in numbers(index)" :key="p.field" :value="p.field" :label="p.title" /></el-select><el-select v-model="compute(r).right" placeholder="数字字段 B"><el-option v-for="p in numbers(index)" :key="p.field" :value="p.field" :label="p.title" /></el-select></template></div></template></div></div></el-collapse-item></el-collapse>
++ </div></template>
++<script setup lang="ts">
++import type {FormSchema,FieldConfig} from '@/api/work/forms'
++const props=defineProps<{schema:FormSchema}>(),open=ref<string[]>([])
++const layout=computed(()=>props.schema.layout ||= {steps:['填写信息'],columns:1})
++const collection=computed(()=>props.schema.collection ||= {limit:0,closesAt:''})
++const field=(r:any):FieldConfig=>{props.schema.fieldConfig ||= {};return props.schema.fieldConfig[r.field] ||= {step:0,wide:false,help:'',format:''}}
++const when=(r:any)=>field(r).visibleWhen ||= {enabled:false,field:'',operator:'eq',value:''}
++const compute=(r:any)=>field(r).compute ||= {operator:'',left:'',right:''}
++const numbers=(i:number)=>props.schema.rules.slice(0,i).filter(r=>r.type==='inputNumber')
++const removeStep=(i:number)=>{layout.value.steps.splice(i,1);for(const r of props.schema.rules){const c=field(r);if((c.step||0)>=i)c.step=Math.max(0,(c.step||0)-1)}}
++const endDate=computed(()=>collection.value.closesAt?new Date(collection.value.closesAt):null)
++const setEnd=(d:Date|null)=>collection.value.closesAt=d?new Date(d).toISOString():''
++</script>
++<style scoped>
++.logic{padding:18px 8px}.intro span{font-size:11px;letter-spacing:2px;color:#409183}.intro h2{margin:8px 0;color:#23463c}.intro p,.layout-settings p{color:#7d9188;font-size:13px;line-height:1.7}.layout-settings{display:grid;grid-template-columns:1fr 1fr;gap:45px;background:#f5f8f6;border:1px solid #e2ebe5;border-radius:14px;padding:24px;margin:24px 0}.step-row{display:flex;align-items:center;gap:10px;margin:9px 0}.step-row b,.field-index{background:#e7f1eb;color:#388571;min-width:27px;height:27px;display:inline-grid;place-items:center;border-radius:8px}.field-index{margin-right:14px;font-size:12px}.field-meta{font-size:12px;color:#91a298;margin-left:18px;font-weight:400}.field-meta em{font-style:normal;background:#f1f6f3;padding:3px 8px;margin-left:10px;border-radius:5px;color:#458873}.field-settings{display:grid;grid-template-columns:1fr 1fr;gap:40px;padding:20px 18px}.condition-grid{display:flex;flex-direction:column;gap:10px;margin-top:15px}.field-settings h4{margin:5px 0 15px}.field-settings h4:not(:first-child){margin-top:25px}@media(max-width:800px){.layout-settings,.field-settings{grid-template-columns:1fr;gap:20px}}
++</style>
+diff --git a/src/views/work/forms/ResultBoard.vue b/src/views/work/forms/ResultBoard.vue
+new file mode 100644
+index 0000000..bb7e0b4
+--- /dev/null
++++ b/src/views/work/forms/ResultBoard.vue
+@@ -0,0 +1,27 @@
++<template><div class="result-board"><div class="stats"><div><span>本次加载</span><strong>{{rows.length}}<small>份提交</small></strong></div><div><span>待办理</span><strong>{{count('NEW')}}</strong></div><div><span>处理中</span><strong>{{count('ACTIVE')}}</strong></div><div><span>已办结</span><strong>{{count('DONE')}}</strong></div></div>
++ <div class="toolbar"><el-input v-model="search" placeholder="搜索填写内容或办理备注" clearable /><el-select v-model="filter" placeholder="办理状态" clearable><el-option v-for="s in stages" :key="s.code" :label="s.name" :value="s.code" /></el-select><el-radio-group v-model="mode"><el-radio-button value="table">明细</el-radio-button><el-radio-button value="board">看板</el-radio-button><el-radio-button value="insights">统计</el-radio-button></el-radio-group><el-button @click="load">刷新结果</el-button><el-button :disabled="!filtered.length" @click="csv">导出 CSV</el-button></div><p class="caption">最近 500 份记录 · 办理状态与审批结果分别保留 · 已筛选 {{filtered.length}} 份</p>
++ <el-table v-if="mode==='table'" :data="filtered" stripe><el-table-column label="提交时间" width="165"><template #default="{row}">{{time(row.createdAt)}}</template></el-table-column><el-table-column label="填写摘要" min-width="280"><template #default="{row}"><div v-for="r in row.rules.slice(0,4)" :key="r.field" class="answer"><b>{{r.title}}：</b>{{display(row.answers[r.field],r)}}</div><small v-if="row.rules.length>4">共 {{row.rules.length}} 个字段，点击办理查看全部</small></template></el-table-column><el-table-column label="审批结果" width="115"><template #default="{row}"><el-tag type="info">{{status(row.status)}}</el-tag></template></el-table-column><el-table-column label="办理状态" width="110"><template #default="{row}"><el-tag :type="row.stage==='DONE'?'success':row.stage==='ACTIVE'?'warning':'info'">{{stageName(row.stage)}}</el-tag></template></el-table-column><el-table-column label="操作" width="150"><template #default="{row}"><el-button link type="primary" @click="inspect(row)">查看 / 办理</el-button><el-button v-if="row.processInstanceId" link @click="process(row.processInstanceId)">查看审批</el-button></template></el-table-column></el-table>
++ <div v-else-if="mode==='board'" class="kanban"><section v-for="s in stages" :key="s.code"><h3><i :style="{background:s.color}"></i>{{s.name}}<span>{{filtered.filter(r=>(r.stage||'NEW')===s.code).length}}</span></h3><article v-for="row in filtered.filter(r=>(r.stage||'NEW')===s.code)" :key="row.id" @click="inspect(row)"><small>{{time(row.createdAt)}}</small><h4>{{first(row)}}</h4><p v-for="r in row.rules.slice(1,3)" :key="r.field">{{r.title}}：{{display(row.answers[r.field],r)}}</p><div class="card-footer"><el-tag size="small" type="info">{{status(row.status)}}</el-tag><span>查看记录 ↗</span></div></article><p class="empty" v-if="!filtered.some(r=>(r.stage||'NEW')===s.code)">这里暂时没有记录</p></section></div>
++ <div v-else class="insights"><article v-for="chart in charts" :key="chart.field"><h3>{{chart.title}}</h3><div v-for="item in chart.items" :key="item.label" class="chart-item"><div><span>{{item.label}}</span><b>{{item.count}}</b></div><div class="bar"><span :style="{width:(filtered.length?item.count/filtered.length*100:0)+'%'}"></span></div></div><p>按当前筛选结果统计，复选题可多选。</p></article><article v-if="!charts.length"><h3>暂无选择题可统计</h3><p>单选、多选、下拉字段会自动生成分布图。</p></article></div>
++ <el-drawer v-model="drawer" title="提交详情与办理" size="600px"><template v-if="selected"><div class="detail-meta">提交于 {{time(selected.createdAt)}} · 页面 v{{selected.version}}</div><dl><template v-for="r in selected.rules" :key="r.field"><dt>{{r.title}}</dt><dd>{{display(selected.answers[r.field],r)}}</dd></template></dl><div class="handle"><h3>办理这条记录</h3><p>用于跟进、登记和服务处理，不会改变原审批结论。</p><el-form label-position="top"><el-form-item label="办理状态"><el-radio-group v-model="handling.stage"><el-radio-button v-for="s in stages" :key="s.code" :value="s.code">{{s.name}}</el-radio-button></el-radio-group></el-form-item><el-form-item label="办理备注"><el-input v-model="handling.note" type="textarea" :rows="4" maxlength="2000" placeholder="记录处理措施、跟进计划或办结说明" /></el-form-item><el-button type="primary" :loading="saving" @click="save" v-hasPermi="['work:forms:design']">保存办理记录</el-button></el-form></div><h3>办理记录</h3><el-timeline><el-timeline-item v-for="(a,i) in activity" :key="i" :timestamp="time(a.createdAt)"><b>{{a.actor}} · {{stageName(a.stage)}}</b><p>{{a.note||'更新了办理状态'}}</p></el-timeline-item></el-timeline></template></el-drawer></div></template>
++<script setup lang="ts">
++import {FormsApi,type FormSubmission} from '@/api/work/forms'
++const props=defineProps<{appId:string;name:string}>(),router=useRouter(),message=useMessage(),rows=ref<FormSubmission[]>([]),search=ref(''),filter=ref(''),mode=ref('table'),drawer=ref(false),selected=ref<FormSubmission>(),activity=ref<any[]>([]),saving=ref(false),handling=ref({stage:'NEW',note:''})
++const stages=[{code:'NEW',name:'待办理',color:'#98aaa1'},{code:'ACTIVE',name:'处理中',color:'#daa45c'},{code:'DONE',name:'已办结',color:'#308775'}]
++const stageName=(s:string)=>stages.find(v=>v.code===s)?.name||'待办理',count=(s:string)=>rows.value.filter(r=>(r.stage||'NEW')===s).length
++const status=(s:string)=>({COLLECTED:'已收集',PROCESSING:'审批中',APPROVED:'已通过',REJECTED:'已拒绝',CANCELLED:'已取消'}[s]||s)
++const time=(v:string)=>new Date(v).toLocaleString('zh-CN')
++const display=(v:any,r:any):string=>v==null?'—':Array.isArray(v)?v.map(x=>display(x,r)).join('、'):r.options?.find((o:any)=>String(o.value)===String(v))?.label||(typeof v==='boolean'?(v?'是':'否'):String(v))
++const first=(row:FormSubmission)=>display(row.answers[row.rules[0]?.field],row.rules[0]||{})
++const filtered=computed(()=>rows.value.filter(r=>(!filter.value||(r.stage||'NEW')===filter.value)&&(!search.value||[...r.rules.map(rule=>display(r.answers[rule.field],rule)),r.note].join(' ').toLowerCase().includes(search.value.toLowerCase()))))
++const charts=computed(()=>{const rules=new Map<string,any>();for(const row of filtered.value)for(const rule of row.rules)if(rule.options)rules.set(rule.field,rule);return Array.from(rules.values()).map(r=>({field:r.field,title:r.title,items:r.options.map((o:any)=>({label:o.label,count:filtered.value.filter(row=>{const v=row.answers[r.field];return Array.isArray(v)?v.map(String).includes(String(o.value)):String(v)===String(o.value)}).length}))}))})
++const load=async()=>{try{rows.value=await FormsApi.submissions(props.appId)}catch{message.error('结果加载失败，请重试')}}
++const inspect=async(row:FormSubmission)=>{selected.value=row;handling.value={stage:row.stage||'NEW',note:row.note||''};activity.value=await FormsApi.activity(props.appId,row.id);drawer.value=true}
++const save=async()=>{if(!selected.value)return;saving.value=true;try{await FormsApi.handle(props.appId,selected.value.id,{...handling.value,revision:selected.value.handlingRevision||0});message.success('办理记录已保存');await load();const fresh=rows.value.find(r=>r.id===selected.value!.id);if(fresh)await inspect(fresh)}catch{message.error('保存失败，请刷新后重试')}finally{saving.value=false}}
++const process=(id:string)=>router.push({path:'/bpm/process-instance/detail',query:{id}})
++const csv=()=>{const fields=new Map<string,string>();filtered.value.forEach(s=>s.rules.forEach(r=>fields.set(r.field,r.title)));const cell=(v:any)=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};const data=[['提交编号','时间','审批状态','办理状态','办理备注',...fields.values()],...filtered.value.map(s=>[s.id,time(s.createdAt),status(s.status),stageName(s.stage),s.note,...Array.from(fields.keys()).map(f=>display(s.answers[f],s.rules.find(r=>r.field===f)||{}))])];const url=URL.createObjectURL(new Blob(['\ufeff'+data.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=props.name+'.csv';a.click();URL.revokeObjectURL(url)}
++watch(()=>props.appId,load,{immediate:true})
++</script>
++<style scoped>
++.result-board{padding:20px 0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:26px}.stats>div{background:#f5f8f6;border:1px solid #e2eae5;border-radius:12px;padding:18px 22px}.stats span{display:block;font-size:12px;color:#83998e}.stats strong{display:block;font-size:29px;color:#274e40;margin-top:7px}.stats small{font-size:11px;font-weight:400;margin-left:8px;color:#8a9b91}.toolbar{display:flex;gap:10px;align-items:center}.toolbar>.el-input{max-width:300px}.toolbar>.el-select{max-width:145px}.caption,small{font-size:12px;color:#8d9c95}.answer{margin:6px 0;font-size:13px}.answer b{font-weight:500}.kanban{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.kanban section{background:#f4f7f5;border:1px solid #e7eee9;border-radius:13px;padding:17px;min-height:320px}.kanban h3{display:flex;align-items:center;gap:8px;font-size:14px;margin:0 0 20px}.kanban h3 i{height:8px;width:8px;border-radius:50%}.kanban h3 span{margin-left:auto;font-size:12px;color:#85968b}.kanban article{padding:18px;border:1px solid #e1e8e3;background:white;border-radius:10px;cursor:pointer;margin-bottom:12px;box-shadow:0 3px 9px #294d3610}.kanban article:hover{border-color:#6aa693}.kanban h4{margin:12px 0;color:#2d4a3d}.kanban p{font-size:12px;color:#7d9085;overflow-wrap:anywhere}.card-footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #eef2ef;padding-top:12px;margin-top:15px}.card-footer span{font-size:11px;color:#5b8d79}.empty{text-align:center;padding-top:55px}.insights{display:grid;grid-template-columns:1fr 1fr;gap:20px}.insights article{border:1px solid #e1e9e3;border-radius:12px;padding:24px}.insights h3{font-size:16px;margin:0 0 22px}.chart-item{margin:14px 0}.chart-item>div:first-child{display:flex;justify-content:space-between;font-size:13px;color:#617e6c;margin-bottom:8px}.bar{height:8px;border-radius:5px;background:#edf3ef;overflow:hidden}.bar span{display:block;height:100%;background:#368e78;border-radius:5px}.insights p,.handle p{font-size:12px;color:#8b9c91}.detail-meta{font-size:12px;color:#8c9e94}dl{display:grid;grid-template-columns:130px 1fr;gap:16px;margin:25px 0}dt{font-size:13px;color:#81978b}dd{margin:0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}.handle{background:#f5f8f6;padding:20px;border-radius:12px;margin:30px 0}@media(max-width:1000px){.toolbar{flex-wrap:wrap}.kanban{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.insights{grid-template-columns:1fr}}
++</style>
+diff --git a/src/views/work/forms/gallery.json b/src/views/work/forms/gallery.json
+new file mode 100644
+index 0000000..1d5ab68
+--- /dev/null
++++ b/src/views/work/forms/gallery.json
+@@ -0,0 +1,713 @@
++[
++  {
++    "code": "procurement",
++    "icon": "ep:shopping-cart",
++    "schema": {
++      "name": "采购申请与预算核算",
++      "category": "采购协同",
++      "badge": "WORK / 采购协同",
++      "color": "#2c6a60",
++      "description": "从采购需求到预算核算，一次填写即可完成。总额自动计算，大额申请进入审批，办理记录持续跟踪。",
++      "submitLabel": "确认提交",
++      "successMessage": "提交成功，我们会按流程跟进。",
++      "layout": {
++        "steps": [
++          "需求与申请人",
++          "数量与费用",
++          "交付与说明"
++        ],
++        "columns": 2
++      },
++      "fieldConfig": {
++        "subject": {
++          "step": 0
++        },
++        "department": {
++          "step": 0
++        },
++        "contact": {
++          "step": 0
++        },
++        "phone": {
++          "step": 0,
++          "format": "phone"
++        },
++        "item": {
++          "step": 1
++        },
++        "quantity": {
++          "step": 1
++        },
++        "unit_price": {
++          "step": 1
++        },
++        "subtotal": {
++          "step": 1,
++          "compute": {
++            "operator": "multiply",
++            "left": "quantity",
++            "right": "unit_price"
++          },
++          "help": "采购数量 × 含税单价，由系统核算。"
++        },
++        "shipping": {
++          "step": 1
++        },
++        "total": {
++          "step": 1,
++          "compute": {
++            "operator": "add",
++            "left": "subtotal",
++            "right": "shipping"
++          },
++          "help": "商品金额 + 运输安装费；演示发布后，达到 5000 元进入审批。",
++          "wide": true
++        },
++        "delivery": {
++          "step": 2
++        },
++        "urgent": {
++          "step": 2
++        },
++        "urgent_reason": {
++          "step": 2,
++          "visibleWhen": {
++            "enabled": true,
++            "field": "urgent",
++            "operator": "eq",
++            "value": "yes"
++          },
++          "wide": true
++        },
++        "details": {
++          "step": 2
++        }
++      },
++      "collection": {
++        "limit": 0,
++        "closesAt": ""
++      },
++      "flow": {
++        "mode": "collect",
++        "approvers": []
++      },
++      "rules": [
++        {
++          "field": "subject",
++          "title": "采购事项",
++          "type": "input",
++          "$required": true
++        },
++        {
++          "field": "department",
++          "title": "申请部门",
++          "type": "select",
++          "$required": true,
++          "options": [
++            {
++              "value": "operations",
++              "label": "运营部"
++            },
++            {
++              "value": "technology",
++              "label": "技术部"
++            },
++            {
++              "value": "sales",
++              "label": "销售部"
++            }
++          ]
++        },
++        {
++          "field": "contact",
++          "title": "联系人",
++          "type": "input",
++          "$required": true
++        },
++        {
++          "field": "phone",
++          "title": "联系电话",
++          "type": "input",
++          "$required": true
++        },
++        {
++          "field": "item",
++          "title": "采购物品",
++          "type": "input",
++          "$required": true
++        },
++        {
++          "field": "quantity",
++          "title": "采购数量",
++          "type": "inputNumber",
++          "$required": true,
++          "props": {
++            "min": 1,
++            "max": 10000,
++            "precision": 0
++          }
++        },
++        {
++          "field": "unit_price",
++          "title": "含税单价（元）",
++          "type": "inputNumber",
++          "$required": true,
++          "props": {
++            "min": 0,
++            "max": 1000000,
++            "precision": 2
++          }
++        },
++        {
++          "field": "subtotal",
++          "title": "商品金额（元）",
++          "type": "inputNumber",
++          "$required": true,
++          "props": {
++            "min": 0,
++            "max": 1000000000,
++            "precision": 2
++          }
++        },
++        {
++          "field": "shipping",
++          "title": "运输安装费（元）",
++          "type": "inputNumber",
++          "$required": true,
++          "props": {
++            "min": 0,
++            "max": 1000000,
++            "precision": 2
++          }
++        },
++        {
++          "field": "total",
++          "title": "申请总额（元）",
++          "type": "inputNumber",
++          "$required": true,
++          "props": {
++            "min": 0,
++            "max": 1000000000,
++            "precision": 2
++          }
++        },
++        {
++          "field": "delivery",
++          "title": "期望到货日期",
++          "type": "datePicker",
++          "$required": true
++        },
++        {
++          "field": "urgent",
++          "title": "是否加急",
++          "type": "radio",
++          "$required": true,
++          "options": [
++            {
++              "value": "no",
++              "label": "常规"
++            },
++            {
++              "value": "yes",
++              "label": "加急"
++            }
++          ]
++        },
++        {
++          "field": "urgent_reason",
++          "title": "加急原因",
++          "type": "input",
++          "$required": true,
++          "props": {
++            "type": "textarea",
++            "rows": 3
++          }
++        },
++        {
++          "field": "details",
++          "title": "用途与选型说明",
++          "type": "input",
++          "$required": true,
++          "props": {
++            "type": "textarea",
++            "rows": 4
++          }
++        }
++      ]
++    }
++  },
++  {
++    "code": "service",
++    "icon": "ep:service",
++    "schema": {
++      "name": "设备报修与服务工单",
++      "category": "服务运营",
++      "badge": "WORK / 服务运营",
++      "color": "#3f6fb1",
++      "description": "记录故障、补齐现场信息、预约处理方式。按服务类型显示不同问题，后台使用看板管理待办与办结。",
++      "submitLabel": "确认提交",
++      "successMessage": "提交成功，我们会按流程跟进。",
++      "layout": {
++        "steps": [
++          "联系人与设备",
++          "故障与处理方式",
++          "预约与补充"
++        ],
++        "columns": 2
++      },
++      "fieldConfig": {
++        "subject": {
++          "step": 0
++        },
++        "company": {
++          "step": 0
++        },
++        "contact": {
++          "step": 0
++        },
++        "phone": {
++          "step": 0,
++          "format": "phone"
++        },
++        "category": {
++          "step": 0
++        },
++        "serial": {
++          "step": 0,
++          "visibleWhen": {
++            "enabled": true,
++            "field": "category",
++            "operator": "eq",
++            "value": "equipment"
++          }
++        },
++        "urgency": {
++          "step": 1
++        },
++        "symptom": {
++          "step": 1
++        },
++        "checks": {
++          "step": 1
++        },
++        "onsite": {
++          "step": 1
++        },
++        "address": {
++          "step": 2,
++          "visibleWhen": {
++            "enabled": true,
++            "field": "onsite",
++            "operator": "eq",
++            "value": "yes"
++          }
++        },
++        "date": {
++          "step": 2
++        },
++        "email": {
++          "step": 2,
++          "format": "email"
++        },
++        "note": {
++          "step": 2
++        }
++      },
++      "collection": {
++        "limit": 0,
++        "closesAt": ""
++      },
++      "flow": {
++        "mode": "collect",
++        "approvers": []
++      },
++      "rules": [
++        {
++          "field": "subject",
++          "title": "报修主题",
++          "type": "input",
++          "$required": true
++        },
++        {
++          "field": "company",
++          "title": "所在单位",
++          "type": "input",
++          "$required": true
++        },
++        {
++          "field": "contact",
++          "title": "联系人",
++          "type": "input",
++          "$required": true
++        },
++        {
++          "field": "phone",
++          "title": "联系电话",
++          "type": "input",
++          "$required": true
++        },
++        {
++          "field": "category",
++          "title": "服务类型",
++          "type": "select",
++          "$required": true,
++          "options": [
++            {
++              "value": "equipment",
++              "label": "设备故障"
++            },
++            {
++              "value": "software",
++              "label": "软件问题"
++            },
++            {
++              "value": "consulting",
++              "label": "使用咨询"
++            }
++          ]
++        },
++        {
++          "field": "serial",
++          "title": "设备序列号",
++          "type": "input",
++          "$required": true
++        },
++        {
++          "field": "urgency",
++          "title": "影响程度",
++          "type": "radio",
++          "$required": true,
++          "options": [
++            {
++              "value": "normal",
++              "label": "一般问题"
++            },
++            {
++              "value": "high",
++              "label": "影响使用"
++            },
++            {
++              "value": "critical",
++              "label": "业务中断"
++            }
++          ]
++        },
++        {
++          "field": "symptom",
++          "title": "故障现象",
++          "type": "input",
++          "$required": true,
++          "props": {
++            "type": "textarea",
++            "rows": 4
++          }
++        },
++        {
++          "field": "checks",
++          "title": "已检查项目",
++          "type": "checkbox",
++          "$required": false,
++          "options": [
++            {
++              "value": "power",
++              "label": "供电"
++            },
++            {
++              "value": "network",
++              "label": "网络"
++            },
++            {
++              "value": "restart",
++              "label": "重启"
++            },
++            {
++              "value": "none",
++              "label": "尚未检查"
++            }
++          ]
++        },
++        {
++          "field": "onsite",
++          "title": "需要上门",
++          "type": "radio",
++          "$required": true,
++          "options": [
++            {
++              "value": "no",
++              "label": "远程处理"
++            },
++            {
++              "value": "yes",
++              "label": "上门处理"
++            }
++          ]
++        },
++        {
++          "field": "address",
++          "title": "上门地址",
++          "type": "input",
++          "$required": true
++        },
++        {
++          "field": "date",
++          "title": "期望处理日期",
++          "type": "datePicker",
++          "$required": true
++        },
++        {
++          "field": "email",
++          "title": "回访邮箱",
++          "type": "input",
++          "$required": false
++        },
++        {
++          "field": "note",
++          "title": "补充说明",
++          "type": "input",
++          "$required": false,
++          "props": {
++            "type": "textarea",
++            "rows": 3
++          }
++        }
++      ]
++    }
++  },
++  {
++    "code": "training",
++    "icon": "ep:reading",
++    "schema": {
++      "name": "企业培训报名与需求调研",
++      "category": "活动运营",
++      "badge": "WORK / 活动运营",
++      "color": "#80664e",
++      "description": "报名与学习需求一起收集。线下学员补充到场安排，线上学员直接提交；报名结果可按班次筛选与统计。",
++      "submitLabel": "确认提交",
++      "successMessage": "提交成功，我们会按流程跟进。",
++      "layout": {
++        "steps": [
++          "报名信息",
++          "课程与参与方式",
++          "需求调研"
++        ],
++        "columns": 2
++      },
++      "fieldConfig": {
++        "name": {
++          "step": 0
++        },
++        "department": {
++          "step": 0
++        },
++        "phone": {
++          "step": 0,
++          "format": "phone"
++        },
++        "email": {
++          "step": 0,
++          "format": "email"
++        },
++        "course": {
++          "step": 1
++        },
++        "mode": {
++          "step": 1
++        },
++        "meal": {
++          "step": 1,
++          "visibleWhen": {
++            "enabled": true,
++            "field": "mode",
++            "operator": "eq",
++            "value": "onsite"
++          }
++        },
++        "session": {
++          "step": 1
++        },
++        "level": {
++          "step": 2
++        },
++        "focus": {
++          "step": 2
++        },
++        "expectation": {
++          "step": 2
++        },
++        "note": {
++          "step": 2
++        }
++      },
++      "collection": {
++        "limit": 0,
++        "closesAt": ""
++      },
++      "flow": {
++        "mode": "collect",
++        "approvers": []
++      },
++      "rules": [
++        {
++          "field": "name",
++          "title": "姓名",
++          "type": "input",
++          "$required": true
++        },
++        {
++          "field": "department",
++          "title": "所属部门",
++          "type": "select",
++          "$required": true,
++          "options": [
++            {
++              "value": "production",
++              "label": "生产部"
++            },
++            {
++              "value": "quality",
++              "label": "质量部"
++            },
++            {
++              "value": "office",
++              "label": "综合办公室"
++            }
++          ]
++        },
++        {
++          "field": "phone",
++          "title": "联系电话",
++          "type": "input",
++          "$required": true
++        },
++        {
++          "field": "email",
++          "title": "邮箱地址",
++          "type": "input",
++          "$required": true
++        },
++        {
++          "field": "course",
++          "title": "培训主题",
++          "type": "select",
++          "$required": true,
++          "options": [
++            {
++              "value": "ai",
++              "label": "AI 与业务应用"
++            },
++            {
++              "value": "quality",
++              "label": "质量管理"
++            },
++            {
++              "value": "safety",
++              "label": "安全生产"
++            }
++          ]
++        },
++        {
++          "field": "mode",
++          "title": "参与方式",
++          "type": "radio",
++          "$required": true,
++          "options": [
++            {
++              "value": "onsite",
++              "label": "线下参加"
++            },
++            {
++              "value": "online",
++              "label": "线上参加"
++            }
++          ]
++        },
++        {
++          "field": "meal",
++          "title": "是否需要工作餐",
++          "type": "radio",
++          "$required": true,
++          "options": [
++            {
++              "value": "yes",
++              "label": "需要"
++            },
++            {
++              "value": "no",
++              "label": "不需要"
++            }
++          ]
++        },
++        {
++          "field": "session",
++          "title": "报名场次",
++          "type": "select",
++          "$required": true,
++          "options": [
++            {
++              "value": "am",
++              "label": "周三上午"
++            },
++            {
++              "value": "pm",
++              "label": "周五下午"
++            }
++          ]
++        },
++        {
++          "field": "level",
++          "title": "当前熟悉程度",
++          "type": "rate",
++          "$required": true,
++          "props": {
++            "min": 1,
++            "max": 5
++          }
++        },
++        {
++          "field": "focus",
++          "title": "最关注的能力",
++          "type": "checkbox",
++          "$required": true,
++          "options": [
++            {
++              "value": "forms",
++              "label": "低代码表单"
++            },
++            {
++              "value": "agents",
++              "label": "智能体搭建"
++            },
++            {
++              "value": "process",
++              "label": "业务流程"
++            },
++            {
++              "value": "data",
++              "label": "数据分析"
++            }
++          ]
++        },
++        {
++          "field": "expectation",
++          "title": "希望解决的实际问题",
++          "type": "input",
++          "$required": true,
++          "props": {
++            "type": "textarea",
++            "rows": 4
++          }
++        },
++        {
++          "field": "note",
++          "title": "其他需求",
++          "type": "input",
++          "$required": false,
++          "props": {
++            "type": "textarea",
++            "rows": 3
++          }
++        }
++      ]
++    }
++  }
++]
+\ No newline at end of file
+diff --git a/src/views/work/forms/index.vue b/src/views/work/forms/index.vue
+new file mode 100644
+index 0000000..f47c79f
+--- /dev/null
++++ b/src/views/work/forms/index.vue
+@@ -0,0 +1,74 @@
++<template>
++ <div class="form-studio"><el-alert v-if="businessAppId" title="在当前业务中设计收集页；发布后自动关联为业务数据，可继续核对、分析和生成报告。" type="info" :closable="false"/>
++  <header><div><span class="eyebrow">WORK / 低代码应用</span><h1>{{ current ? current.name : '把一个想法，变成可用的网页' }}</h1><p>{{current?'设计表单，配置处理流程，发布给需要填写的人。':'问卷、报名、信息收集与简单审批，从模板开始，也可以自由拖拽题目。'}}</p></div><el-space><el-button v-if="current" @click="back">返回应用列表</el-button><el-button v-else @click="load">刷新</el-button><el-button type="primary" v-if="!current" v-hasPermi="['work:forms:design']" @click="creating=true">＋ 创建应用</el-button><el-button v-else-if="current.canDesign" type="primary" :loading="saving" @click="save">保存草稿</el-button></el-space></header>
++  <el-alert v-if="error" :title="error" type="error" :closable="false" class="mb-16px" />
++  <template v-if="!current"><div class="studio-banner"><div><span>收集资料 · 串联业务流程</span><h2>从一张表单，连接一整段业务</h2><p>采购审批、服务工单、培训报名。拖拽设计，按规则流转，在一个地方跟进结果。</p><el-button @click="creating=true" type="primary">从场景模板开始 →</el-button></div><div class="banner-art"><i>01</i><strong>收集</strong><span>→</span><i>02</i><strong>流转</strong><span>→</span><i>03</i><strong>办理</strong></div></div><div class="summary"><span><strong>{{ apps.length }}</strong> 个应用</span><span><strong>{{ apps.filter(a=>a.published).length }}</strong> 个已发布</span><span><strong>{{ apps.reduce((n,a)=>n+a.submissionCount,0) }}</strong> 份提交</span><span class="summary-note">统一账号 · 企业数据隔离 · 原生审批</span></div>
++   <div v-if="!apps.length" class="welcome"><Icon icon="ep:document-add" :size="48" /><h2>先做一份问卷或收集表</h2><p>选择模板，调整题目，点击发布，就能得到一个填写网页。</p><el-button type="primary" @click="creating=true">选择模板</el-button></div>
++   <div class="library-toolbar"><div class="category-list"><button v-for="c in categories" :key="c" :class="{active:category===c}" @click="category=c">{{c}}</button></div><el-input v-model="search" placeholder="查找应用或场景" clearable /></div><div class="application-grid"><article v-for="app in visibleApps" :key="app.id"><div class="card-top"><div class="form-icon" :style="{color:app.schema.color}"><Icon icon="ep:document" :size="24" /></div><el-tag :type="app.published?'success':'info'">{{app.published?'已发布 v'+app.publishedVersion:'未发布'}}</el-tag></div><span class="card-category">{{app.schema.category||'信息收集'}}</span><h2>{{app.name}}</h2><p>{{app.schema.description}}</p><div class="meta">{{app.schema.rules.length}} 个字段 · {{app.submissionCount}} 份提交 · {{app.schema.flow.mode==='approval'?'配置审批':'直接收集'}}</div><div class="card-actions"><el-button v-if="app.canDesign" type="primary" plain @click="edit(app.id)">设计应用</el-button><el-button v-if="app.canData" @click="edit(app.id,'results')">查看结果</el-button><el-button v-if="app.canDesign" text @click="duplicate(app)">复制</el-button><el-button text v-if="app.published" @click="openPage(app)">填写页面</el-button></div></article></div>
++  </template>
++  <template v-else-if="draft"><el-tabs v-model="tab" class="editor-tabs" @tab-change="tabChange">
++   <el-tab-pane v-if="current.canDesign" label="1. 页面设置" name="page"><div class="page-layout"><el-form label-position="top"><el-form-item label="页面标题"><el-input v-model="draft.name" maxlength="120" /></el-form-item><el-form-item label="页面说明"><el-input v-model="draft.description" type="textarea" :rows="5" maxlength="1200" /></el-form-item><el-form-item label="应用分类"><el-input v-model="draft.category" maxlength="30" /></el-form-item><el-form-item label="网页标签"><el-input v-model="draft.badge" maxlength="40" /></el-form-item><el-form-item label="主题颜色"><el-color-picker v-model="draft.color" :predefine="['#176b61','#315fd6','#8a4caa','#ab622c']" /></el-form-item><el-form-item label="提交按钮文字"><el-input v-model="draft.submitLabel" maxlength="24" /></el-form-item><el-form-item label="提交成功提示"><el-input v-model="draft.successMessage" maxlength="300" /></el-form-item></el-form><div class="page-preview" :style="{'--form-color':draft.color}"><div class="page-banner">在线填写</div><h2>{{draft.name}}</h2><p>{{draft.description}}</p><div v-for="r in draft.rules.slice(0,3)" :key="r.field" class="preview-field"><strong>{{r.title}}</strong><div></div></div><button>{{draft.submitLabel||'提交'}}</button></div></div></el-tab-pane>
++   <el-tab-pane v-if="current.canDesign" label="2. 拖拽表单" name="design"><div class="designer-note">从左侧拖入组件，点击题目修改标题、选项和必填。在“布局与联动”中设置步骤、条件显示和自动计算。</div><div class="designer-wrap"><FcDesigner ref="designer" :config="designerConfig" :menu="designerMenu" /></div></el-tab-pane>
++   <el-tab-pane v-if="current.canDesign" label="3. 布局与联动" name="logic"><FormLogic :schema="draft" /></el-tab-pane>
++   <el-tab-pane v-if="current.canDesign" label="4. 提交后流程" name="flow"><div class="flow-layout"><div><h2>提交之后做什么？</h2><el-radio-group v-model="draft.flow.mode"><el-radio value="collect" border>保存收集结果</el-radio><el-radio value="approval" border :disabled="!options.bpmAvailable">进入审批流程</el-radio></el-radio-group><p v-if="!options.bpmAvailable">审批模式需要为企业开通 BPM。</p><template v-if="draft.flow.mode==='approval'"><el-alert title="发布后，外部填写将以本次发布人的授权发起 BPM，审批人可在原有待办中处理。" type="info" :closable="false" class="mt-20px" /><h3>审批人（按选择顺序，最多 3 人）</h3><el-select v-model="draft.flow.approvers" multiple :multiple-limit="3" filterable placeholder="选择审批人" class="w-full"><el-option v-for="u in options.users" :key="u.id" :label="u.name" :value="u.id" /></el-select><h3>何时进入审批？</h3><el-switch v-model="condition.enabled" active-text="仅符合条件时审批，其余直接收集" /><div v-if="condition.enabled" class="condition"><el-select v-model="condition.field" placeholder="选择字段"><el-option v-for="r in draft.rules.filter(r=>r.type!=='checkbox')" :key="r.field" :value="r.field" :label="r.title" /></el-select><el-select v-model="condition.operator"><el-option label="等于" value="eq" /><el-option label="小于等于（数字）" value="lte" /><el-option label="大于等于（数字）" value="gte" /></el-select><el-input v-model="condition.value" placeholder="比较值（选项填写选项值）" /></div><p class="subtle">复杂分支、抄送和更多节点，可继续使用现有 BPM 流程设计器。</p></template></div><aside class="flow-diagram"><div>网页提交</div><span>↓</span><div>验证字段 · 保存记录</div><span>↓</span><template v-if="draft.flow.mode==='approval'"><div v-if="condition.enabled">条件判断：{{draft.rules.find(r=>r.field===condition.field)?.title || '选择字段'}} {{condition.operator}} {{condition.value}}</div><span v-if="condition.enabled">↓ 符合条件</span><template v-for="(u,i) in draft.flow.approvers" :key="u"><div>{{i+1}}. {{options.users.find(v=>v.id===u)?.name}} 审核</div><span>↓</span></template></template><div class="end">{{draft.flow.mode==='collect'?'归档完成':'原生 BPM 办理结束'}}</div></aside></div></el-tab-pane>
++   <el-tab-pane v-if="current.canPublish" label="5. 预览与发布" name="publish"><div class="publish-layout"><div><h2>发布为一个可填写的网页</h2><el-button type="primary" plain @click="distribution">发布给员工 · 设置权限</el-button><p>发布会固定本次版本。之后编辑草稿，不会影响已经发布的页面和历史提交。</p><el-space><el-button type="primary" :loading="saving" @click="publish" v-hasPermi="['work:forms:publish']">保存并发布</el-button><el-button v-if="current.published" @click="stop">停止收集</el-button></el-space><div v-if="current.published" class="share-box"><el-tag type="success">已发布 v{{current.publishedVersion}}</el-tag><el-input :model-value="publicUrl" readonly class="mt-16px" /><el-space class="mt-12px"><el-button @click="copyLink">复制链接</el-button><el-button @click="openPage(current)">打开填写页面</el-button></el-space><p>当前为本机演示地址；跨设备填写需部署到可访问的域名。</p></div></div><div class="form-preview"><h2>{{draft.name}}</h2><ExperienceRenderer :key="previewRevision" v-model="previewData" :schema="draft" /></div></div></el-tab-pane>
++   <el-tab-pane v-if="current.canData" label="6. 收集与办理" name="results"><ResultBoard v-if="tab==='results'" :app-id="current.id" :name="current.name" /></el-tab-pane>
++  </el-tabs></template>
++  <el-button v-if="current&&tab==='results'" class="mt-16px" @click="connectAi" v-hasPermi="['work:forms:publish']">将收集统计接入智能体</el-button>
++  <el-dialog v-model="connectorVisible" title="让智能体读取这个应用的统计" width="720px"><p>在 AI 应用设计器中进入“工具 → 创建 MCP”，粘贴下方配置并测试连接，再把工具绑定到你自己创建的智能体。</p><el-alert title="此连接只读取本应用的数量与选项汇总，不含填写人的原始文本。凭据绑定当前授权账号；重新生成或撤销会使旧连接失效。" type="info" :closable="false" /><el-input :model-value="connectorConfig" type="textarea" :rows="12" readonly class="mt-16px" /><el-space class="mt-16px"><el-button type="primary" @click="copyConnector">复制 MCP 配置</el-button><el-button @click="revokeConnector">撤销连接凭据</el-button></el-space><p class="subtle">此地址用于本机 Docker 内的 MaxKB。部署到其他机器时改成该平台可访问的服务地址。</p></el-dialog>
++  <el-dialog v-model="creating" title="从模板开始" width="1050px"><div class="template-grid"><button v-for="item in templates" :key="item.code" @click="create(item.code)"><Icon :icon="item.icon" :size="30" /><h3>{{item.name}}</h3><p>{{item.description}}</p></button></div></el-dialog>
++ <el-dialog :model-value="!!publishing" title="发布与访问权限" width="1120px" destroy-on-close @close="publishing=''" @closed="load"><PortalPublish v-if="publishing" :id="publishing" @done="publishing=''"/></el-dialog>
++ </div>
++</template>
++<script setup lang="ts">
++import FcDesigner from '@form-create/designer'
++import ExperienceRenderer from './ExperienceRenderer.vue'
++import request from '@/config/axios'
++import {checkPermi} from '@/utils/permission'
++import FormLogic from './FormLogic.vue'
++import ResultBoard from './ResultBoard.vue'
++import PortalPublish from '../appliance/PortalPublish.vue'
++import gallery from './gallery.json'
++
++import {FormsApi,type FormApp,type FormSchema,type FormSubmission} from '@/api/work/forms'
++import {formTemplate} from './templates'
++defineOptions({name:'WorkFormStudio'})
++const props=defineProps<{businessAppId?:string,initialFormId?:string,initialView?:string,embedded?:boolean}>(),emit=defineEmits(['openPage','changed'])
++const message=useMessage(),apps=ref<FormApp[]>([]),current=ref<FormApp>(),draft=ref<FormSchema>(),tab=ref('page'),creating=ref(false),saving=ref(false),error=ref(''),designer=ref<any>(),submissions=ref<FormSubmission[]>([]),previewData=ref({}),previewRevision=ref(0)
++const options=ref<{bpmAvailable:boolean;users:{id:number;name:string}[]}>({bpmAvailable:false,users:[]})
++const connectorVisible=ref(false),connectorConfig=ref('')
++const condition=computed(()=>{if(!draft.value)return {enabled:false,field:'',operator:'eq',value:''};return draft.value.flow.condition ||= {enabled:false,field:'',operator:'eq',value:''}})
++const baseTemplates=[{code:'survey',name:'满意度问卷',icon:'ep:star',description:'评分、单选、多选与意见收集'},{code:'signup',name:'活动报名',icon:'ep:calendar',description:'报名信息、场次选择与备注'},{code:'request',name:'服务申请',icon:'ep:connection',description:'信息采集后按条件进入审批'}]
++const templates=[...gallery.map(g=>({code:g.code,name:g.schema.name,icon:g.icon,description:g.schema.description})),...baseTemplates]
++const search=ref(''),category=ref('全部')
++const categories=computed(()=>['全部',...new Set(apps.value.map(a=>a.schema.category||'信息收集'))])
++const visibleApps=computed(()=>[...apps.value].sort((a,b)=>Number(b.name.includes('场景演示'))-Number(a.name.includes('场景演示'))||Number(b.published)-Number(a.published)).filter(a=>(category.value==='全部'||(a.schema.category||'信息收集')===category.value)&&(!search.value||a.name.includes(search.value)||a.schema.description.includes(search.value))))
++const duplicate=async(app:FormApp)=>{try{const copied=await FormsApi.copy(app.id);await edit(copied.id);await load();message.success('已复制为新草稿')}catch{message.error('复制失败')}}
++const designerMenu=[{name:'main',title:'表单字段',list:[{name:'input',label:'文本输入',icon:'icon-input'},{name:'textarea',label:'多行文本',icon:'icon-textarea'},{name:'inputNumber',label:'数字',icon:'icon-number'},{name:'radio',label:'单选',icon:'icon-radio'},{name:'checkbox',label:'多选',icon:'icon-checkbox'},{name:'select',label:'下拉选择',icon:'icon-select'},{name:'rate',label:'评分',icon:'icon-rate'},{name:'datePicker',label:'日期',icon:'icon-date'},{name:'switch',label:'开关',icon:'icon-switch'}]}]
++const designerConfig={showSaveBtn:false,showFormConfig:false,showEventForm:false,showControl:false,showStyleForm:false,showJsonPreview:false,showCustomProps:false,showAi:false,showInputData:false,showDevice:true,autoActive:true,autoResetField:true,fieldReadonly:false,formOptions:{form:{labelPosition:'top'},submitBtn:false,resetBtn:false}}
++const publishing=ref('');const distribution=async()=>{if(!current.value)return;try{const e=await request.post({url:'/work/portal/apps',data:{kind:'FORM',resourceId:current.value.id}});publishing.value=e.id}catch(e:any){error.value=e.message}}
++const publicUrl=computed(()=>location.origin+(current.value?.publicPath || ''))
++const capture=()=>{if(designer.value&&draft.value){draft.value.rules=JSON.parse(JSON.stringify(designer.value.getRule()));previewRevision.value++}}
++const load=async()=>{try{error.value='';[apps.value,options.value]=await Promise.all([FormsApi.list(),checkPermi(['work:forms:design'])?FormsApi.options():Promise.resolve({bpmAvailable:false,users:[]})])}catch(e){error.value=e instanceof Error?e.message:'读取失败'}}
++const edit=async(id:string,target='page')=>{try{current.value=await FormsApi.get(id);draft.value=JSON.parse(JSON.stringify(current.value.schema));tab.value=current.value.canDesign?target:'results';await nextTick();designer.value?.setRule(draft.value?.rules || []);if(target==='results')await loadResults()}catch(e){error.value=e instanceof Error?e.message:'打开失败'}}
++const create=async(kind:string)=>{try{const app=await FormsApi.create(JSON.parse(JSON.stringify(gallery.find(g=>g.code===kind)?.schema||formTemplate(kind))));creating.value=false;await edit(app.id,'design');await load()}catch(e){error.value=e instanceof Error?e.message:'创建失败'}}
++const save=async()=>{if(!current.value||!draft.value)return;saving.value=true;try{capture();current.value=await FormsApi.save(current.value.id,current.value.revision,draft.value);draft.value=JSON.parse(JSON.stringify(current.value.schema));designer.value?.setRule(draft.value?.rules || []);message.success('草稿已保存');return true}catch(e){error.value=e instanceof Error?e.message:'保存失败';return false}finally{saving.value=false}}
++const publish=async()=>{try{if(!await save()||!current.value)return;saving.value=true;current.value=await FormsApi.publish(current.value.id,current.value.revision);await linkBusiness(current.value);emit('changed');message.success('已发布，可分配使用人并继续办理')}catch(e){error.value=e instanceof Error?e.message:'发布失败'}finally{saving.value=false}}
++const stop=async()=>{if(!current.value)return;await FormsApi.unpublish(current.value.id);current.value=await FormsApi.get(current.value.id);message.success('已停止收集，历史数据保留')}
++const back=()=>{current.value=undefined;draft.value=undefined;load()}
++const tabChange=async()=>{capture();if(tab.value==='results')await loadResults()}
++const loadResults=async()=>{if(current.value)submissions.value=await FormsApi.submissions(current.value.id)}
++const openPage=(app:FormApp)=>{if(props.embedded)emit('openPage',app.publicPath);else window.open(location.origin+app.publicPath,'_blank','noopener,noreferrer')}
++const copyLink=async()=>{await navigator.clipboard.writeText(publicUrl.value);message.success('链接已复制')}
++const connectAi=async()=>{if(!current.value)return;await message.confirm('生成新的只读统计连接？如果之前已生成，旧凭据将失效。');const value=await FormsApi.connector(current.value.id);connectorConfig.value=JSON.stringify({'work-collection':{url:'http://work-workbench-api-1:48080'+value.path,transport:'streamable_http',headers:{Authorization:'Bearer '+value.key}}},null,2);connectorVisible.value=true}
++const copyConnector=async()=>{await navigator.clipboard.writeText(connectorConfig.value);message.success('已复制，请粘贴到 MCP 工具配置')}
++const revokeConnector=async()=>{if(!current.value)return;await FormsApi.revoke(current.value.id);connectorConfig.value='';connectorVisible.value=false;message.success('连接已撤销')}
++const linkBusiness=async(app:FormApp)=>{if(!props.businessAppId)return;const base='/work/workspace/apps/'+props.businessAppId;const model=await request.get({url:base+'/model'});if(!model.canDesign)return;const sources=await request.get({url:base+'/sources'});if(!sources.some((s:any)=>s.kind==='FORM'&&s.definition.formId===app.id))await request.post({url:base+'/sources',data:{name:app.name,kind:'FORM',definition:{formId:app.id}}})}
++watch(()=>[props.initialFormId,props.initialView],()=>{if(props.initialFormId)edit(props.initialFormId,props.initialView||'page')})
++const route=useRoute()
++onMounted(async()=>{await load();const id=props.initialFormId||(!props.embedded?String(route.query.app||''):'');if(id)await edit(id,props.initialView||String(route.query.view||'page'))})
++</script>
++<style scoped>
++.form-studio{max-width:1520px;margin:auto;color:#233b32}.form-studio header{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:20px 0 30px}.eyebrow{font-size:12px;letter-spacing:2px;color:#658779}h1{font-size:28px;margin:9px 0}h2{font-size:19px}h3{font-size:15px}p{color:#7a8b82;line-height:1.7}.summary{display:flex;gap:30px;background:#edf5ef;border:1px solid #dce8df;border-radius:12px;padding:18px 24px}.summary strong{font-size:23px;color:#176b61}.summary-note{margin-left:auto;font-size:13px;color:#789183;align-self:center}.application-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:25px}.application-grid article{border:1px solid #dfe8e1;border-radius:14px;background:white;padding:24px}.card-top{display:flex;align-items:center;justify-content:space-between}.form-icon{color:#176b61;background:#edf5ef;border-radius:12px;padding:12px}.application-grid p{min-height:44px;font-size:13px}.meta{font-size:12px;color:#8a9b90;border-top:1px solid #edf1ee;padding-top:15px}.card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.welcome{text-align:center;background:white;border-radius:14px;margin-top:26px;padding:70px;color:#6d9180}.editor-tabs{background:white;border:1px solid #e0e8e2;border-radius:14px;padding:18px 24px}.page-layout,.publish-layout,.flow-layout{display:grid;grid-template-columns:1fr 1fr;gap:55px;padding:25px 20px}.page-preview{max-width:500px;width:100%;margin:auto;border:1px solid #e0e9e2;background:#fafcf9;border-radius:14px;padding:25px;border-top:8px solid var(--form-color)}.page-banner{font-size:12px;color:var(--form-color)}.page-preview button{border:0;background:var(--form-color);color:white;border-radius:7px;width:100%;padding:10px}.preview-field{margin:18px 0;color:#597363;font-size:13px}.preview-field div{height:34px;background:white;border:1px solid #dde7df;border-radius:5px;margin-top:8px}.designer-note{font-size:13px;color:#6c8373;padding:10px 0 18px}.designer-wrap{height:720px;border:1px solid #e0e8e2}.condition{display:grid;gap:10px;margin-top:18px}.subtle{font-size:12px}.flow-diagram{background:#f2f6f2;border-radius:12px;padding:30px;display:flex;flex-direction:column;align-items:center;gap:10px}.flow-diagram div{background:white;border:1px solid #d7e5da;border-radius:9px;padding:13px 25px;min-width:230px;text-align:center}.flow-diagram span{font-size:12px;color:#809b87}.flow-diagram .end{background:#176b61;color:white}.share-box{margin-top:28px;padding:22px;border:1px solid #d8e6dc;border-radius:12px;background:#f6faf6}.share-box p{font-size:12px}.form-preview{border:1px solid #dfe7e0;border-radius:12px;padding:28px}.results-head{display:flex;justify-content:space-between;align-items:center;margin:20px 0}.results-head p{font-size:13px}.answer-row{margin:6px 0;overflow-wrap:anywhere}.template-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}.template-grid button{background:#f7faf7;color:#31543e;border:1px solid #dbe7de;border-radius:12px;text-align:left;padding:24px;cursor:pointer}.template-grid button:hover{border-color:#176b61}.template-grid p{font-size:12px}@media(max-width:1050px){.application-grid{grid-template-columns:1fr 1fr}.page-layout,.flow-layout,.publish-layout{grid-template-columns:1fr;gap:22px}.summary-note{display:none}}@media(max-width:700px){.application-grid,.template-grid{grid-template-columns:1fr}.form-studio header{display:block}.summary{gap:15px}.editor-tabs{padding:14px}.designer-wrap{height:650px}}
++.studio-banner{display:flex;justify-content:space-between;align-items:center;gap:30px;background:linear-gradient(115deg,#163f36,#276f5c);border-radius:18px;padding:36px 40px;margin-bottom:22px;color:white;overflow:hidden}.studio-banner>div>span{font-size:10px;letter-spacing:3px;color:#a6c9b8}.studio-banner h2{font-size:27px;margin:12px 0;color:#f4fbf5}.studio-banner p{color:#b9d6c7;font-size:13px;max-width:610px}.studio-banner .el-button{margin-top:12px;background:#e6f4e9;color:#22513d;border:0}.banner-art{display:flex;align-items:center;gap:12px;transform:rotate(-7deg);white-space:nowrap;padding:20px;color:#c4e3d0}.banner-art i{font-style:normal;font-size:11px;letter-spacing:2px;border:1px solid #79a894;border-radius:50%;padding:8px}.banner-art strong{font-size:18px}.banner-art span{opacity:.4}.library-toolbar{display:flex;gap:20px;justify-content:space-between;align-items:center;margin-top:30px}.library-toolbar>.el-input{max-width:250px}.category-list{display:flex;gap:7px;flex-wrap:wrap}.category-list button{background:transparent;border:0;border-radius:7px;padding:8px 14px;color:#71887b;cursor:pointer}.category-list .active{background:#dfeee5;color:#276b51;font-weight:600}.card-category{display:block;font-size:11px;letter-spacing:1px;color:#8ba292;margin-top:20px}.application-grid article{transition:transform .18s,box-shadow .18s}.application-grid article:hover{transform:translateY(-3px);box-shadow:0 10px 35px #234f3710}.application-grid h2{font-size:20px;margin-top:7px}.application-grid p{line-height:1.8;min-height:67px}.summary{background:white;border-color:#e0e8e2}.template-grid button{padding:22px;min-height:170px}.template-grid h3{font-size:17px}.template-grid p{line-height:1.8}.form-studio header h1{font-weight:650;letter-spacing:-.5px}@media(max-width:1200px){.banner-art{display:none}}@media(max-width:700px){.studio-banner{padding:25px}.studio-banner h2{font-size:23px}.library-toolbar{align-items:flex-start;flex-direction:column}}
++</style>
+diff --git a/src/views/work/forms/public.vue b/src/views/work/forms/public.vue
+new file mode 100644
+index 0000000..0eea3d5
+--- /dev/null
++++ b/src/views/work/forms/public.vue
+@@ -0,0 +1,20 @@
++<template><main class="public-form" :style="{'--page-color':schema?.color||'#176b61'}"><div class="brand"><span>W</span>Work · 在线服务</div><section class="sheet"><template v-if="error"><h1>暂时无法填写</h1><p>{{error}}</p><el-button @click="load">重新加载</el-button></template><template v-else-if="receipt"><div class="success-icon">✓</div><h1>{{schema?.successMessage||'提交成功，感谢你的参与。'}}</h1><p>你的信息已收到。</p><small>提交回执：{{receipt}}</small></template><template v-else-if="schema"><div class="page-label">{{schema.badge||'在线填写'}}</div><h1>{{schema.name}}</h1><p class="description">{{schema.description}}</p><div class="form-meta"><span>{{schema.rules.length}} 项内容</span><span>{{schema.layout?.steps?.length||1}} 个步骤</span><span v-if="schema.collection?.closesAt">截止 {{new Date(schema.collection.closesAt).toLocaleString('zh-CN')}}</span></div><ExperienceRenderer ref="renderer" v-model="answers" :schema="schema" /><div class="evidence-upload"><b>证明资料（可选）</b><p>支持Word、文字PDF、TXT、MD，每份8MB以内，最多8份。</p><input type="file" multiple accept=".docx,.pdf,.txt,.md" :disabled="uploading||sending" @change="uploadEvidence"/><p v-for="a in attachments" :key="a.id">{{a.title}}</p></div><el-alert v-if="submitError" :title="submitError" type="error" :closable="false" class="mb-16px" /><el-button type="primary" size="large" class="submit" :loading="sending" @click="submit">{{schema.submitLabel||'提交'}}</el-button></template><div v-else>正在加载表单…</div></section><footer>由 Work 低代码应用提供</footer></main></template>
++<script setup lang="ts">
++import ExperienceRenderer from './ExperienceRenderer.vue'
++
++import type {FormSchema} from '@/api/work/forms'
++defineOptions({name:'WorkPublicForm'})
++const route=useRoute(),schema=ref<FormSchema>(),answers=ref<Record<string,any>>({}),renderer=ref<InstanceType<typeof ExperienceRenderer>>(),error=ref(''),submitError=ref(''),sending=ref(false),receipt=ref(''),version=ref(0),nonce=ref('')
++const attachments=ref<Array<{id:string,title:string}>>([]),uploading=ref(false)
++const uploadEvidence=async(event:Event)=>{uploading.value=true;try{for(const file of Array.from((event.target as HTMLInputElement).files||[])){if(attachments.value.length>=8)throw new Error('最多8份资料');const data=new FormData();data.append('file',file);data.append('nonce',nonce.value);const result=await(await fetch(endpoint()+'/attachments',{method:'POST',credentials:'omit',body:data})).json();if(result.code!==0)throw new Error(result.msg);attachments.value.push(result.data)}}catch(e:any){submitError.value=e.message}finally{uploading.value=false}}
++const key=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
++const endpoint=()=>'/admin-api/work/forms-public/'+encodeURIComponent(String(route.params.token))
++const load=async()=>{try{error.value='';const response=await fetch(endpoint(),{credentials:'omit',cache:'no-store'});const result=await response.json();if(result.code!==0)throw new Error(result.msg||'页面已关闭');schema.value=result.data.schema;version.value=result.data.version;nonce.value=result.data.nonce;document.title=schema.value?.name||'在线填写'}catch(e){error.value=e instanceof Error?e.message:'页面暂不可用'}}
++const submit=async()=>{if(sending.value||uploading.value)return;if(!renderer.value?.validate())return;sending.value=true;submitError.value='';try{const response=await fetch(endpoint(),{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestKey:key,version:version.value,nonce:nonce.value,answers:answers.value,attachments:attachments.value.map(a=>a.id)})});const result=await response.json();if(result.code!==0)throw new Error(result.msg||'提交失败');receipt.value=result.data.receipt}catch(e){submitError.value=e instanceof Error?e.message:'提交失败，请稍后重试';try{const data=await (await fetch(endpoint(),{credentials:'omit',cache:'no-store'})).json();if(data.code===0&&data.data.version===version.value){nonce.value=data.data.nonce;if(attachments.value.length){attachments.value=[];submitError.value+='；填写会话已刷新，请重新上传附件'}}}catch{}}finally{sending.value=false}}
++onMounted(load)
++</script>
++<style scoped>.evidence-upload{padding:18px;border:1px solid #e3ebe6;border-radius:8px;margin:20px 0}.evidence-upload p{font-size:12px;color:#71877a}
++.public-form{min-height:100vh;background:#eef4f0;padding:50px 20px;color:#294636}.sheet{max-width:740px;margin:auto;padding:40px 46px;background:white;border:1px solid #dbe6de;border-top:7px solid var(--page-color);border-radius:16px;box-shadow:0 12px 44px #25493208}.page-label{font-size:12px;color:var(--page-color);letter-spacing:2px}h1{font-size:29px;line-height:1.45;margin:16px 0}.description{color:#7a8a80;white-space:pre-wrap;line-height:1.8;margin-bottom:35px}.submit{width:100%;background:var(--page-color);border-color:var(--page-color);margin-top:20px}.success-icon{font-size:42px;color:var(--page-color)}small{color:#94a198;overflow-wrap:anywhere}footer{max-width:740px;margin:22px auto;text-align:center;font-size:12px;color:#85988a}@media(max-width:650px){.public-form{padding:22px 12px}.sheet{padding:25px 20px}h1{font-size:24px}}
++.public-form{background:radial-gradient(ellipse at 10% 0,#dfede3,transparent 50%),#f2f5f2;padding-top:32px}.brand{max-width:850px;margin:0 auto 24px;display:flex;align-items:center;gap:10px;font-size:13px;letter-spacing:.5px;color:#658472}.brand span{font-weight:750;background:var(--page-color);color:white;width:30px;height:30px;display:grid;place-items:center;border-radius:9px}.sheet{max-width:850px;border-top-width:6px;box-shadow:0 16px 55px #25493208}.page-label{display:inline-block;font-size:11px;letter-spacing:1px;padding:5px 10px;background:#f0f6f2;border-radius:5px}h1{font-size:31px}.description{margin-bottom:20px;font-size:14px}.form-meta{display:flex;gap:18px;font-size:11px;color:#94a498;border-bottom:1px solid #e5ede7;padding-bottom:23px;margin-bottom:30px}.submit{margin-top:30px;border-radius:8px;letter-spacing:1px}.success-icon{background:#edf6ef;width:70px;height:70px;border-radius:50%;display:grid;place-items:center;margin:10px 0 25px}footer{font-size:11px;color:#94a89a}@media(max-width:650px){.public-form{padding-top:20px}h1{font-size:25px}.form-meta{flex-wrap:wrap;gap:9px}}
++.public-form{position:fixed;inset:0;overflow-y:auto;min-height:0;box-sizing:border-box}
++</style>
+diff --git a/src/views/work/forms/templates.ts b/src/views/work/forms/templates.ts
+new file mode 100644
+index 0000000..1d1f5b5
+--- /dev/null
++++ b/src/views/work/forms/templates.ts
+@@ -0,0 +1,20 @@
++import type {FormSchema} from '@/api/work/forms'
++export function formTemplate(kind:string):FormSchema {
++ const required={$required:true,validate:[{required:true,message:'请填写此项'}]}
++ const common={description:'请根据实际情况填写，感谢你的参与。',color:'#176b61',submitLabel:'提交',successMessage:'提交成功，感谢你的参与。',flow:{mode:'collect' as const,approvers:[]}}
++ if(kind==='signup')return {...common,name:'活动报名',rules:[
++  {type:'input',field:'name',title:'姓名',...required},{type:'input',field:'contact',title:'联系方式',...required},
++  {type:'select',field:'session',title:'参加场次',...required,options:[{label:'上午场',value:'morning'},{label:'下午场',value:'afternoon'}]},
++  {type:'input',field:'note',title:'备注',props:{type:'textarea',rows:3}}]}
++ if(kind==='request')return {...common,name:'服务申请',rules:[
++  {type:'input',field:'subject',title:'申请事项',...required},
++  {type:'radio',field:'urgency',title:'紧急程度',...required,options:[{label:'一般',value:'normal'},{label:'紧急',value:'urgent'}]},
++  {type:'inputNumber',field:'budget',title:'预计费用（元）',props:{min:0,max:1000000,precision:2},...required},
++  {type:'input',field:'details',title:'情况说明',props:{type:'textarea',rows:4},...required}]}
++ return {...common,name:'满意度问卷',rules:[
++  {type:'input',field:'respondent',title:'称呼（选填）'},
++  {type:'radio',field:'satisfaction',title:'你对本次服务是否满意？',...required,options:[{label:'非常满意',value:'excellent'},{label:'满意',value:'good'},{label:'需要改进',value:'poor'}]},
++  {type:'checkbox',field:'focus',title:'你最关注哪些方面？',options:[{label:'服务效率',value:'speed'},{label:'沟通质量',value:'communication'},{label:'专业能力',value:'expertise'}]},
++  {type:'rate',field:'score',title:'综合评分',props:{min:1,max:5},...required},
++  {type:'input',field:'suggestion',title:'意见与建议',props:{type:'textarea',rows:4}}]}
++}

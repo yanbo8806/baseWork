@@ -1,0 +1,1 @@
+{"name":"work-custom-task","type":"module","scripts":{"test":"node --test app.test.mjs","start":"node app.mjs"}}

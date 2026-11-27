@@ -22,7 +22,7 @@ services:
   milvus:
     image: milvusdb/milvus:v2.6.4@sha256:27f1732a6668c813ee96d21364e3ba220ce1dd1d6e07660106d646dc33d1c654
     restart: unless-stopped
-    command: ["milvus", "run", "standalone"]
+    command: ["sh", "/work/start-milvus.sh"]
     environment:
       ETCD_USE_EMBED: "true"
       ETCD_DATA_DIR: /var/lib/milvus/etcd
@@ -32,6 +32,7 @@ services:
     volumes:
       - milvus-data:/var/lib/milvus
       - ./native/embedEtcd.yaml:/milvus/configs/embedEtcd.yaml:ro
+      - ./native/start-milvus.sh:/work/start-milvus.sh:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
       interval: 15s
@@ -78,6 +79,10 @@ services:
   api:
     environment:
       IOTDB_PASSWORD: ${IOTDB_PASSWORD:-root}
+      WORK_CONNECTOR_MASTER_KEY: ${WORK_CONNECTOR_MASTER_KEY}
+      WORK_TIME_MCP_TOKEN: ${WORK_TIME_MCP_TOKEN}
+      WORK_HARNESS_TOKEN: ${WORK_HARNESS_TOKEN}
+      WORK_HARNESS_URL: http://harness-runner:8010
     volumes:
       - ai-skills:/work/ai-skills
     depends_on:
@@ -87,6 +92,51 @@ services:
         condition: service_healthy
       embedding:
         condition: service_healthy
+      time-mcp:
+        condition: service_healthy
+
+  time-mcp:
+    build:
+      context: ..
+      dockerfile: deploy/mcp/Dockerfile
+    image: work-time-mcp:0.1.0
+    restart: unless-stopped
+    environment:
+      WORK_TIME_MCP_TOKEN: ${WORK_TIME_MCP_TOKEN}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+
+  harness-runner:
+    build:
+      context: ../extensions/harness-runner
+      dockerfile: Dockerfile
+    image: work-harness-runner:0.1.0
+    restart: unless-stopped
+    init: true
+    environment:
+      WORK_HARNESS_TOKEN: ${WORK_HARNESS_TOKEN}
+      WORK_DSH_MODEL_URL: ${WORK_AI_BASE_URL}
+      WORK_DSH_MODEL_TOKEN: ${WORK_AI_API_KEY}
+      WORK_DSH_MODEL: ${WORK_AI_MODEL:-deepseek-v4-flash}
+    volumes:
+      - harness-state:/state
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m,mode=1777
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, FOWNER, DAC_OVERRIDE, KILL, SETPCAP]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 180
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8010/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
 
   simulator:
     build:
@@ -114,3 +164,4 @@ volumes:
   milvus-data:
   ai-skills:
   simulator-state:
+  harness-state:

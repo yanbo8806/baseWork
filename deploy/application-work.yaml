@@ -2,6 +2,27 @@ server:
   port: ${API_PORT:48080}
 
 spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.ai.vectorstore.milvus.autoconfigure.MilvusVectorStoreAutoConfiguration
+      - org.springframework.ai.vectorstore.qdrant.autoconfigure.QdrantVectorStoreAutoConfiguration
+      - org.springframework.ai.vectorstore.redis.autoconfigure.RedisVectorStoreAutoConfiguration
+  ai:
+    model:
+      chat: none
+      embedding: none
+      image: none
+      moderation: none
+      audio:
+        transcription: none
+        speech: none
+    vectorstore:
+      redis:
+        enabled: false
+      qdrant:
+        enabled: false
+      milvus:
+        enabled: false
   boot:
     admin:
       client:
@@ -48,6 +69,48 @@ management:
       show-details: never
 
 yudao:
+  ai:
+    gemini:
+      enable: false
+    doubao:
+      enable: false
+    hunyuan:
+      enable: false
+    siliconflow:
+      enable: false
+    xinghuo:
+      enable: false
+    yiyan:
+      enable: false
+    zhipu:
+      enable: false
+    baichuan:
+      enable: false
+    minimax:
+      enable: false
+    moonshot:
+      enable: false
+    stepfun:
+      enable: false
+    grok:
+      enable: false
+    midjourney:
+      enable: false
+    suno:
+      enable: false
+    web-search:
+      enable: false
+  trade:
+    order:
+      status-sync-to-wxa-enable: false
+    express:
+      client: not_provide
+      kd100:
+        key: ${WORK_KD100_KEY:}
+        customer: ${WORK_KD100_CUSTOMER:}
+      kd-niao:
+        api-key: ${WORK_KDNIAO_KEY:}
+        business-id: ${WORK_KDNIAO_BUSINESS_ID:}
   bpm:
     message:
       sms-enabled: false

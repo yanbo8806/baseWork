@@ -1,0 +1,24 @@
+services:
+  api:
+    volumes:
+      - ../extensions/appliance-resources/fonts:/work/report-fonts:ro
+      - ../.runtime/appliance/project-reader.json:/work/project-reader.json:ro
+    networks: [default, work-appliance]
+  mysql:
+    networks:
+      default:
+      work-appliance-source:
+        aliases: [work-source]
+  web:
+    volumes:
+      - ../extensions/appliance-ui/dist:/work-builder:ro
+    networks:
+      - default
+      - work-appliance
+networks:
+  work-appliance:
+    external: true
+    name: work-appliance
+  work-appliance-source:
+    external: true
+    name: work-appliance-source

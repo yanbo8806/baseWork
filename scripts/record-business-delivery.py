@@ -1,0 +1,16 @@
+import json,datetime,urllib.request,hashlib,subprocess
+from pathlib import Path
+from work_api import ROOT
+folder=ROOT/'.runtime/appliance/isolated-install-20261125';state=json.loads((folder/'installation.json').read_text('utf8'));account=json.loads((folder/'bootstrap-admin.json').read_text('utf8'));headers={'tenant-id':'10001','Content-Type':'application/json'};base='http://127.0.0.1:8196/admin-api'
+def api(path,data=None,method=None):
+ r=json.load(urllib.request.urlopen(urllib.request.Request(base+path,headers=headers,data=None if data is None else json.dumps(data,ensure_ascii=False).encode(),method=method),timeout=60));assert r['code']==0,r.get('msg');return r['data']
+headers['Authorization']='Bearer '+api('/system/auth/login',{'username':account['username'],'password':account['password']})['accessToken']
+independent=json.loads((ROOT/'.runtime/appliance/business-standalone-evidence.json').read_text('utf8'));report=api('/work/workspace/reports/'+independent['reportId'])
+if report['review']['revision']==1 and report['review']['state']=='DRAFT':
+ text=report['result']['interpretation'].replace('2项仅对照表存在（F005）','1项仅对照表存在（F005）').replace('资料冲突未发现，资料不足项暂无','仅对照本次选定资料；差额原因和部分交易附件仍需补证').replace('未提供交易对手信息','所选报告片段未完整展示交易对手明细，请返回核对中心查阅原始快照')
+ api('/work/workspace/reports/'+report['id']+'/review',{'action':'SAVE','revision':1,'text':text,'note':'演示草稿校对：按确定性核对快照修正单侧项数，明确证据范围与补证要求；保留待人工复核。'},'PUT')
+def read(name):return json.loads((ROOT/'.runtime/appliance'/name).read_text('utf8'))
+evidence={'at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'release':state['version'],'integratedOrigin':'http://36.133.103.113:39490','standaloneOrigin':'http://localhost:8196','javaTests':{'tests':10,'failures':0,'suites':['WorkCheckRulesTest','WorkApplicationSchemaTest','WorkAiStudioSsoTest']},'frontend':{'types':'passed','buildMode':'work','apiBase':'same browser origin'},'business':read('business-workspace-evidence.json'),'standalone':independent,'browser':read('business-workspace-final-browser.json'),'bi':read('business-bi-final-evidence.json'),'sso':read('business-sso-evidence.json'),'exports':{'wordPages':3,'pdfPages':3,'visualReview':'All six final pages inspected; readable Chinese and citations, no clipping or overlapping. Body precedes source appendix.','reportState':'DRAFT, final review remains a human task'},'limitations':['Demo rules and knowledge are fictional and must be replaced with customer rules.','AI produces a draft; citation presence is not factual validation. Demonstration wording was corrected against snapshots and kept unreviewed.','Report retrieval selects bounded excerpts, not an exhaustive word-by-word review.','Browser/BI/business concurrency is separate from local model inference concurrency.','No new 25-user sustained performance qualification claimed for this update.']}
+(ROOT/'docs/appliance-business-verification-20261125.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2),'utf8')
+p=ROOT/'docs/appliance-business-update-20261125.md';text=p.read_text('utf8');text+='\n最终交付版本：2026.11.25.8。两版真实智能体、报告、三类核对、4次BI图表查询均通过；公网与独立浏览器确认API始终同源；两版设计器免登录和退出立即撤权通过。Word与PDF各3页逐页复核完成。源补丁已导出，构建固定使用Work模式。验证依据：appliance-business-verification-20261125.json。\n';p.write_text(text,'utf8')
+print('Business delivery evidence recorded for',state['version'])

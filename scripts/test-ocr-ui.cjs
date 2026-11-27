@@ -1,0 +1,30 @@
+const{chromium}=require('../.runtime/qa/node_modules/playwright-core')
+const fs=require('node:fs'),assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({channel:'msedge',headless:true}),context=await browser.newContext({viewport:{width:1550,height:1080}}),page=await context.newPage(),errors=[],checks=[]
+ const check=(name,condition)=>{assert.ok(condition,name);checks.push(name);console.log('PASS',name)}
+ page.on('pageerror',e=>errors.push(e.message))
+ try{
+  await page.goto('http://localhost:8080/t/1/login');await page.locator('input[type=password]:visible').fill(JSON.parse(fs.readFileSync('.runtime/demo-accounts.json')).admin.password);await page.getByRole('button',{name:'登录',exact:true}).click();await page.waitForURL(u=>!u.pathname.endsWith('/login'),{timeout:45000})
+  await page.goto('http://localhost:8080/t/1/ai1/ocr');await page.getByRole('heading',{name:'图片与资料整理',exact:true}).waitFor({timeout:30000})
+  await page.getByText('本地模型已安装',{exact:true}).waitFor();check('dedicated OCR expert workspace is routed and authenticated',true)
+  await page.screenshot({path:'.runtime/ocr-workspace.png',fullPage:true})
+  const row=page.locator('.ocr-history>button').filter({hasText:'purchase-table.png'}).filter({hasText:'已完成'}).first();await row.waitFor();await row.click();await page.getByRole('button',{name:'下载 CSV 表格',exact:true}).waitFor()
+  await page.getByRole('tab',{name:'表格 (1)',exact:true}).click();await page.locator('.table-result td').first().waitFor()
+  check('actual Chinese OCR result is displayed as a native table',(await page.locator('.table-result').innerText()).includes('1170.00'))
+  const csvPromise=page.waitForEvent('download');await page.getByRole('button',{name:'下载 CSV 表格',exact:true}).click();const csv=await csvPromise;await csv.saveAs('.runtime/ocr-table-ui.csv')
+  check('browser CSV download contains recognized cells',fs.readFileSync('.runtime/ocr-table-ui.csv','utf8').includes('无线键盘'))
+  await page.getByRole('tab',{name:'原始资料',exact:true}).click();await page.getByRole('button',{name:'加载原始资料用于核对',exact:true}).click();await page.locator('.original-image').waitFor()
+  check('protected original image can be reviewed',await page.locator('.original-image').evaluate(el=>el.complete&&el.naturalWidth>0))
+  await page.getByRole('tab',{name:'表格 (1)',exact:true}).click();await page.screenshot({path:'.runtime/ocr-table-result.png',fullPage:true})
+  await page.getByRole('button',{name:'归档规范',exact:true}).click();await page.getByText('archive-guide.png',{exact:true}).first().waitFor()
+  const createdPromise=page.waitForResponse(r=>r.url().endsWith('/work/ocr/jobs')&&r.request().method()==='POST');await page.getByRole('button',{name:'开始识别',exact:true}).click();const created=await(await createdPromise).json();check('browser starts a native asynchronous OCR task',created.code===0&&created.data.id)
+  await page.getByText('识别中',{exact:true}).first().waitFor({timeout:15000})
+  await page.screenshot({path:'.runtime/ocr-processing.png',fullPage:true})
+  await page.getByRole('button',{name:'下载 Markdown',exact:true}).waitFor({timeout:180000})
+  await page.getByRole('tab',{name:'Markdown 原文',exact:true}).click();check('newly uploaded document becomes editable-source Markdown',(await page.locator('.source-text').innerText()).includes('归档'))
+  await page.screenshot({path:'.runtime/ocr-markdown-result.png',fullPage:true})
+  await page.reload();await page.locator('.ocr-history>button').filter({hasText:'archive-guide.png'}).first().click();await page.getByRole('button',{name:'下载 Markdown',exact:true}).waitFor();check('completed OCR task survives refresh',true)
+  check('no browser exceptions',errors.length===0);fs.writeFileSync('.runtime/ocr-ui-verification.json',JSON.stringify({checks,errors,jobId:created.data.id},null,2))
+ }catch(e){await page.screenshot({path:'.runtime/ocr-ui-error.png',fullPage:true});console.error((await page.locator('body').innerText()).slice(-4500));console.error(errors);throw e}finally{await browser.close()}
+})().catch(e=>{console.error(e.stack);process.exit(1)})

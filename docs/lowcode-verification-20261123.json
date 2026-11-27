@@ -1,0 +1,95 @@
+{
+  "date": "2026-11-23",
+  "checks": {
+    "formsApi": [
+      "anonymous page contains only published presentation",
+      "server enforces required questions",
+      "anonymous response persists successfully",
+      "duplicate submission returns same receipt",
+      "same key with changed answers rejected",
+      "employee cannot read another author submissions",
+      "stored answers match submitted values",
+      "draft edits do not change published content",
+      "stale save rejected",
+      "request submitted 100",
+      "request submitted 1200",
+      "condition bypasses approval for low budget",
+      "condition starts native BPM for high budget",
+      "native approval result returns to collection page",
+      "unpublishing immediately closes public endpoint",
+      "executable form schema is rejected",
+      "cross-tenant application access rejected"
+    ],
+    "formsBrowser": [
+      "existing drag-and-drop designer mounted",
+      "user adds a field and changes its label in the visual designer",
+      "user changes page title and saves",
+      "published webpage has a stable public URL",
+      "new user-designed field is published on the public webpage",
+      "anonymous mobile visitor submits real data without login",
+      "author sees saved submission including their new field",
+      "results export to CSV",
+      "no browser JavaScript exceptions"
+    ],
+    "scopedMcp": [
+      "invalid MCP token rejected",
+      "standard MCP initialization succeeds",
+      "only one bounded read-only tool is advertised",
+      "query reads actual submitted data",
+      "no private free text is exposed",
+      "forged tenant header and application argument cannot change the credential scope",
+      "unregistered business operations unavailable",
+      "rotation immediately invalidates the old key",
+      "revocation immediately blocks the new key"
+    ],
+    "singleSignOn": [
+      "one click opens native designer without a second login",
+      "designer never renders a password input",
+      "integrated edition hides upgrade and project links",
+      "native designer displays current platform identity",
+      "native designer has no global administrator role",
+      "designer session is tab-scoped",
+      "no persistent token is passed in navigation URLs",
+      "platform identity can save a native workflow",
+      "platform identity can publish a native workflow",
+      "platform user can open the editable native MCP workflow",
+      "platform logout succeeds",
+      "designer API stops immediately when platform signs out",
+      "signed-out designer offers a return to the platform",
+      "no browser JavaScript exceptions"
+    ],
+    "nativeApprovalBrowser": [
+      "approved status visible in collection results",
+      "results open actual native BPM process details with submitted business fields",
+      "no browser JavaScript exceptions"
+    ]
+  },
+  "freeEditionUi": {
+    "upgradeHidden": true,
+    "projectLinksHidden": true,
+    "triggerAccessible": true
+  },
+  "nativeMcpWorkflow": {
+    "answer": "当前问卷收集数量为2份，来自“客户满意度调查（演示）”接口。实时数据表明，2份答卷中“满意”选项被选择2次，满意度分布为“满意：2”。该数据来源于“Work 低代码业务接口实时查询”，查询时间为2026-11-23T22:39:00.053314070+00:00。",
+    "nodeStatuses": [
+      200,
+      200,
+      200
+    ]
+  },
+  "sourceHashes": {
+    "patches/lowcode-backend.patch": "c68a8130372e1151dc0cdb164bb5d724b8db0a1cff8c59a9ad4ccd1f7efe2c8d",
+    "patches/lowcode-frontend.patch": "0d520de021e5fbc6273e57f7970368a86b4b551ea5a94b95be7e8dd944c6791c",
+    "extensions/maxkb-demo/assets/work-brand.js": "f027618063c3a70f76aefaa24741340cc201b7c7be9c258588f17a0c35c99ede",
+    "extensions/maxkb-demo/seed_collection.py": "09724b11f5d0f2f7216729e93c3f82d8bdd3fa6b3538f685dd7c48b4714ae1da",
+    "deploy/mysql/86-lowcode-forms.sql": "72c9015873b919aed61ca682ca0636910189d59d23d627086af0be3c96b6c5f3",
+    "deploy/mysql/87-form-mcp-connector.sql": "fa03dcc17232dcb6f9a7b2a4cfb142fc179f7440a6536045d621b5970300b06b"
+  },
+  "sourceReconstruction": "4 backend + 6 frontend files match pinned upstream plus ordered patches",
+  "builds": [
+    "Java Maven package passed",
+    "Vue type check passed",
+    "Vite work production build passed"
+  ],
+  "scope": "Local runnable demo; no external deployment"
+}

@@ -1,0 +1,245 @@
+{
+  "verifiedAt": "2026-11-25T16:23:24.760615+00:00",
+  "release": "2026.11.26.2",
+  "health": {
+    "work-workbench-api-1": "healthy",
+    "work-workbench-web-1": "healthy",
+    "work-appliance-superset-1": "healthy",
+    "work-private-97ee9f182f94-api-1": "healthy",
+    "work-private-97ee9f182f94-web-1": "healthy",
+    "work-private-97ee9f182f94-superset-1": "healthy",
+    "work-private-97ee9f182f94-maxkb-1": "healthy"
+  },
+  "unitTests": {
+    "count": 14,
+    "failures": 0
+  },
+  "frontend": {
+    "mode": "work",
+    "typeCheck": "passed"
+  },
+  "scope": "Demonstration composition across collection, business records, checks, AI, native approval, update, BI and sourced report",
+  "limits": [
+    "No new 25-user sustained capacity certification",
+    "Direct BI dataset publishing currently supports same-application business tables",
+    "Project development database is a separately granted shared development area",
+    "AI reports remain drafts for human review"
+  ],
+  "evidence": {
+    "composition-run.json": {
+      "checks": [
+        "Evidence file accepted in collection session",
+        "Duplicate submission reuses receipt"
+      ],
+      "receipt": "599eff6a-d78d-4a2d-8c83-9815591ec690",
+      "appId": "db8b1cd0-1877-4c93-a491-09d88a780e6d",
+      "flowId": "88ea835b-7344-4f37-ba44-2932f75eda1c",
+      "runId": "3fb6b34a-5eb7-448a-ad55-30c8a89f1bb1",
+      "completed": true
+    },
+    "composition-run-standalone.json": {
+      "checks": [
+        "Evidence file accepted in collection session",
+        "Duplicate submission reuses receipt"
+      ],
+      "receipt": "40b0695f-fa0d-47e2-9bed-79ebcd613aa3",
+      "appId": "fa5af697-8998-4b78-a132-1af1bfd8927c",
+      "flowId": "ab679814-b606-4a46-9cd2-75e31b7e7ed8",
+      "runId": "116da8d3-82fb-4a09-9ce0-799c96809c99",
+      "completed": true
+    },
+    "composition-boundary-evidence.json": {
+      "checks": [
+        "Unassigned member cannot view shared source",
+        "Viewer cannot create sources",
+        "Viewer cannot import data",
+        "Shared form still requires original form authorization",
+        "Own-row source excludes administrator records",
+        "Shared database applies tenant and owner predicates",
+        "Non-admin cannot share arbitrary database tables",
+        "Revoked access immediately blocks dataset query",
+        "Write action without approval rejected"
+      ],
+      "databaseSourceId": "afce2136-e48b-44e8-8031-ba8f1614059a"
+    },
+    "composition-flow-guards.json": {
+      "appId": "5a72135e-3b8c-417f-9728-28b9b3bd498c",
+      "checks": [
+        "REJECT duplicate run uses same id",
+        "No update before approval",
+        "Rejected flow never updates grade",
+        "STALE duplicate run uses same id",
+        "Concurrent target edit stops approved write",
+        "CHANGED duplicate run uses same id",
+        "Changed application stops approved write",
+        "REVOKED duplicate run uses same id",
+        "Revoked initiator stops pending workflow",
+        "REVIEWER duplicate run uses same id",
+        "Authorized reviewer sees concrete write plan",
+        "Revoked reviewer cannot see inbox evidence"
+      ]
+    },
+    "composition-retry.json": {
+      "runId": "ffe55b9d-17ca-4f40-928d-0f24844dd012",
+      "checks": [
+        "Failed approval plan retried after target repair",
+        "Import record reused, one approved update, completed cursor"
+      ]
+    },
+    "composition-bi-scope-evidence.json": {
+      "checks": [
+        "BI own-row filter hides owner records",
+        "BI current scope changes without reusing stale cached rows",
+        "SQL Lab subquery and chart honor immediate application revocation"
+      ]
+    },
+    "composition-shared-services.json": {
+      "checks": [
+        "Database analyst cannot access raw business snapshot connection",
+        "Database analyst retains read-only project SQL",
+        "Developer retains isolated writable database without snapshot bypass",
+        "Published dataset appears automatically in native BI",
+        "Business checks read shared database and application sources",
+        "Report snapshots both registered source and reusable dataset"
+      ],
+      "datasetId": "8e9b3950-f79f-411a-9220-aecd739cea6a",
+      "reportId": "77d1fae1-b714-4d39-98d1-80712a5f3f26",
+      "reportStatus": "COMPLETED"
+    },
+    "composition-attachments.json": {
+      "checks": [
+        "Attachment from another filling session cannot bind to submission",
+        "Invalid page nonce cannot upload evidence"
+      ]
+    },
+    "composition-public-ui.json": {
+      "checks": [
+        "Public collection uploads evidence through browser"
+      ],
+      "errors": []
+    },
+    "composition-editor-evidence.json": {
+      "checks": [
+        "Seven actions use guided Chinese configuration",
+        "Reviewer and before-after fields configured visually",
+        "Persisted execution evidence available"
+      ],
+      "errors": []
+    },
+    "composition-editor-standalone-evidence.json": {
+      "checks": [
+        "Seven actions use guided Chinese configuration",
+        "Reviewer and before-after fields configured visually",
+        "Persisted execution evidence available"
+      ],
+      "errors": []
+    },
+    "composition-review-ui.json": {
+      "checks": [
+        "Approval dialog shows concrete grade P3 to P4 change",
+        "Native rejection submitted through guided review UI"
+      ],
+      "runId": "93468b2e-1e7e-4108-852f-b5cf9f525935"
+    },
+    "composition-derived-permissions.json": {
+      "checks": [
+        "Cross-application direct BI publish rejected",
+        "Revoking original application blocks dependent dataset, check and report reads"
+      ],
+      "apps": [
+        "9b34d092-478d-4d97-83e2-f5a1b1e91d19",
+        "1ec12d0d-7086-4807-b55f-1bf371baa2cc"
+      ]
+    },
+    "composition-ai-source-revoke.json": {
+      "runId": "7b2bec69-633f-401e-a562-05d2f08cabc9",
+      "checks": [
+        "Check-based AI revalidates original source authorization on result and callback access"
+      ]
+    },
+    "composition-report-summary.json": {
+      "reportId": "e99cd294-f833-4e29-86c8-036cc8380add",
+      "checks": [
+        "Approval status and actual update precede other flow evidence",
+        "Decision remarks included, unrelated AI answer omitted from evidence excerpt"
+      ]
+    },
+    "composition-report-summary-standalone.json": {
+      "reportId": "09742995-d1ca-4d63-8f23-4281eb873c28",
+      "checks": [
+        "Approval status and actual update precede other flow evidence",
+        "Decision remarks included, unrelated AI answer omitted from evidence excerpt"
+      ]
+    },
+    "composition-bi-two-editions.json": [
+      {
+        "origin": "http://36.133.103.113:39490",
+        "tenant": 1,
+        "chartId": 4,
+        "name": "业务费用审批分布",
+        "rows": 3,
+        "status": "success"
+      },
+      {
+        "origin": "http://36.133.103.113:39490",
+        "tenant": 1,
+        "chartId": 5,
+        "name": "业务记录明细",
+        "rows": 30,
+        "status": "success"
+      },
+      {
+        "origin": "http://36.133.103.113:39490",
+        "tenant": 1,
+        "chartId": 6,
+        "name": "人员职级分布 · 分布",
+        "rows": 2,
+        "status": "success"
+      },
+      {
+        "origin": "http://localhost:8196",
+        "tenant": 10001,
+        "chartId": 4,
+        "name": "业务费用审批分布",
+        "rows": 2,
+        "status": "success"
+      },
+      {
+        "origin": "http://localhost:8196",
+        "tenant": 10001,
+        "chartId": 5,
+        "name": "业务记录明细",
+        "rows": 6,
+        "status": "success"
+      },
+      {
+        "origin": "http://localhost:8196",
+        "tenant": 10001,
+        "chartId": 8,
+        "name": "人员职级分布 · 分布",
+        "rows": 2,
+        "status": "success"
+      }
+    ],
+    "composition-data-ai.json": {
+      "appId": "db8b1cd0-1877-4c93-a491-09d88a780e6d",
+      "runId": "1218ce4a-5c33-4c4a-ba0b-a5409a4a8ee3",
+      "status": "SUCCEEDED",
+      "resultPresent": true
+    },
+    "composition-report-exports.json": [
+      {
+        "edition": "platform",
+        "pages": 3,
+        "draft": true,
+        "citations": true
+      },
+      {
+        "edition": "-standalone",
+        "pages": 3,
+        "draft": true,
+        "citations": true
+      }
+    ]
+  }
+}

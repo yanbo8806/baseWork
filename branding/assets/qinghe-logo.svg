@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="青禾智造">
+  <rect width="64" height="64" rx="15" fill="#d97706"/>
+  <path d="M15 46V27l11 6V20l13 9V17h10v29H15Z" fill="#fff"/>
+  <path d="M22 46V37h6v9m7 0V37h6v9" fill="#d97706"/>
+</svg>

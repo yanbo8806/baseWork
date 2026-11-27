@@ -1,0 +1,24 @@
+const {chromium}=require('../.runtime/qa/node_modules/playwright-core'),fs=require('node:fs'),assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch({channel:'msedge',headless:true}),context=await browser.newContext({viewport:{width:1550,height:1080}}),page=await context.newPage(),errors=[],checks=[];page.on('pageerror',e=>errors.push(e.message));const check=(name,ok=true)=>{assert.ok(ok,name);checks.push(name);console.log('PASS',name)};
+try{
+ const user=JSON.parse(fs.readFileSync('.runtime/demo-accounts.json','utf8')).admin;await page.goto('http://localhost:8080/t/1/login');await page.locator('input[placeholder="请输入用户名"]:visible').fill(user.username);await page.locator('input[type=password]:visible').fill(user.password);await page.getByRole('button',{name:'登录',exact:true}).click();await page.waitForURL(u=>!u.pathname.endsWith('/login'),{timeout:30000});
+ await page.goto('http://localhost:8080/t/1/form-studio/apps');await page.getByText('把一个想法，变成可用的网页',{exact:true}).waitFor();await page.getByRole('button',{name:'＋ 创建应用',exact:true}).click();await page.getByRole('button',{name:/满意度问卷/}).click();
+ await page.locator('.designer-wrap ._fc-designer').waitFor({timeout:20000}).catch(()=>{});await page.waitForTimeout(1000);
+ check('existing drag-and-drop designer mounted',await page.locator('.designer-wrap').count()===1);
+ await page.locator('._fc-l-item').filter({has:page.getByText('输入框',{exact:true})}).click();
+ const title=page.locator('._fc-r .el-form-item').filter({has:page.getByText('字段名称',{exact:true})}).locator('input');
+ await title.fill('希望增加什么服务');await title.press('Tab');
+ await page.locator('._fc-m-drag').getByText('希望增加什么服务',{exact:true}).waitFor();
+ check('user adds a field and changes its label in the visual designer');await page.screenshot({path:'.runtime/lowcode-designer.png',fullPage:true});
+ await page.getByRole('tab',{name:'1. 页面设置',exact:true}).click();await page.locator('.page-layout .el-input input').first().fill('用户自建问卷 · UI验收');await page.getByRole('button',{name:'保存草稿',exact:true}).click();await page.getByText('草稿已保存',{exact:true}).waitFor();
+ check('user changes page title and saves');await page.getByRole('tab',{name:'4. 预览与发布',exact:true}).click();await page.getByRole('button',{name:'保存并发布',exact:true}).click();await page.getByText('已发布，可复制填写链接',{exact:true}).waitFor({timeout:30000});
+ const publicUrl=await page.locator('.share-box input').inputValue();check('published webpage has a stable public URL',publicUrl.includes('/forms/'));
+ const anonymous=await browser.newContext({viewport:{width:460,height:960}}),form=await anonymous.newPage();form.on('pageerror',e=>errors.push(e.message));await form.goto(publicUrl);await form.getByRole('heading',{name:'用户自建问卷 · UI验收'}).waitFor();
+ await form.getByText('满意',{exact:true}).click();await form.locator('.el-rate__item').nth(3).click();await form.locator('textarea').fill('匿名填写网页验收');
+ await form.locator('.el-form-item').filter({has:form.getByText('希望增加什么服务',{exact:true})}).locator('input').fill('增加上门安装预约');
+ check('new user-designed field is published on the public webpage');await form.screenshot({path:'.runtime/lowcode-public-mobile.png',fullPage:true});
+ await form.getByRole('button',{name:'提交',exact:true}).click();await form.getByText('你的信息已收到。',{exact:true}).waitFor({timeout:20000});check('anonymous mobile visitor submits real data without login');
+ await page.getByRole('tab',{name:'5. 收集结果',exact:true}).click();await page.getByText('匿名填写网页验收',{exact:false}).waitFor();await page.getByText('增加上门安装预约',{exact:false}).waitFor();check('author sees saved submission including their new field');await page.screenshot({path:'.runtime/lowcode-results.png',fullPage:true});
+ const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'导出 CSV',exact:true}).click();await downloadPromise;check('results export to CSV');
+ check('no browser JavaScript exceptions',errors.length===0);fs.writeFileSync('.runtime/lowcode-ui-verification.json',JSON.stringify({checks,errors,publicUrl},null,2));await anonymous.close();
+}catch(e){console.log('PAGE',page.url(),(await page.locator('body').innerText()).slice(-3500));await page.screenshot({path:'.runtime/lowcode-ui-error.png',fullPage:true});throw e}finally{await browser.close()}})().catch(e=>{console.error(e.stack);process.exit(1)});

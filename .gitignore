@@ -13,3 +13,30 @@ branding/uploads/
 app/
 __pycache__/
 extensions/*/dist/
+extensions/harness-runner/node_modules.tgz
+deliverables/maxkb-demo-20261123/standalone/models/*.gguf
+deliverables/maxkb-demo-20261123/standalone/instance/
+
+# Public source repository: keep local releases, secrets and caches on this machine.
+deliverables/
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.gguf
+*.safetensors
+*.onnx
+*.pt
+*.pth
+.venv/
+venv/
+.pytest_cache/
+*.pyc
+
+# Optional local dashboard has third-party maps/images without confirmed redistribution rights.
+extensions/tourism-dashboard/

@@ -1,0 +1,409 @@
+{
+  "modules": [
+    {
+      "code": "workspace",
+      "name": "开发与数据中心",
+      "icon": "ep:cpu",
+      "path": "/workspace/home",
+      "roots": [
+        976000,
+        977000
+      ],
+      "apiPrefixes": [
+        "/work/workspace/",
+        "/work/portal/"
+      ],
+      "dependencies": [],
+      "description": "应用开发与发布、员工应用中心、数据库、自助分析与报告",
+      "note": "使用、设计、发布与数据管理分别授权"
+    },
+    {
+      "code": "forms",
+      "name": "低代码表单与流程",
+      "icon": "ep:document-add",
+      "path": "/form-studio/apps",
+      "roots": [
+        975000
+      ],
+      "apiPrefixes": [
+        "/work/forms/"
+      ],
+      "dependencies": [],
+      "description": "拖拽设计问卷和收集页，发布网页、管理提交、按条件发起原生审批",
+      "note": "收集表单独立可用；审批须开通 BPM，发布人授权后由其发起流程"
+    },
+    {
+      "code": "ai-studio",
+      "name": "AI 应用工作台",
+      "icon": "ep:connection",
+      "path": "/ai-studio/apps",
+      "roots": [
+        974000
+      ],
+      "apiPrefixes": [
+        "/work/ai-studio/"
+      ],
+      "dependencies": [],
+      "description": "可视化 AI 应用、企业知识问答、经营分析与客户跟进草稿",
+      "note": "每企业独立绑定引擎；业务连接沿用岗位及数据权限"
+    },
+    {
+      "code": "pipe",
+      "name": "管材制造 ERP",
+      "icon": "ep:office-building",
+      "path": "/pipe/workbench",
+      "roots": [
+        972000
+      ],
+      "apiPrefixes": [
+        "/work/pipe/"
+      ],
+      "dependencies": [
+        "erp",
+        "mes",
+        "hrm",
+        "bpm",
+        "oa",
+        "crm"
+      ],
+      "description": "订单、排产、报产质检、库管确认、班组计件和安全培训",
+      "note": "复用原生主数据；管家婆和企业微信需要客户配置与联调"
+    },
+    {
+      "code": "crm",
+      "name": "客户经营",
+      "icon": "ep:user-filled",
+      "path": "/crm/customer",
+      "roots": [
+        480
+      ],
+      "apiPrefixes": [
+        "/crm/",
+        "/work/sales/",
+        "/work/mobile/"
+      ],
+      "dependencies": [],
+      "description": "线索、客户、公海、商机、合同与回款",
+      "note": "合同与回款审批按企业规则配置"
+    },
+    {
+      "code": "erp",
+      "name": "ERP 进销存",
+      "icon": "ep:goods-filled",
+      "path": "/erp/sale/order",
+      "roots": [
+        597
+      ],
+      "apiPrefixes": [
+        "/erp/"
+      ],
+      "dependencies": [],
+      "description": "采购、销售、库存、调拨和收付款",
+      "note": "现有入库与库存案例可直接查看"
+    },
+    {
+      "code": "bpm",
+      "name": "流程审批",
+      "icon": "ep:connection",
+      "path": "/bpm/manager/model",
+      "roots": [
+        148
+      ],
+      "apiPrefixes": [
+        "/bpm/"
+      ],
+      "dependencies": [],
+      "description": "可视化表单、流程设计、审批与办理记录",
+      "note": "三套演示流程，支持继续配置企业审批规则"
+    },
+    {
+      "code": "oa",
+      "name": "OA 办公",
+      "icon": "ep:office-building",
+      "path": "/oa",
+      "roots": [
+        8200
+      ],
+      "apiPrefixes": [
+        "/oa/"
+      ],
+      "dependencies": [
+        "bpm"
+      ],
+      "description": "日程、会议室、工作计划、汇报、用印与用车",
+      "note": "邮箱、第三方考勤等外部服务需企业配置"
+    },
+    {
+      "code": "pms",
+      "name": "PMS 项目管理",
+      "icon": "ep:folder-opened",
+      "path": "/pms",
+      "roots": [
+        8000
+      ],
+      "apiPrefixes": [
+        "/pms/"
+      ],
+      "dependencies": [],
+      "description": "项目、迭代、工作项、工时和项目知识库",
+      "note": "项目成员与权限在企业内部配置"
+    },
+    {
+      "code": "hrm",
+      "name": "HRM 人事",
+      "icon": "ep:avatar",
+      "path": "/hrm",
+      "roots": [
+        1476
+      ],
+      "apiPrefixes": [
+        "/hrm/"
+      ],
+      "dependencies": [
+        "bpm"
+      ],
+      "description": "员工、招聘、考勤、绩效、薪酬和员工门户",
+      "note": "薪税、社保和考勤规则需按企业设置"
+    },
+    {
+      "code": "fms",
+      "name": "FMS 财务",
+      "icon": "ep:wallet",
+      "path": "/fms",
+      "roots": [
+        1894
+      ],
+      "apiPrefixes": [
+        "/fms/"
+      ],
+      "dependencies": [],
+      "description": "账套、会计科目、凭证、期末结账与财务报表",
+      "note": "演示账套使用虚构财务数据"
+    },
+    {
+      "code": "wms",
+      "name": "WMS 仓储",
+      "icon": "ep:box",
+      "path": "/wms",
+      "roots": [
+        1348
+      ],
+      "apiPrefixes": [
+        "/wms/"
+      ],
+      "dependencies": [],
+      "description": "库区库位、物料、出入库任务和盘点",
+      "note": "原生仓储作业，可接企业设备和单据"
+    },
+    {
+      "code": "mes",
+      "name": "MES 制造",
+      "icon": "ep:setting",
+      "path": "/mes",
+      "roots": [
+        959
+      ],
+      "apiPrefixes": [
+        "/mes/"
+      ],
+      "dependencies": [],
+      "description": "生产工单、工序、排程、质量与设备管理",
+      "note": "演示数据不连接真实生产线"
+    },
+    {
+      "code": "mall",
+      "name": "商城",
+      "icon": "ep:shopping-cart",
+      "path": "/mall",
+      "roots": [
+        449
+      ],
+      "apiPrefixes": [
+        "/product/",
+        "/promotion/",
+        "/trade/",
+        "/statistics/"
+      ],
+      "dependencies": [
+        "member",
+        "pay"
+      ],
+      "description": "商品、营销、订单、售后和经营统计",
+      "note": "自动包含会员与支付基础，实际收款渠道需配置"
+    },
+    {
+      "code": "member",
+      "name": "会员中心",
+      "icon": "ep:user",
+      "path": "/member",
+      "roots": [
+        373
+      ],
+      "apiPrefixes": [
+        "/member/"
+      ],
+      "dependencies": [],
+      "description": "会员资料、等级、标签、积分和地址",
+      "note": "商城所需的基础能力"
+    },
+    {
+      "code": "pay",
+      "name": "支付管理",
+      "icon": "ep:credit-card",
+      "path": "/pay",
+      "roots": [
+        114
+      ],
+      "apiPrefixes": [
+        "/pay/"
+      ],
+      "dependencies": [],
+      "description": "支付应用、渠道、订单、退款和对账",
+      "note": "支付管理已提供，真实收款需商户号与渠道密钥"
+    },
+    {
+      "code": "report",
+      "name": "报表与大屏",
+      "icon": "ep:data-analysis",
+      "path": "/report/go-view",
+      "roots": [
+        207
+      ],
+      "apiPrefixes": [
+        "/report/",
+        "/work/report/"
+      ],
+      "dependencies": [],
+      "description": "拖拽图表、大屏设计、数据报表与预览",
+      "note": "按企业保存设计，数据接口遵循租户授权"
+    },
+    {
+      "code": "screen",
+      "name": "独立客户大屏",
+      "icon": "ep:monitor",
+      "path": "/screen/instances",
+      "roots": [
+        971000
+      ],
+      "apiPrefixes": [
+        "/work/screen-instances"
+      ],
+      "dependencies": [],
+      "description": "客户独立业务数据、表单维护、成员授权和发布展示",
+      "note": "复用企业账号和有效期；当前提供客响运营产品，真实数据由客户维护或按契约接入"
+    },
+    {
+      "code": "ai1",
+      "name": "AI 数字专家",
+      "icon": "ep:magic-stick",
+      "path": "/ai1/overview",
+      "roots": [
+        930000
+      ],
+      "apiPrefixes": [
+        "/ai1/",
+        "/work/ai/",
+        "/work/integrations",
+        "/work/harness/",
+        "/work/ocr/"
+      ],
+      "dependencies": [],
+      "description": "数字专家、知识库、MCP、技能和后台研发任务",
+      "note": "每家企业独立配置模型与外部服务 Key"
+    },
+    {
+      "code": "ai",
+      "name": "AI 工作流与创作",
+      "icon": "ep:edit-pen",
+      "path": "/ai",
+      "roots": [
+        791
+      ],
+      "apiPrefixes": [
+        "/ai/"
+      ],
+      "dependencies": [],
+      "description": "AI 工作流、对话、写作、思维导图、绘图与音乐",
+      "note": "绘图/音乐需对应模型服务，不能使用聊天模型代替"
+    },
+    {
+      "code": "mp",
+      "name": "公众号",
+      "icon": "ep:chat-dot-square",
+      "path": "/mp",
+      "roots": [
+        272
+      ],
+      "apiPrefixes": [
+        "/mp/"
+      ],
+      "dependencies": [],
+      "description": "公众号账号、菜单、素材、粉丝和自动回复",
+      "note": "实际微信收发需公众号 AppID、Secret 与回调配置"
+    },
+    {
+      "code": "im",
+      "name": "IM 即时通讯",
+      "icon": "ep:chat-line-round",
+      "path": "/im",
+      "roots": [
+        1418
+      ],
+      "apiPrefixes": [
+        "/im/"
+      ],
+      "dependencies": [],
+      "description": "会话、群组、消息、表情与消息管理",
+      "note": "消息能力按企业及成员权限提供"
+    },
+    {
+      "code": "iot",
+      "name": "物联运营",
+      "icon": "ep:monitor",
+      "path": "/iot/overview",
+      "roots": [
+        860
+      ],
+      "apiPrefixes": [
+        "/iot/",
+        "/work/native-iot/",
+        "/work/iot/",
+        "/work/video/"
+      ],
+      "dependencies": [],
+      "description": "设备、规则、告警、控制、影子、OTA 与三维视频",
+      "note": "虚拟设备可演练，真实硬件按协议接入"
+    }
+  ],
+  "presets": [
+    {
+      "code": "mall",
+      "name": "A 企业 · 商城套餐",
+      "modules": [
+        "mall"
+      ]
+    },
+    {
+      "code": "ai",
+      "name": "B 企业 · AI 套餐",
+      "modules": [
+        "ai1",
+        "ai"
+      ]
+    },
+    {
+      "code": "report",
+      "name": "C 企业 · 大屏套餐",
+      "modules": [
+        "report"
+      ]
+    },
+    {
+      "code": "screen",
+      "name": "独立客户大屏套餐",
+      "modules": [
+        "screen"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "api-verification": {
+    "checks": [
+      "custom field saved and unknown field discarded",
+      "required custom field rejected",
+      "stale record revision rejected",
+      "stale schema revision rejected",
+      "untrusted schema events rejected",
+      "other owner application inaccessible",
+      "ordinary user cannot open database/BI author session",
+      "report retries are idempotent",
+      "all authorized responses included",
+      "report background job completed",
+      "docx export has correct signature",
+      "xlsx export has correct signature",
+      "pdf export has correct signature",
+      "other owner report inaccessible",
+      "authenticated BI gateway works",
+      "Work logout revokes tool gateway session",
+      "spoofed identity headers without Work session rejected"
+    ],
+    "reportId": "99103536-27ee-44a3-aa46-49752ef2b4d6",
+    "appId": "6b77c1c1-ea65-49dd-a231-98ed3be0e689"
+  },
+  "ui-verification": {
+    "checks": [
+      "Work workspace loads after ordinary login",
+      "AMIS actual visual editor mounted",
+      "visual designer saves and publishes",
+      "preview reads real platform records",
+      "AMIS form writes a real validated record",
+      "CloudBeaver uses current Work identity without password",
+      "database explorer connection visible",
+      "Superset charts query actual data",
+      "BI chart canvases rendered",
+      "report PDF downloaded from authenticated UI",
+      "no JavaScript errors",
+      "core demonstration makes no external browser requests"
+    ],
+    "errors": [],
+    "remote": []
+  },
+  "concurrency-verification": {
+    "independentUsers": 25,
+    "activeSecondsPerUser": 30,
+    "requests": 1428,
+    "errors": [],
+    "rounds": 564,
+    "wallSeconds": 31.75,
+    "p95Milliseconds": 250.0,
+    "maximumMilliseconds": 391.0,
+    "scope": "30-second business API mixed load; not BI-heavy/AI inference throughput or 60-minute acceptance"
+  },
+  "ai-verification": {
+    "id": "125825ca-427c-4261-ad01-ff8af833ec8b",
+    "status": "COMPLETED",
+    "model": "qwen3-work",
+    "characters": 485
+  },
+  "export-verification": {
+    "pdfRenderedAndInspected": true,
+    "pdfPages": 1,
+    "wordStructureChecked": true,
+    "wordRenderCompleted": false,
+    "wordRenderReason": "LibreOffice/soffice not installed",
+    "exports": [
+      "docx",
+      "xlsx",
+      "pdf"
+    ],
+    "finalAiPdfPages": 2,
+    "finalAiPdfRenderedAndInspected": true,
+    "markdownMarkersRemoved": true,
+    "headingsKeptWithFollowingContent": true
+  },
+  "restore-verification": {
+    "backup": "20261125-174834",
+    "isolatedContainer": "work-appliance-restore-check-20261125",
+    "result": "COUNT(*)\n129\nCOUNT(*)\n1\n",
+    "scope": "Project database and BI metadata restored into isolated temporary database; original database not modified"
+  },
+  "stage": "Phase 1 demonstration; not full offline/customer production acceptance",
+  "date": "2026-11-25"
+}

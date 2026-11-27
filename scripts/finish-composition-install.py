@@ -1,0 +1,17 @@
+from pathlib import Path
+p=Path('scripts/install-appliance.py');t=p.read_text('utf8')
+t=t.replace("'work-development':connection('Work 项目开发库'", "'work-development-read':connection('Work 项目开发库（只读）','work_development','work_composition_reader',values['compositionReader'],True),'work-development':connection('Work 项目开发库'")
+needle=" services['data-sync']['healthcheck']={'disable':True}"
+t=t.replace(needle,needle+"\n services['bi-publisher']={'image':by_source['work-appliance-superset:6.1.0'],'pull_policy':'never','restart':'unless-stopped','environment':bi,'command':['/app/.venv/bin/python','/work/configuration/reconcile_bi.py'],'volumes':[mount(RELEASE/'appliance/configuration','/work/configuration:ro')],'mem_limit':'768m','healthcheck':{'disable':True}}")
+t=t.replace("['seed_bi.py','seed_business_bi.py','setup_bi_roles.py']","['seed_bi.py','seed_business_bi.py','seed_composition_bi.py','setup_bi_roles.py']")
+t=t.replace("'superset','data-sync','api'","'superset','data-sync','bi-publisher','api'")
+t=t.replace("'superset','data-sync','examples'","'superset','data-sync','bi-publisher','examples'")
+t=t.replace("   connections=['work-development','work-projects'] if team=='work_developers' else ['work-projects']\n   gql(","  gql('{deleteConnectionsAccess(projectId:\"g_GlobalConfiguration\",connectionIds:[\"work-projects\"],subjects:['+json.dumps(team)+'])}')\n  connections=['work-development','work-development-read'] if team=='work_developers' else ['work-development-read']\n  gql(")
+p.write_text(t,'utf8')
+p=Path('scripts/prepare-appliance.py');t=p.read_text('utf8')
+t=t.replace("if 'WORK_APP_DB_PASSWORD' not in values:","if 'WORK_COMPOSITION_READER' not in values:\n    values['WORK_COMPOSITION_READER']=secrets.token_hex(24)\n    with env.open('a',encoding='utf8') as stream:stream.write('WORK_COMPOSITION_READER='+values['WORK_COMPOSITION_READER']+'\\n')\nif 'WORK_APP_DB_PASSWORD' not in values:")
+t=t.replace("GRANT ALL ON work_projects.*", "CREATE USER IF NOT EXISTS 'work_composition_reader'@'%' IDENTIFIED BY '{WORK_COMPOSITION_READER}';\nGRANT SELECT,SHOW VIEW ON work_development.* TO 'work_composition_reader'@'%';\nGRANT ALL ON work_projects.*")
+t=t.replace("    'work-development':connection(","    'work-development-read':connection('Work 项目开发库（只读）','work_development','work_composition_reader',values['WORK_COMPOSITION_READER'],True),\n    'work-development':connection(")
+p.write_text(t,'utf8')
+p=Path('scripts/configure-appliance-database.py');t=p.read_text('utf8').replace("        connections=['work-development','work-projects'] if key=='work_developers' else ['work-projects']\n        gql(","    gql('{deleteConnectionsAccess(projectId:\"g_GlobalConfiguration\",connectionIds:[\"work-projects\"],subjects:['+json.dumps(key)+'])}')\n    connections=['work-development','work-development-read'] if key=='work_developers' else ['work-development-read']\n    gql(");p.write_text(t,'utf8')
+print('Install and startup integrate safe database sharing and BI publisher')

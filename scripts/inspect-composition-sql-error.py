@@ -1,0 +1,3 @@
+from pathlib import Path
+p=Path('scripts/test-composition-bi-scope.py');t=p.read_text('utf8').replace('import json,http.cookiejar,urllib.request','import json,http.cookiejar,urllib.request,urllib.error');t=t.replace("  return json.load(opener.open(urllib.request.Request(origin+path,headers=headers,data=None if data is None else json.dumps(data).encode()),timeout=90))","  try:return json.load(opener.open(urllib.request.Request(origin+path,headers=headers,data=None if data is None else json.dumps(data).encode()),timeout=90))\n  except urllib.error.HTTPError as e:raise RuntimeError(e.read().decode())")
+p.write_text(t,'utf8')

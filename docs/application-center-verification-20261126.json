@@ -1,0 +1,214 @@
+{
+  "date": "2026-11-26T08:31:06.777194+08:00",
+  "release": "2026.11.26.3",
+  "unitTests": 18,
+  "frontendTypecheck": "passed",
+  "frontendBuild": "vite --mode work",
+  "editions": {
+    "platform": {
+      "entry": "http://localhost:8080/t/1/app-center",
+      "demo": {
+        "app": "8f7d9bd9-d906-4628-9a56-8f2e77535ad9",
+        "business": "abe8b8d3-152a-40af-a9d1-e47e75f94406",
+        "form": "a4bda8c7-6625-46f1-8a13-e1191756365d",
+        "collection": "0fec5049-ace8-48d7-8027-789e47b5f012",
+        "knowledge": "18b3dc2e-4ff5-4beb-bea8-7664fdcf14c9",
+        "businessAi": "b44ce877-e664-4e74-a2f5-7a3a8d04584f"
+      },
+      "checks": {
+        "workflow": {
+          "checks": [
+            "Employee sees published authorized applications",
+            "Employee has no management applications",
+            "Employee cannot edit schema",
+            "Employee cannot change grants",
+            "Employee cannot read collection backend",
+            "Designer can edit without reading data",
+            "Designer saves draft successfully",
+            "Designer cannot publish without publication grant",
+            "Data manager can read but cannot design",
+            "Real employee owns saved business row",
+            "Employee sees approved result",
+            "Other user cannot read personal request",
+            "Internal submission replay returns same own receipt",
+            "Cross-user form replay denied",
+            "Internal form result follows native BPM",
+            "Internal form denies anonymous URL",
+            "Revoked employee cannot use saved URL",
+            "Revocation blocks direct business API",
+            "Read-only data grant cannot override a separate valid write grant",
+            "Inactive entry rejects new use",
+            "Unpublished entry cannot be opened"
+          ],
+          "businessRow": "825b4e73-3b24-4024-ab24-b9766363f9c2",
+          "formSubmission": "4b7ba169-33ae-4ee1-9990-ccef01adea1b"
+        },
+        "boundaries": {
+          "checks": [
+            "Explicit anonymous mode exposes a separate public link",
+            "Switching back to internal closes anonymous endpoint",
+            "Authenticated attachments upload with bound form nonce",
+            "Rejected form result reaches applicant",
+            "Read-all grant exposes administrator row for viewing",
+            "Own-write plus read-all cannot edit another owner",
+            "Department membership grants entry use",
+            "Department read-only grant denies submission writes"
+          ]
+        },
+        "browser": {
+          "checks": [
+            "employee UI with real authorization",
+            "designer UI with real authorization",
+            "data UI with real authorization"
+          ]
+        },
+        "publication": {
+          "checks": [
+            "Role-based publication settings",
+            "Save grants and publish",
+            "AI business binding selection"
+          ],
+          "errors": []
+        },
+        "bi": {
+          "checks": [
+            "BI all-data grant sees employee applications",
+            "Design permission alone cannot read BI data",
+            "BI own-row filter excludes other employees",
+            "BI department scope includes authorized same-department applications",
+            "Existing BI session honors live revocation"
+          ]
+        },
+        "ai": {
+          "checks": [
+            "Designer SSO works without second password",
+            "Normal designer is not workspace administrator",
+            "Designer cannot open another author application",
+            "Integrated native public chat cannot bypass Work grants",
+            "AI enqueue idempotency",
+            "Knowledge and business native AI returned real answers"
+          ],
+          "runs": [
+            "43100a91-8d1d-41aa-90a8-a9651475582c",
+            "60c8aec0-eec9-4db1-ab09-0a2214f302d8"
+          ],
+          "states": [
+            "SUCCEEDED",
+            "SUCCEEDED"
+          ]
+        }
+      }
+    },
+    "standalone": {
+      "entry": "http://localhost:8196/t/10001/app-center",
+      "demo": {
+        "app": "cdc2e035-cf97-4075-9e21-c5c736766398",
+        "business": "096ac6d6-1e8d-4947-84be-804b5a7db8ab",
+        "form": "f59eddec-b25e-485a-836c-fc71670472e3",
+        "collection": "636d8d6e-0a70-48fd-b0b0-1a7ac51bf2a5",
+        "knowledge": "c83e05b8-6df8-4c50-a359-17529ddb401e",
+        "businessAi": "5188a584-e208-4956-a31f-cc169bbb5e6d"
+      },
+      "checks": {
+        "workflow": {
+          "checks": [
+            "Employee sees published authorized applications",
+            "Employee has no management applications",
+            "Employee cannot edit schema",
+            "Employee cannot change grants",
+            "Employee cannot read collection backend",
+            "Designer can edit without reading data",
+            "Designer saves draft successfully",
+            "Designer cannot publish without publication grant",
+            "Data manager can read but cannot design",
+            "Real employee owns saved business row",
+            "Employee sees approved result",
+            "Other user cannot read personal request",
+            "Internal submission replay returns same own receipt",
+            "Cross-user form replay denied",
+            "Internal form result follows native BPM",
+            "Internal form denies anonymous URL",
+            "Revoked employee cannot use saved URL",
+            "Revocation blocks direct business API",
+            "Read-only data grant cannot override a separate valid write grant",
+            "Inactive entry rejects new use",
+            "Unpublished entry cannot be opened"
+          ],
+          "businessRow": "1d83cfa6-3aef-458f-b8f0-0b3cfc93abaf",
+          "formSubmission": "eb12f3fc-01e4-4f66-9e31-889eab637ef8"
+        },
+        "boundaries": {
+          "checks": [
+            "Explicit anonymous mode exposes a separate public link",
+            "Switching back to internal closes anonymous endpoint",
+            "Authenticated attachments upload with bound form nonce",
+            "Rejected form result reaches applicant",
+            "Read-all grant exposes administrator row for viewing",
+            "Own-write plus read-all cannot edit another owner",
+            "Department membership grants entry use",
+            "Department read-only grant denies submission writes"
+          ]
+        },
+        "browser": {
+          "checks": [
+            "employee UI with real authorization",
+            "designer UI with real authorization",
+            "data UI with real authorization"
+          ]
+        },
+        "publication": {
+          "checks": [
+            "Role-based publication settings",
+            "Save grants and publish",
+            "AI business binding selection"
+          ],
+          "errors": []
+        },
+        "bi": {
+          "checks": [
+            "BI all-data grant sees employee applications",
+            "Design permission alone cannot read BI data",
+            "BI own-row filter excludes other employees",
+            "BI department scope includes authorized same-department applications",
+            "Existing BI session honors live revocation"
+          ]
+        },
+        "ai": {
+          "checks": [
+            "Designer SSO works without second password",
+            "Normal designer is not workspace administrator",
+            "Designer cannot open another author application",
+            "Integrated native public chat cannot bypass Work grants",
+            "AI enqueue idempotency",
+            "Knowledge and business native AI returned real answers"
+          ],
+          "runs": [
+            "f2a5f8c2-6155-4752-8243-c610708d5844",
+            "d9ef8501-8814-4f3f-9672-6bb57cb4e029"
+          ],
+          "states": [
+            "SUCCEEDED",
+            "SUCCEEDED"
+          ]
+        }
+      }
+    }
+  },
+  "customNative": {
+    "checks": [
+      "Existing custom native app visible to its author",
+      "Unpublished custom AI omitted from distribution",
+      "Administrator shares only selected model use",
+      "Author publishes own native application",
+      "New published native AI discovered automatically",
+      "Custom native app distributed with unified grants"
+    ],
+    "applicationId": "01a2153b-3e17-7ed3-8e92-54e26aa4b272",
+    "entryId": "88210654-6e12-4499-871e-55ffee93d894"
+  },
+  "artifacts": {
+    "backend": "47ae734bfadf18af695050e466d76e8535438f8930752e18fd991ac0619fc98e",
+    "frontendIndex": "4cff678d5e15f1c1462ff2152d22dd7598edce3723778f2a5de585e575851b3f",
+    "releaseManifest": "385664d4d39dd7a3066967de30155eec5d921c8f3417440d5d3140e9ab318105"
+  }
+}

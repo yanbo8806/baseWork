@@ -1,0 +1,384 @@
+diff --git a/src/layout/components/ToolHeader.vue b/src/layout/components/ToolHeader.vue
+index 23f8a3a..3b31dcd 100644
+--- a/src/layout/components/ToolHeader.vue
++++ b/src/layout/components/ToolHeader.vue
+@@ -16,6 +16,7 @@ import { useAppStore } from '@/store/modules/app'
+ import { useDesign } from '@/hooks/web/useDesign'
+ import { Icon } from '@/components/Icon'
+ import { checkPermi } from '@/utils/permission'
++import { tenantSession } from '@/tenant/session'
+ import { isHorizontalMenuLayout, isMixedNavLayout, isTwoColumnLayout } from '@/utils/layout'
+ 
+ const { getPrefixCls, variables } = useDesign()
+@@ -53,7 +54,10 @@ const im = computed(() => appStore.getIm)
+ 
+ // 租户切换权限
+ const hasTenantVisitPermission = computed(
+-  () => import.meta.env.VITE_APP_TENANT_ENABLE === 'true' && checkPermi(['system:tenant:visit'])
++  () =>
++    !tenantSession.standalone &&
++    import.meta.env.VITE_APP_TENANT_ENABLE === 'true' &&
++    checkPermi(['system:tenant:visit'])
+ )
+ 
+ // 顶部聊天入口：用路由 name resolve 出完整 URL，在新标签页打开 IM 主页
+diff --git a/src/views/Login/Login.vue b/src/views/Login/Login.vue
+index d188cd5..86e8926 100644
+--- a/src/views/Login/Login.vue
++++ b/src/views/Login/Login.vue
+@@ -1,56 +1,168 @@
+ <template>
+   <div class="work-login">
+     <section class="login-brand" :style="loginStyle">
+-      <div class="brand-heading"><img :src="brand.logoUrl" :alt="brand.name" /><strong>{{ brand.name }}</strong></div>
+-      <div class="brand-copy"><span>ENTERPRISE WORKSPACE</span><h1>{{ brand.tagline }}</h1><p>{{ brand.description }}</p>
+-        <div class="brand-capabilities"><span>客户经营</span><span>协同办公</span><span>经营分析</span></div>
++      <div class="brand-heading"
++        ><img :src="brand.logoUrl" :alt="brand.name" /><strong>{{ brand.name }}</strong></div
++      >
++      <div class="brand-copy"
++        ><span>ENTERPRISE WORKSPACE</span><h1>{{ brand.tagline }}</h1
++        ><p>{{ brand.description }}</p>
++        <div class="brand-capabilities"
++          ><span>客户经营</span><span>协同办公</span><span>经营分析</span></div
++        >
+       </div>
+       <small>© {{ new Date().getFullYear() }} {{ brand.copyright || brand.company }}</small>
+     </section>
+     <section class="login-content">
+       <div class="mobile-brand"><img :src="brand.logoUrl" :alt="brand.name" />{{ brand.name }}</div>
+       <div class="login-form-shell">
+-        <h2>{{ brand.loginTitle }}</h2><p class="login-description">使用企业账号，开始今天的工作</p>
++        <h2>{{ brand.loginTitle }}</h2
++        ><p class="login-description">使用企业账号，开始今天的工作</p>
+         <LoginForm />
+         <MobileForm /><QrCodeForm /><RegisterForm /><SSOLoginVue /><ForgetPasswordForm />
+-        <p class="demo-notice">当前为演示环境 · 业务数据均为虚构</p>
++        <p class="demo-notice">{{
++          tenantSession.standalone
++            ? '单企业私有部署 · 使用本企业账号登录'
++            : '当前为演示环境 · 业务数据均为虚构'
++        }}</p>
+       </div>
+     </section>
+   </div>
+ </template>
+ <script setup lang="ts">
+ import { brand } from '@/branding'
+-import { LoginForm, MobileForm, QrCodeForm, RegisterForm, SSOLoginVue, ForgetPasswordForm } from './components'
++import { tenantSession } from '@/tenant/session'
++import {
++  LoginForm,
++  MobileForm,
++  QrCodeForm,
++  RegisterForm,
++  SSOLoginVue,
++  ForgetPasswordForm
++} from './components'
+ defineOptions({ name: 'Login' })
+ const loginStyle = computed(() => ({
+   backgroundColor: brand.menuBackgroundColor,
+-  backgroundImage: brand.loginBackgroundUrl ? `url("${brand.loginBackgroundUrl}")` : `linear-gradient(145deg, ${brand.menuBackgroundColor}, ${brand.primaryColor})`
++  backgroundImage: brand.loginBackgroundUrl
++    ? `url("${brand.loginBackgroundUrl}")`
++    : `linear-gradient(145deg, ${brand.menuBackgroundColor}, ${brand.primaryColor})`
+ }))
+ </script>
+ <style scoped>
+-.work-login { min-height:100vh; display:grid; grid-template-columns:46% 54%; background:#f8fafc; }
+-.login-brand { display:flex; flex-direction:column; padding:48px 56px; color:white; background-size:cover; background-position:center; }
+-.brand-heading { display:flex; align-items:center; gap:14px; font-size:24px; }
+-.brand-heading img { width:44px; height:44px; }
+-.brand-copy { margin:auto 0; padding:60px 0; }
+-.brand-copy>span { font-size:12px; letter-spacing:3px; opacity:.65; }
+-.brand-copy h1 { font-size:38px; max-width:430px; font-weight:600; line-height:1.5; margin:24px 0; }
+-.brand-copy p { font-size:16px; opacity:.7; line-height:1.8; }
+-.brand-capabilities { display:flex; gap:12px; margin-top:40px; }
+-.brand-capabilities span { border:1px solid #ffffff35; border-radius:6px; padding:8px 12px; font-size:13px; }
+-.login-brand small { opacity:.55; }
+-.login-content { display:flex; align-items:center; justify-content:center; padding:40px; }
+-.login-form-shell { width:100%; max-width:400px; }
+-.login-form-shell h2 { color:#14243c; font-size:29px; margin:0 0 12px; }
+-.login-description { color:#64748b; margin-bottom:30px; }
+-.demo-notice { text-align:center; font-size:12px; color:#94a3b8; margin-top:30px; }
+-.mobile-brand { display:none; }
+-.login-content :deep(.login-form .text-center) { display:none; }
+-@media(max-width:850px) {
+-  .work-login { display:block; }
+-  .login-brand { display:none; }
+-  .login-content { flex-direction:column; min-height:100vh; padding:28px; box-sizing:border-box; }
+-  .mobile-brand { display:flex; align-items:center; gap:12px; font-size:22px; margin-bottom:42px; color:#14243c; }
+-  .mobile-brand img { width:40px; height:40px; }
+-}
+-</style>
+\ No newline at end of file
++.work-login {
++  min-height: 100vh;
++  display: grid;
++  grid-template-columns: 46% 54%;
++  background: #f8fafc;
++}
++.login-brand {
++  display: flex;
++  flex-direction: column;
++  padding: 48px 56px;
++  color: white;
++  background-size: cover;
++  background-position: center;
++}
++.brand-heading {
++  display: flex;
++  align-items: center;
++  gap: 14px;
++  font-size: 24px;
++}
++.brand-heading img {
++  width: 44px;
++  height: 44px;
++}
++.brand-copy {
++  margin: auto 0;
++  padding: 60px 0;
++}
++.brand-copy > span {
++  font-size: 12px;
++  letter-spacing: 3px;
++  opacity: 0.65;
++}
++.brand-copy h1 {
++  font-size: 38px;
++  max-width: 430px;
++  font-weight: 600;
++  line-height: 1.5;
++  margin: 24px 0;
++}
++.brand-copy p {
++  font-size: 16px;
++  opacity: 0.7;
++  line-height: 1.8;
++}
++.brand-capabilities {
++  display: flex;
++  gap: 12px;
++  margin-top: 40px;
++}
++.brand-capabilities span {
++  border: 1px solid #ffffff35;
++  border-radius: 6px;
++  padding: 8px 12px;
++  font-size: 13px;
++}
++.login-brand small {
++  opacity: 0.55;
++}
++.login-content {
++  display: flex;
++  align-items: center;
++  justify-content: center;
++  padding: 40px;
++}
++.login-form-shell {
++  width: 100%;
++  max-width: 400px;
++}
++.login-form-shell h2 {
++  color: #14243c;
++  font-size: 29px;
++  margin: 0 0 12px;
++}
++.login-description {
++  color: #64748b;
++  margin-bottom: 30px;
++}
++.demo-notice {
++  text-align: center;
++  font-size: 12px;
++  color: #94a3b8;
++  margin-top: 30px;
++}
++.mobile-brand {
++  display: none;
++}
++.login-content :deep(.login-form .text-center) {
++  display: none;
++}
++@media (max-width: 850px) {
++  .work-login {
++    display: block;
++  }
++  .login-brand {
++    display: none;
++  }
++  .login-content {
++    flex-direction: column;
++    min-height: 100vh;
++    padding: 28px;
++    box-sizing: border-box;
++  }
++  .mobile-brand {
++    display: flex;
++    align-items: center;
++    gap: 12px;
++    font-size: 22px;
++    margin-bottom: 42px;
++    color: #14243c;
++  }
++  .mobile-brand img {
++    width: 40px;
++    height: 40px;
++  }
++}
++</style>
+diff --git a/src/views/Login/components/LoginForm.vue b/src/views/Login/components/LoginForm.vue
+index e8df45d..0e91bbf 100644
+--- a/src/views/Login/components/LoginForm.vue
++++ b/src/views/Login/components/LoginForm.vue
+@@ -127,7 +127,7 @@ const LoginRules = {
+ const loginData = reactive({
+   isShowPassword: false,
+   captchaEnable: import.meta.env.VITE_APP_CAPTCHA_ENABLE,
+-  tenantEnable: import.meta.env.VITE_APP_TENANT_ENABLE,
++  tenantEnable: tenantSession.standalone ? 'false' : import.meta.env.VITE_APP_TENANT_ENABLE,
+   loginForm: {
+     tenantName: tenantSession.current.name,
+     username:
+diff --git a/src/views/screen/instances/index.vue b/src/views/screen/instances/index.vue
+index f093804..c246693 100644
+--- a/src/views/screen/instances/index.vue
++++ b/src/views/screen/instances/index.vue
+@@ -9,6 +9,7 @@ import {
+   type ScreenLifecycle
+ } from '@/api/work/screens'
+ import DataEditor from './DataEditor.vue'
++import { tenantSession } from '@/tenant/session'
+ import { formatDate } from '@/utils/formatTime'
+ 
+ defineOptions({ name: 'WorkScreenInstances' })
+@@ -153,8 +154,12 @@ onBeforeUnmount(() => {
+         ><span>只读成员仅能看已发布实例；维护成员还需角色授权。</span></div
+       >
+       <div
+-        ><strong>套餐开通</strong
+-        ><span>平台在租户套餐勾选「独立客户大屏」，账号与有效期沿用底座。</span></div
++        ><strong>{{ tenantSession.standalone ? '本企业独立部署' : '套餐开通' }}</strong
++        ><span>{{
++          tenantSession.standalone
++            ? '功能由交付配置启用，账号和数据仅属于本企业；日常按角色管理权限。'
++            : '平台在租户套餐勾选「独立客户大屏」，账号与有效期沿用底座。'
++        }}</span></div
+       >
+     </div>
+     <el-card shadow="never">
+@@ -263,7 +268,11 @@ onBeforeUnmount(() => {
+       :close-on-press-escape="!membersBusy"
+     >
+       <el-alert
+-        title="仅选择本企业账号。成员仍需套餐中的客响运营产品和查看权限；数据维护还需维护权限。所有者权限不转移。"
++        :title="
++          tenantSession.standalone
++            ? '仅选择本企业账号。成员仍需产品查看权限；数据维护还需维护权限。所有者权限不转移。'
++            : '仅选择本企业账号。成员仍需套餐中的客响运营产品和查看权限；数据维护还需维护权限。所有者权限不转移。'
++        "
+         type="info"
+         :closable="false"
+         show-icon
+diff --git a/src/views/work/brand/index.vue b/src/views/work/brand/index.vue
+index 6e51705..82faf82 100644
+--- a/src/views/work/brand/index.vue
++++ b/src/views/work/brand/index.vue
+@@ -2,7 +2,11 @@
+   <div class="brand-page">
+     <ContentWrap
+       :title="brandText('品牌管理')"
+-      message="平台名称、Logo、浏览器图标、页面标题和主题在此配置；可选择平台默认品牌或指定租户。"
++      :message="
++        singleEnterprise
++          ? '配置本企业名称、Logo、页面标题与主题；升级保留这些配置。'
++          : '平台名称、Logo、浏览器图标、页面标题和主题在此配置；可选择平台默认品牌或指定租户。'
++      "
+     >
+       <div class="brand-actions scope-actions">
+         <strong>配置对象</strong>
+@@ -23,21 +27,31 @@
+         </el-select>
+         <el-tag v-else>{{ saved?.tenantName || '当前企业' }}</el-tag>
+         <el-tag :type="scopeId === 1 ? 'info' : saved?.customized ? 'success' : 'warning'">{{
+-          scopeId === 1 ? '平台默认' : saved?.customized ? '租户独立品牌' : '继承平台默认'
++          singleEnterprise
++            ? '本企业品牌'
++            : scopeId === 1
++              ? '平台默认'
++              : saved?.customized
++                ? '租户独立品牌'
++                : '继承平台默认'
+         }}</el-tag>
+-        <el-button v-if="scopeId !== 1" @click="copyTenantLoginLink(scopeId)">复制租户登录链接</el-button>
++        <el-button v-if="scopeId !== 1 && !singleEnterprise" @click="copyTenantLoginLink(scopeId)"
++          >复制租户登录链接</el-button
++        >
+         <el-button
+           v-if="scopeId !== 1 && saved?.customized"
+           :disabled="saving"
+           @click="restoreDefault"
+-          >恢复平台默认</el-button
++          >{{ singleEnterprise ? '恢复安装默认' : '恢复平台默认' }}</el-button
+         >
+       </div>
+       <el-alert
+         :title="
+-          scopeId === 1
+-            ? '修改平台默认品牌，对尚未自定义品牌的租户生效。'
+-            : '仅修改所选租户的名称、Logo 和主题，其他租户保持独立。租户名是登录身份，平台名称是展示名称。'
++          singleEnterprise
++            ? '只修改本企业的名称、Logo 和主题，不影响账号和业务数据。'
++            : scopeId === 1
++              ? '修改平台默认品牌，对尚未自定义品牌的租户生效。'
++              : '仅修改所选租户的名称、Logo 和主题，其他租户保持独立。租户名是登录身份，平台名称是展示名称。'
+         "
+         type="info"
+         :closable="false"
+@@ -135,7 +149,11 @@
+           </el-form-item>
+           <el-form-item class="wide"
+             ><el-button type="primary" :loading="saving" @click="save">{{
+-              scopeId === 1 ? '保存平台默认品牌' : '保存租户品牌'
++              singleEnterprise
++                ? '保存企业品牌'
++                : scopeId === 1
++                  ? '保存平台默认品牌'
++                  : '保存租户品牌'
+             }}</el-button
+             ><el-button @click="saved && resetDraft(saved)">还原未保存修改</el-button></el-form-item
+           >
+@@ -174,6 +192,8 @@ import { getTenantId, getVisitTenantId } from '@/utils/auth'
+ import { useUserStore } from '@/store/modules/user'
+ import { getTenantList } from '@/api/system/tenant'
+ import { copyTenantLoginLink } from '@/tenant/loginLink'
++import { tenantSession } from '@/tenant/session'
++const singleEnterprise = tenantSession.standalone
+ defineOptions({ name: 'WorkBrand' })
+ const message = useMessage()
+ const route = useRoute()
+diff --git a/src/views/work/home/index.vue b/src/views/work/home/index.vue
+index b1b5698..d7c199e 100644
+--- a/src/views/work/home/index.vue
++++ b/src/views/work/home/index.vue
+@@ -7,7 +7,9 @@
+         <p>{{ userStore.user.nickname }}，{{ brand.tagline }}</p>
+       </div>
+       <div class="welcome-side">
+-        <el-tag type="info" effect="plain">虚构演示数据</el-tag>
++        <el-tag type="info" effect="plain">{{
++          tenantSession.standalone ? '本企业独立部署' : '虚构演示数据'
++        }}</el-tag>
+         <span>{{ today }}</span>
+         <el-button @click="refresh">
+           <Icon icon="ep:refresh" />
+@@ -84,6 +86,7 @@
+ </template>
+ <script setup lang="ts">
+ import { brand, brandText } from '@/branding'
++import { tenantSession } from '@/tenant/session'
+ import { getDashboard, type Dashboard } from '@/api/work'
+ import { useUserStore } from '@/store/modules/user'
+ import { Echart } from '@/components/Echart'

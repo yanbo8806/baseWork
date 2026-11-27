@@ -1,0 +1,426 @@
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormBpm.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormBpm.java
+new file mode 100644
+index 0000000..0d9467a
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormBpm.java
+@@ -0,0 +1,51 @@
++package cn.iocoder.yudao.server.work.forms;
++
++import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
++import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
++import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.form.BpmFormSaveReqVO;
++import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelSaveReqVO;
++import cn.iocoder.yudao.module.bpm.service.definition.BpmFormService;
++import cn.iocoder.yudao.module.bpm.service.definition.BpmModelService;
++import com.fasterxml.jackson.databind.*;
++import jakarta.annotation.Resource;
++import org.springframework.stereotype.Service;
++import java.util.*;
++
++/** Publishes ordinary Flowable/BPM forms and definitions; approvals remain in the existing task centre. */
++@Service
++public class WorkFormBpm {
++    @Resource private BpmFormService forms;
++    @Resource private BpmModelService models;
++    @Resource private BpmProcessInstanceApi processes;
++    @Resource private ObjectMapper json;
++    public String publish(String appId,int version,long user,JsonNode schema){
++        String key="work_form_"+appId.replace("-","")+"_v"+version;
++        var form=new BpmFormSaveReqVO();form.setName(schema.path("name").asText()+" · v"+version);form.setStatus(0);
++        form.setConf("{\"form\":{\"labelPosition\":\"top\"},\"submitBtn\":false,\"resetBtn\":false}");
++        List<String> fields=new ArrayList<>();schema.path("rules").forEach(r->fields.add(r.toString()));form.setFields(fields);form.setRemark("由低代码收集页发布，表单版本固定");
++        long formId=forms.createForm(form);
++        StringBuilder xml=new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:flowable=\"http://flowable.org/bpmn\" xmlns:bpmndi=\"http://www.omg.org/spec/BPMN/20100524/DI\" xmlns:dc=\"http://www.omg.org/spec/DD/20100524/DC\" xmlns:di=\"http://www.omg.org/spec/DD/20100524/DI\" targetNamespace=\"https://work.example.invalid/forms\"><process id=\"").append(key).append("\" name=\"").append(escape(schema.path("name").asText()+" · v"+version)).append("\" isExecutable=\"true\"><startEvent id=\"start\" name=\"网页提交\"/>");
++        String last="start";int index=0;
++        for(JsonNode reviewer:schema.path("flow").path("approvers")){
++            String task="review"+(++index);xml.append("<sequenceFlow id=\"f").append(index).append("\" sourceRef=\"").append(last).append("\" targetRef=\"").append(task).append("\"/>");
++            xml.append("<userTask id=\"").append(task).append("\" name=\"第 ").append(index).append(" 步审核\"><extensionElements><flowable:candidateStrategy>30</flowable:candidateStrategy><flowable:candidateParam>").append(reviewer.asLong()).append("</flowable:candidateParam></extensionElements></userTask>");last=task;
++        }
++        xml.append("<sequenceFlow id=\"finish\" sourceRef=\"").append(last).append("\" targetRef=\"end\"/><endEvent id=\"end\" name=\"办理结束\"/></process>");
++        xml.append("<bpmndi:BPMNDiagram id=\"diagram\"><bpmndi:BPMNPlane id=\"plane\" bpmnElement=\"").append(key).append("\">");
++        shape(xml,"start",80,142,36,36);int previous=116;
++        for(int i=1;i<=index;i++){int x=220+(i-1)*220;shape(xml,"review"+i,x,120,130,80);edge(xml,"f"+i,previous,x);previous=x+130;}
++        int end=220+index*220;shape(xml,"end",end,142,36,36);edge(xml,"finish",previous,end);
++        xml.append("</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></definitions>");
++        Map<String,Object> data=new HashMap<>();data.put("key",key);data.put("name",schema.path("name").asText()+" · v"+version);data.put("category","work_demo_operations");
++        data.put("type",10);data.put("formType",10);data.put("formId",formId);data.put("visible",false);data.put("managerUserIds",List.of(user));data.put("startUserIds",List.of(user));data.put("startDeptIds",List.of());
++        data.put("autoApprovalType",0);data.put("allowCancelRunningProcess",true);data.put("allowWithdrawTask",true);data.put("titleSetting",Map.of("enable",false));data.put("summarySetting",Map.of("enable",false));data.put("printTemplateSetting",Map.of("enable",false));data.put("bpmnXml",xml.toString());
++        var model=json.convertValue(data,BpmModelSaveReqVO.class);String id=models.createModel(model);models.deployModel(user,id);return key;
++    }
++    public String start(long publisher,String processKey,String submissionId,JsonNode values){
++        var input=new BpmProcessInstanceCreateReqDTO();input.setProcessDefinitionKey(processKey);input.setBusinessKey("work-form:"+submissionId);input.setVariables(json.convertValue(values,Map.class));input.setStartUserSelectAssignees(Map.of());
++        return processes.createProcessInstance(publisher,input);
++    }
++    private static String escape(String text){return text.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&apos;");}
++    private static void shape(StringBuilder xml,String id,int x,int y,int w,int h){xml.append("<bpmndi:BPMNShape id=\"").append(id).append("_di\" bpmnElement=\"").append(id).append("\"><dc:Bounds x=\"").append(x).append("\" y=\"").append(y).append("\" width=\"").append(w).append("\" height=\"").append(h).append("\"/></bpmndi:BPMNShape>");}
++    private static void edge(StringBuilder xml,String id,int x1,int x2){xml.append("<bpmndi:BPMNEdge id=\"").append(id).append("_di\" bpmnElement=\"").append(id).append("\"><di:waypoint x=\"").append(x1).append("\" y=\"160\"/><di:waypoint x=\"").append(x2).append("\" y=\"160\"/></bpmndi:BPMNEdge>");}
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormController.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormController.java
+new file mode 100644
+index 0000000..11a07d1
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormController.java
+@@ -0,0 +1,38 @@
++package cn.iocoder.yudao.server.work.forms;
++
++import cn.iocoder.yudao.framework.common.pojo.CommonResult;
++import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
++import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
++import com.fasterxml.jackson.databind.JsonNode;
++import jakarta.annotation.security.PermitAll;
++import org.springframework.security.access.prepost.PreAuthorize;
++import org.springframework.web.bind.annotation.*;
++import jakarta.servlet.http.*;
++import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
++
++@RestController
++@RequestMapping("/admin-api/work")
++public class WorkFormController {
++    @jakarta.annotation.Resource cn.iocoder.yudao.server.work.appliance.WorkCollectionAttachments attachments;
++    @PostMapping("/forms-public/{token}/attachments") @PermitAll @TenantIgnore @ApiAccessLog(enable=false) public CommonResult<?> attachment(@PathVariable String token,@RequestParam String nonce,@RequestParam org.springframework.web.multipart.MultipartFile file)throws Exception{return success(attachments.upload(token,nonce,file));}
++    private final WorkFormService forms;
++    public WorkFormController(WorkFormService forms){this.forms=forms;}
++    @GetMapping("/forms/apps") @PreAuthorize("@ss.hasPermission('work:forms:query')") public CommonResult<?> list(){return success(forms.list());}
++    @GetMapping("/forms/options") @PreAuthorize("@ss.hasPermission('work:forms:design')") public CommonResult<?> options(){return success(forms.options());}
++    @GetMapping("/forms/apps/{id}") @PreAuthorize("@ss.hasPermission('work:forms:query')") public CommonResult<?> get(@PathVariable String id){return success(forms.get(id));}
++    @PostMapping("/forms/apps") @PreAuthorize("@ss.hasPermission('work:forms:design')") @ApiAccessLog(requestEnable=false) public CommonResult<?> create(@RequestBody JsonNode body){return success(forms.create(body));}
++    @PutMapping("/forms/apps/{id}") @PreAuthorize("@ss.hasPermission('work:forms:design')") @ApiAccessLog(requestEnable=false) public CommonResult<?> save(@PathVariable String id,@RequestBody JsonNode body){return success(forms.save(id,body.path("revision").asInt(),body.path("schema")));}
++    @PostMapping("/forms/apps/{id}/publish") @PreAuthorize("@ss.hasPermission('work:forms:publish')") public CommonResult<?> publish(@PathVariable String id,@RequestBody JsonNode body){return success(forms.publish(id,body.path("revision").asInt()));}
++    @PostMapping("/forms/apps/{id}/unpublish") @PreAuthorize("@ss.hasPermission('work:forms:publish')") public CommonResult<?> unpublish(@PathVariable String id){forms.unpublish(id);return success(true);}
++    @GetMapping("/forms/apps/{id}/submissions") @PreAuthorize("@ss.hasPermission('work:forms:query')") @ApiAccessLog(responseEnable=false) public CommonResult<?> submissions(@PathVariable String id){return success(forms.submissions(id));}
++    @PostMapping("/forms/apps/{id}/copy") @PreAuthorize("@ss.hasPermission('work:forms:design')") public CommonResult<?> copy(@PathVariable String id){return success(forms.copy(id));}
++    @PutMapping("/forms/apps/{id}/submissions/{submission}") @PreAuthorize("@ss.hasPermission('work:forms:design')") @ApiAccessLog(enable=false) public CommonResult<?> handle(@PathVariable String id,@PathVariable String submission,@RequestBody JsonNode body){return success(forms.handle(id,submission,body));}
++    @GetMapping("/forms/apps/{id}/submissions/{submission}/activity") @PreAuthorize("@ss.hasPermission('work:forms:query')") @ApiAccessLog(enable=false) public CommonResult<?> activity(@PathVariable String id,@PathVariable String submission){return success(forms.activity(id,submission));}
++    @PostMapping("/forms/apps/{id}/connector") @PreAuthorize("@ss.hasPermission('work:forms:publish')") @ApiAccessLog(enable=false) public CommonResult<?> connector(@PathVariable String id,HttpServletResponse response){response.setHeader("Cache-Control","no-store");return success(forms.connectorKey(id));}
++    @DeleteMapping("/forms/apps/{id}/connector") @PreAuthorize("@ss.hasPermission('work:forms:publish')") public CommonResult<?> revoke(@PathVariable String id){forms.revokeConnector(id);return success(true);}
++    @PostMapping("/form-tools/mcp") @PermitAll @TenantIgnore @ApiAccessLog(enable=false) public Object mcp(@RequestHeader(value="Authorization",defaultValue="") String authorization,@RequestBody JsonNode body,HttpServletResponse response){Object result=forms.mcp(authorization,body);if(result==null)response.setStatus(204);return result;}
++    @GetMapping("/forms-public/{token}") @PermitAll @TenantIgnore @ApiAccessLog(enable=false) public CommonResult<?> page(@PathVariable String token,HttpServletResponse response){response.setHeader("Cache-Control","no-store");return success(forms.page(token));}
++    @PostMapping("/forms-public/{token}") @PermitAll @TenantIgnore @ApiAccessLog(enable=false) public CommonResult<?> submit(@PathVariable String token,@RequestBody JsonNode body,HttpServletRequest request){return success(forms.submit(token,body,request.getRemoteAddr()));}
++    @ExceptionHandler(IllegalArgumentException.class) public CommonResult<?> invalid(IllegalArgumentException e){return CommonResult.error(400,e.getMessage());}
++    @ExceptionHandler(IllegalStateException.class) public CommonResult<?> conflict(IllegalStateException e){return CommonResult.error(409,e.getMessage());}
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormExperience.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormExperience.java
+new file mode 100644
+index 0000000..ef9dd97
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormExperience.java
+@@ -0,0 +1,63 @@
++package cn.iocoder.yudao.server.work.forms;
++
++import com.fasterxml.jackson.databind.*;
++import com.fasterxml.jackson.databind.node.*;
++import org.springframework.stereotype.Component;
++import java.math.*;
++import java.time.Instant;
++import java.util.*;
++
++/** A bounded, data-only layout/logic dialect shared by the public form and server validation. */
++@Component
++public class WorkFormExperience {
++    private final ObjectMapper json;
++    public WorkFormExperience(ObjectMapper json){this.json=json;}
++    private String text(JsonNode n,String field,int max,String fallback){String s=n.path(field).asText(fallback).trim();if(s.length()>max)throw new IllegalArgumentException("配置内容过长："+field);return s;}
++    public void normalize(JsonNode input,ObjectNode output){
++        output.put("category",text(input,"category",30,"信息收集"));output.put("badge",text(input,"badge",40,"在线服务"));
++        ObjectNode layout=output.putObject("layout");JsonNode raw=input.path("layout");
++        ArrayNode steps=layout.putArray("steps");JsonNode source=raw.path("steps");
++        if(!source.isArray()||source.isEmpty())steps.add("填写信息");
++        else {if(source.size()>5)throw new IllegalArgumentException("最多支持 5 个填写步骤");for(JsonNode s:source){String title=s.asText().trim();if(title.isEmpty()||title.length()>30)throw new IllegalArgumentException("步骤名称不能为空且最多 30 字");steps.add(title);}}
++        layout.put("columns",raw.path("columns").asInt()==2?2:1);
++        ObjectNode configs=output.putObject("fieldConfig");Set<String> previous=new HashSet<>(),numeric=new HashSet<>();
++        for(JsonNode rule:output.path("rules")){
++            String field=rule.path("field").asText();JsonNode config=input.path("fieldConfig").path(field);ObjectNode c=configs.putObject(field);
++            c.put("step",Math.max(0,Math.min(steps.size()-1,config.path("step").asInt())));
++            c.put("wide",config.path("wide").asBoolean(false));c.put("help",text(config,"help",300,""));
++            String format=config.path("format").asText("");if(!Set.of("","email","phone").contains(format)||!format.isEmpty()&&!rule.path("type").asText().equals("input"))throw new IllegalArgumentException("字段格式规则无效");c.put("format",format);
++            JsonNode when=config.path("visibleWhen");
++            if(when.path("enabled").asBoolean()){
++                String dep=when.path("field").asText(),operator=when.path("operator").asText("eq");
++                if(!previous.contains(dep)||!Set.of("eq","ne","contains").contains(operator))throw new IllegalArgumentException("显示条件必须引用排在前面的字段");
++                c.putObject("visibleWhen").put("enabled",true).put("field",dep).put("operator",operator).put("value",text(when,"value",120,""));
++            }
++            JsonNode formula=config.path("compute");String op=formula.path("operator").asText("");
++            if(!op.isEmpty()){
++                String left=formula.path("left").asText(),right=formula.path("right").asText();
++                if(!rule.path("type").asText().equals("inputNumber")||!Set.of("multiply","add","subtract").contains(op)||!numeric.contains(left)||!numeric.contains(right))throw new IllegalArgumentException("自动计算仅支持两个前置数字字段的加、减、乘");
++                c.putObject("compute").put("operator",op).put("left",left).put("right",right);
++            }
++            previous.add(field);if(rule.path("type").asText().equals("inputNumber"))numeric.add(field);
++        }
++        ObjectNode collection=output.putObject("collection");int limit=input.path("collection").path("limit").asInt();if(limit<0||limit>100000)throw new IllegalArgumentException("收集上限应为 0 至 100000");collection.put("limit",limit);
++        String end=text(input.path("collection"),"closesAt",40,"");if(!end.isEmpty()){try{Instant.parse(end);}catch(Exception e){throw new IllegalArgumentException("截止时间格式无效");}}collection.put("closesAt",end);
++    }
++    public boolean visible(JsonNode config,JsonNode answers){
++        JsonNode when=config.path("visibleWhen");if(!when.path("enabled").asBoolean())return true;JsonNode value=answers.path(when.path("field").asText());if(value.isMissingNode()||value.isNull())return false;
++        String expected=when.path("value").asText(),op=when.path("operator").asText();
++        if(op.equals("contains")){if(!value.isArray())return false;for(JsonNode item:value)if(item.asText().equals(expected))return true;return false;}
++        return op.equals("ne")?!value.asText().equals(expected):value.asText().equals(expected);
++    }
++    public JsonNode value(JsonNode rule,JsonNode config,JsonNode collected,JsonNode supplied){
++        JsonNode formula=config.path("compute");String op=formula.path("operator").asText("");if(op.isEmpty())return supplied;
++        JsonNode a=collected.path(formula.path("left").asText()),b=collected.path(formula.path("right").asText());if(!a.isNumber()||!b.isNumber())return NullNode.instance;
++        BigDecimal x=a.decimalValue(),y=b.decimalValue();BigDecimal value=switch(op){case "multiply"->x.multiply(y);case "add"->x.add(y);default->x.subtract(y);};
++        return DecimalNode.valueOf(value.setScale(rule.path("props").path("precision").asInt(2),RoundingMode.HALF_UP));
++    }
++    public void format(JsonNode config,JsonNode value){
++        String format=config.path("format").asText();String s=value.asText().trim();
++        if(format.equals("email")&&!s.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))throw new IllegalArgumentException("请输入有效的邮箱地址");
++        if(format.equals("phone")&&!s.matches("[+0-9][0-9 ()-]{5,23}"))throw new IllegalArgumentException("请输入有效的联系电话");
++    }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormSchema.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormSchema.java
+new file mode 100644
+index 0000000..f330264
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormSchema.java
+@@ -0,0 +1,79 @@
++package cn.iocoder.yudao.server.work.forms;
++
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.fasterxml.jackson.databind.node.*;
++import org.springframework.stereotype.Component;
++import java.util.*;
++
++/** Published forms contain data-only rules. User scripts, arbitrary fetches and HTML are not executable. */
++@Component
++public class WorkFormSchema {
++    private final ObjectMapper json;
++    private final WorkFormExperience experience;
++    private static final Set<String> TYPES=Set.of("input","inputNumber","select","radio","checkbox","switch","rate","datePicker");
++    public WorkFormSchema(ObjectMapper json,WorkFormExperience experience){this.json=json;this.experience=experience;}
++    private String text(JsonNode n,String key,int max,boolean required){
++        String value=n.path(key).asText("").trim();if((required&&value.isBlank())||value.length()>max)throw new IllegalArgumentException("请检查字段 "+key+" 的长度或必填内容");return value;
++    }
++    public ObjectNode normalize(JsonNode source){
++        if(!source.isObject()||source.toString().length()>80000)throw new IllegalArgumentException("表单配置过大或格式错误");
++        ObjectNode out=json.createObjectNode().put("name",text(source,"name",120,true)).put("description",text(source,"description",1200,false))
++            .put("successMessage",text(source,"successMessage",300,false)).put("submitLabel",text(source,"submitLabel",24,false));
++        String color=source.path("color").asText("#176b61");if(!color.matches("#[0-9a-fA-F]{6}"))throw new IllegalArgumentException("主题颜色无效");out.put("color",color);
++        JsonNode rules=source.path("rules");if(!rules.isArray()||rules.isEmpty()||rules.size()>40)throw new IllegalArgumentException("请配置 1 至 40 个表单字段");
++        ArrayNode safe=out.putArray("rules");Set<String> fields=new HashSet<>();
++        for(JsonNode raw:rules){
++            String type=raw.path("type").asText(),field=raw.path("field").asText();
++            if(!TYPES.contains(type))throw new IllegalArgumentException("暂不支持组件："+type);
++            if(!field.matches("[a-zA-Z][a-zA-Z0-9_]{0,79}")||field.startsWith("PROCESS_")||Set.of("constructor","prototype","__proto__").contains(field)||!fields.add(field))throw new IllegalArgumentException("字段编号重复或无效");
++            if(raw.has("on")&&!raw.path("on").isEmpty()||raw.has("fetch")||raw.has("effect")||raw.has("children")&&!raw.path("children").isEmpty())throw new IllegalArgumentException("发布页不支持脚本事件、接口脚本或嵌套组件");
++            ObjectNode rule=safe.addObject().put("type",type).put("field",field).put("title",text(raw,"title",100,true));
++            boolean required=raw.path("$required").asBoolean(false);
++            for(JsonNode validate:raw.path("validate"))required|=validate.path("required").asBoolean(false);
++            rule.put("$required",required);ArrayNode validation=rule.putArray("validate");if(required)validation.addObject().put("required",true).put("message","请填写"+rule.path("title").asText());
++            ObjectNode props=rule.putObject("props");JsonNode p=raw.path("props");
++            if(type.equals("input")){props.put("type",p.path("type").asText().equals("textarea")?"textarea":"text");props.put("placeholder",text(p,"placeholder",150,false));props.put("maxlength",Math.max(1,Math.min(4000,p.path("maxlength").asInt(2000))));props.put("rows",Math.max(2,Math.min(8,p.path("rows").asInt(4))));}
++            if(type.equals("inputNumber")||type.equals("rate")){double min=p.path("min").asDouble(type.equals("rate")?1:0),max=p.path("max").asDouble(type.equals("rate")?5:1000000);if(!Double.isFinite(min)||!Double.isFinite(max)||max<min||Math.abs(min)>1e9||Math.abs(max)>1e9)throw new IllegalArgumentException("数值范围无效");props.put("min",min);props.put("max",max);if(type.equals("inputNumber"))props.put("precision",Math.max(0,Math.min(4,p.path("precision").asInt(0))));}
++            if(type.equals("datePicker")){props.put("type","date");props.put("valueFormat","YYYY-MM-DD");}
++            if(Set.of("select","radio","checkbox").contains(type)){
++                if(!raw.path("options").isArray()||raw.path("options").isEmpty()||raw.path("options").size()>60)throw new IllegalArgumentException("请选择组件配置 1 至 60 个选项");
++                ArrayNode options=rule.putArray("options");Set<String> values=new HashSet<>();
++                for(JsonNode option:raw.path("options")){String value=option.path("value").asText("");if(value.isEmpty()||value.length()>120||!values.add(value))throw new IllegalArgumentException("选项值无效或重复");options.addObject().put("label",text(option,"label",120,true)).put("value",value);}
++                if(type.equals("select"))props.put("multiple",false);
++            }
++        }
++        JsonNode flow=source.path("flow");String mode=flow.path("mode").asText("collect");if(!Set.of("collect","approval").contains(mode))throw new IllegalArgumentException("流程类型无效");
++        ObjectNode f=out.putObject("flow").put("mode",mode);ArrayNode approvers=f.putArray("approvers");
++        if(mode.equals("approval")){
++            JsonNode ids=flow.path("approvers");if(!ids.isArray()||ids.isEmpty()||ids.size()>3)throw new IllegalArgumentException("请选择 1 至 3 名顺序审批人");Set<Long> seen=new HashSet<>();
++            for(JsonNode id:ids){if(!id.canConvertToLong()||id.asLong()<=0||!seen.add(id.asLong()))throw new IllegalArgumentException("审批人无效或重复");approvers.add(id.asLong());}
++            JsonNode condition=flow.path("condition");boolean enabled=condition.path("enabled").asBoolean(false);ObjectNode c=f.putObject("condition").put("enabled",enabled);
++            if(enabled){String field=condition.path("field").asText(),op=condition.path("operator").asText();if(!fields.contains(field)||!Set.of("eq","lte","gte").contains(op))throw new IllegalArgumentException("流程条件字段或比较方式无效");c.put("field",field).put("operator",op).put("value",text(condition,"value",120,true));if(!op.equals("eq")){try{Double.parseDouble(c.path("value").asText());}catch(Exception e){throw new IllegalArgumentException("数值条件请输入数字");}}}
++        }
++        experience.normalize(source,out);
++        return out;
++    }
++    public ObjectNode answers(JsonNode schema,JsonNode source){
++        if(!source.isObject()||source.toString().length()>30000)throw new IllegalArgumentException("提交内容格式错误或过大");ObjectNode result=json.createObjectNode();Set<String> known=new HashSet<>();
++        for(JsonNode rule:schema.path("rules")){
++            String field=rule.path("field").asText(),type=rule.path("type").asText();known.add(field);
++            JsonNode config=schema.path("fieldConfig").path(field);if(!experience.visible(config,result))continue;
++            JsonNode value=experience.value(rule,config,result,source.path(field));
++            boolean empty=value.isMissingNode()||value.isNull()||value.isTextual()&&value.asText().isBlank()||value.isArray()&&value.isEmpty();
++            if(empty){if(rule.path("$required").asBoolean())throw new IllegalArgumentException("请填写"+rule.path("title").asText());continue;}
++            if(type.equals("input")){if(!value.isTextual()||value.asText().length()>rule.path("props").path("maxlength").asInt(2000))throw new IllegalArgumentException("文本内容过长或无效");experience.format(config,value);result.put(field,value.asText().trim());}
++            else if(type.equals("inputNumber")||type.equals("rate")){if(!value.isNumber()||!Double.isFinite(value.asDouble())||value.asDouble()<rule.path("props").path("min").asDouble()||value.asDouble()>rule.path("props").path("max").asDouble())throw new IllegalArgumentException("数值超出范围："+rule.path("title").asText());result.set(field,value);}
++            else if(type.equals("switch")){if(!value.isBoolean())throw new IllegalArgumentException("开关值无效");result.set(field,value);}
++            else if(type.equals("datePicker")){try{java.time.LocalDate.parse(value.asText());}catch(Exception e){throw new IllegalArgumentException("日期格式无效");}result.put(field,value.asText());}
++            else {Set<String> options=new HashSet<>();rule.path("options").forEach(o->options.add(o.path("value").asText()));if(type.equals("checkbox")){if(!value.isArray()||value.size()>options.size())throw new IllegalArgumentException("多选内容无效");ArrayNode a=result.putArray(field);Set<String> unique=new HashSet<>();for(JsonNode v:value){if(!v.isTextual()||!options.contains(v.asText())||!unique.add(v.asText()))throw new IllegalArgumentException("多选内容无效");a.add(v.asText());}}else{if(!value.isValueNode()||!options.contains(value.asText()))throw new IllegalArgumentException("请选择有效选项");result.put(field,value.asText());}}
++        }
++        source.fieldNames().forEachRemaining(key->{if(!known.contains(key))throw new IllegalArgumentException("包含未知字段");});return result;
++    }
++    public boolean needsApproval(JsonNode schema,JsonNode values){
++        if(!schema.path("flow").path("mode").asText().equals("approval"))return false;JsonNode c=schema.path("flow").path("condition");if(!c.path("enabled").asBoolean())return true;
++        JsonNode value=values.path(c.path("field").asText());if(value.isMissingNode())return false;String expected=c.path("value").asText();
++        if(c.path("operator").asText().equals("eq"))return value.asText().equals(expected);if(!value.isNumber())return false;
++        return c.path("operator").asText().equals("lte")?value.asDouble()<=Double.parseDouble(expected):value.asDouble()>=Double.parseDouble(expected);
++    }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormService.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormService.java
+new file mode 100644
+index 0000000..4e762fe
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/forms/WorkFormService.java
+@@ -0,0 +1,165 @@
++package cn.iocoder.yudao.server.work.forms;
++
++import cn.iocoder.yudao.server.work.*;
++import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
++import cn.iocoder.yudao.module.system.service.tenant.TenantService;
++import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
++import com.fasterxml.jackson.databind.*;
++import com.fasterxml.jackson.databind.node.ObjectNode;
++import jakarta.annotation.Resource;
++import org.flowable.engine.HistoryService;
++import org.springframework.stereotype.Service;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.data.redis.core.StringRedisTemplate;
++import org.springframework.security.access.AccessDeniedException;
++import org.springframework.transaction.support.TransactionTemplate;
++import java.security.SecureRandom;
++import java.time.Duration;
++import java.util.*;
++import static cn.iocoder.yudao.server.work.aistudio.WorkAiStudioService.hash;
++
++@Service
++public class WorkFormService {
++    @Resource private cn.iocoder.yudao.server.work.appliance.WorkPortalAccess portal;
++    @jakarta.annotation.Resource cn.iocoder.yudao.server.work.appliance.WorkCollectionAttachments attachments;
++    @Resource private JdbcTemplate jdbc;
++    @Resource private WorkScope scope;
++    @Resource private ObjectMapper json;
++    @Resource private WorkFormSchema schemas;
++    @Resource private WorkFormBpm bpm;
++    @Resource private cn.iocoder.yudao.server.work.appliance.WorkApplicationBpm internalBpm;
++    @Resource private WorkModuleCatalog modules;
++    @Resource private TenantService tenants;
++    @Resource private PermissionApi permissions;
++    @Resource private TransactionTemplate tx;
++    @Resource private StringRedisTemplate redis;
++    @Resource private HistoryService history;
++    private final SecureRandom random=new SecureRandom();
++    private <T>T inTenant(long tenant,java.util.concurrent.Callable<T> action){try{return TenantUtils.execute(tenant,action);}catch(RuntimeException error){Throwable root=error;while(root.getClass()==RuntimeException.class&&root.getCause() instanceof RuntimeException)root=root.getCause();throw (RuntimeException)root;}}
++    private String token(){byte[] value=new byte[24];random.nextBytes(value);return Base64.getUrlEncoder().withoutPadding().encodeToString(value);}
++    private JsonNode parse(Object value){try{return json.readTree(value.toString());}catch(Exception e){throw new IllegalStateException("应用配置无法读取");}}
++    private Map<String,Object> owned(String id,boolean lock){return owned(id,lock,"data");}
++    private Map<String,Object> owned(String id,boolean lock,String operation){
++        var rows=jdbc.queryForList("SELECT * FROM work_form_app WHERE id=? AND tenant_id=?"+(lock?" FOR UPDATE":""),id,scope.tenant());if(rows.isEmpty())throw new AccessDeniedException("应用不存在或没有管理权限");var app=rows.get(0);var entry=portal.resource("FORM",id);
++        if(entry!=null){var r=portal.rights(entry);boolean allowed=switch(operation){case "design"->r.design();case "publish"->r.publish();case "meta"->r.design()||r.publish()||r.data();default->r.data();};if(!allowed)throw new AccessDeniedException("未获授权管理此收集应用");}
++        else if(!scope.all()&&((Number)app.get("owner_id")).longValue()!=scope.user())throw new AccessDeniedException("应用不存在或没有管理权限");return app;
++    }
++    private Map<String,Object> view(Map<String,Object> row){
++        var result=new LinkedHashMap<String,Object>();result.put("id",row.get("id"));result.put("name",row.get("name"));result.put("revision",row.get("revision"));result.put("publishedVersion",row.get("published_version"));result.put("published",((Number)row.get("is_published")).intValue()==1);
++        var pe=portal.resource("FORM",row.get("id").toString());var rights=pe==null?new cn.iocoder.yudao.server.work.appliance.WorkPortalAccess.Rights(true,true,true,true,true,true,"ALL"):portal.rights(pe);result.put("canDesign",rights.design());result.put("canData",rights.data());result.put("canPublish",rights.publish());result.put("schema",parse(rights.design()||row.get("published_json")==null?row.get("draft_json"):row.get("published_json")));result.put("publicPath",pe!=null&&"INTERNAL".equals(pe.get("access_mode"))?"/t/"+row.get("tenant_id")+"/apps/"+pe.get("id"):"/t/"+row.get("tenant_id")+"/forms/"+row.get("public_key"));result.put("updatedAt",row.get("updated_at"));
++        result.put("submissionCount",rights.data()?jdbc.queryForObject("SELECT COUNT(*) FROM work_form_submission WHERE app_id=? AND tenant_id=?"+submissionScope(row.get("id").toString(),"id"),Long.class,row.get("id"),scope.tenant()):0);return result;
++    }
++    public List<Map<String,Object>> list(){var out=new ArrayList<Map<String,Object>>();for(var row:jdbc.queryForList("SELECT * FROM work_form_app WHERE tenant_id=? ORDER BY updated_at DESC LIMIT 300",scope.tenant()))try{owned(row.get("id").toString(),false,"meta");out.add(view(row));}catch(AccessDeniedException ignored){}return out;}
++    public Map<String,Object> get(String id){return view(owned(id,false,"meta"));}
++    public String submissionScope(String id,String column){if(!column.matches("[a-z_.]+"))throw new IllegalArgumentException();var entry=portal.resource("FORM",id);if(entry==null)return "";var r=portal.rights(entry);if(!r.data())throw new AccessDeniedException("未授权查看收集结果");return r.range().equals("ALL")?"":" AND "+column+" IN (SELECT ps.submission_id FROM work_form_submitter ps WHERE ps.tenant_id="+scope.tenant()+portal.rowSql(r.range(),"ps.user_id")+")";}
++    public Map<String,Object> options(){return Map.of("bpmAvailable",modules.opened(scope.tenant(),"bpm"),"users",jdbc.queryForList("SELECT id,nickname AS name FROM system_users WHERE tenant_id=? AND status=0 AND deleted=0 ORDER BY id LIMIT 200",scope.tenant()));}
++    public Map<String,Object> create(JsonNode source){
++        var schema=schemas.normalize(source);String id=UUID.randomUUID().toString();
++        jdbc.update("INSERT INTO work_form_app (id,tenant_id,owner_id,name,draft_json,public_key) VALUES (?,?,?,?,?,?)",id,scope.tenant(),scope.user(),schema.path("name").asText(),schema.toString(),token());return get(id);
++    }
++    public Map<String,Object> save(String id,int revision,JsonNode source){
++        owned(id,false,"design");var schema=schemas.normalize(source);
++        if(jdbc.update("UPDATE work_form_app SET name=?,draft_json=?,revision=revision+1 WHERE id=? AND tenant_id=? AND revision=?",schema.path("name").asText(),schema.toString(),id,scope.tenant(),revision)!=1)throw new IllegalStateException("应用已被修改，请刷新后重试");return get(id);
++    }
++    public Map<String,Object> publish(String id,int revision){
++        return tx.execute(status->{var app=owned(id,true,"publish");if(((Number)app.get("revision")).intValue()!=revision)throw new IllegalStateException("请刷新后发布最新草稿");
++            ObjectNode schema=(ObjectNode)parse(app.get("draft_json"));int version=((Number)app.get("published_version")).intValue()+1;
++            if(schema.path("flow").path("mode").asText().equals("approval")){
++                if(!modules.opened(scope.tenant(),"bpm"))throw new IllegalArgumentException("当前企业未开通 BPM，请选择直接收集");
++                for(JsonNode idNode:schema.path("flow").path("approvers")){long reviewer=idNode.asLong();if(jdbc.queryForObject("SELECT COUNT(*) FROM system_users WHERE tenant_id=? AND id=? AND deleted=0 AND status=0",Integer.class,scope.tenant(),reviewer)!=1)throw new IllegalArgumentException("审批人已停用或不属于本企业");}
++                schema.put("processKey",bpm.publish(id,version,scope.user(),schema));
++            }
++            jdbc.update("UPDATE work_form_app SET published_json=?,published_version=?,is_published=1,publisher_id=? WHERE id=? AND tenant_id=?",schema.toString(),version,scope.user(),id,scope.tenant());return get(id);
++        });
++    }
++    public void unpublish(String id){owned(id,false,"publish");jdbc.update("UPDATE work_form_app SET is_published=0 WHERE id=? AND tenant_id=?",id,scope.tenant());}
++    public Map<String,Object> copy(String id){ObjectNode draft=((ObjectNode)parse(owned(id,false,"design").get("draft_json"))).deepCopy();draft.put("name",draft.path("name").asText().substring(0,Math.min(110,draft.path("name").asText().length()))+" · 副本");return create(draft);}
++    private Map<String,Object> published(String publicKey,boolean lock){
++        if(publicKey==null||!publicKey.matches("[A-Za-z0-9_-]{32}"))throw new IllegalArgumentException("收集页不存在或已经关闭");
++        var rows=jdbc.queryForList("SELECT * FROM work_form_app WHERE public_key=? AND is_published=1"+(lock?" FOR UPDATE":""),publicKey);
++        if(rows.isEmpty())throw new IllegalArgumentException("收集页不存在或已经关闭");return rows.get(0);
++    }
++    private void validatePublished(Map<String,Object> app){
++        portal.validateFormAccess(app.get("id").toString());
++        long tenant=((Number)app.get("tenant_id")).longValue(),publisher=((Number)app.get("publisher_id")).longValue();tenants.validTenant(tenant);
++        if(!modules.opened(tenant,"forms")||!permissions.hasAnyPermissions(publisher,"work:forms:publish")&&portal.resource("FORM",app.get("id").toString())==null||jdbc.queryForObject("SELECT COUNT(*) FROM system_users WHERE tenant_id=? AND id=? AND deleted=0 AND status=0",Integer.class,tenant,publisher)!=1)throw new IllegalArgumentException("收集页已暂停，请联系发布者");
++    }
++    private void validateCollection(Map<String,Object> app){
++        long tenant=((Number)app.get("tenant_id")).longValue();JsonNode collection=parse(app.get("published_json")).path("collection");String end=collection.path("closesAt").asText("");
++        if(!end.isEmpty()&&java.time.Instant.now().isAfter(java.time.Instant.parse(end)))throw new IllegalArgumentException("本次收集已截止");
++        int limit=collection.path("limit").asInt();if(limit>0&&jdbc.queryForObject("SELECT COUNT(*) FROM work_form_submission WHERE app_id=? AND tenant_id=?",Long.class,app.get("id"),tenant)>=limit)throw new IllegalArgumentException("已达到本次收集名额上限");
++    }
++    public Map<String,Object> page(String publicKey){
++        var app=published(publicKey,false);long tenant=((Number)app.get("tenant_id")).longValue();return inTenant(tenant,()->{
++            validatePublished(app);validateCollection(app);String nonce=token();redis.opsForValue().set("work:form:nonce:"+hash(nonce),app.get("id")+":"+app.get("published_version"),Duration.ofMinutes(30));
++            if(portal.realFormActor(app.get("id").toString()))redis.opsForValue().set("work:form:actor:"+hash(nonce),String.valueOf(scope.user()),Duration.ofMinutes(30));ObjectNode schema=((ObjectNode)parse(app.get("published_json"))).deepCopy();schema.remove(List.of("flow","processKey"));
++            return Map.of("schema",schema,"version",app.get("published_version"),"nonce",nonce);
++        });
++    }
++    public Map<String,Object> submit(String publicKey,JsonNode input,String remoteAddress){
++        var app=published(publicKey,false);long tenant=((Number)app.get("tenant_id")).longValue();
++        return inTenant(tenant,()->tx.execute(status->{
++            var current=published(publicKey,true);validatePublished(current);String id=current.get("id").toString();int version=input.path("version").asInt();
++            String key=input.path("requestKey").asText();if(!key.matches("[a-f0-9]{32}"))throw new IllegalArgumentException("提交标识无效");
++            String digest=hash(input.path("answers").toString()+(input.path("attachments").isEmpty()?"":input.path("attachments").toString()));var existing=jdbc.queryForList("SELECT id,input_hash FROM work_form_submission WHERE app_id=? AND request_key=?",id,key);
++            if(!existing.isEmpty()){var submitters=jdbc.queryForList("SELECT user_id FROM work_form_submitter WHERE submission_id=? AND tenant_id=?",existing.get(0).get("id"),tenant);if(!submitters.isEmpty()&&(!portal.realFormActor(id)||((Number)submitters.get(0).get("user_id")).longValue()!=scope.user())||submitters.isEmpty()&&portal.realFormActor(id))throw new AccessDeniedException("提交记录不属于当前账号");if(!existing.get(0).get("input_hash").equals(digest))throw new IllegalStateException("提交内容已变化，请重新提交");return Map.of("receipt",existing.get(0).get("id"),"replayed",true);}
++            validateCollection(current);
++            if(version!=((Number)current.get("published_version")).intValue())throw new IllegalStateException("表单已更新，请刷新后填写");
++            JsonNode schema=parse(current.get("published_json"));var values=schemas.answers(schema,input.path("answers"));
++            String nonce=input.path("nonce").asText();String actor=redis.opsForValue().get("work:form:actor:"+hash(nonce));if(portal.realFormActor(id)&&actor==null||actor!=null&&(!portal.realFormActor(id)||!actor.equals(String.valueOf(scope.user()))))throw new AccessDeniedException("填写会话不属于当前账号");if(!nonce.matches("[A-Za-z0-9_-]{32}")||!(id+":"+version).equals(redis.opsForValue().getAndDelete("work:form:nonce:"+hash(nonce))))throw new IllegalArgumentException("填写页面已过期，请刷新后重试");
++            String rate="work:form:rate:"+id+":"+hash(remoteAddress);Long count=redis.opsForValue().increment(rate);if(count!=null&&count==1)redis.expire(rate,Duration.ofMinutes(1));if(count!=null&&count>60)throw new IllegalStateException("提交较频繁，请稍后重试");
++            String submission=UUID.randomUUID().toString();String process=null;
++            if(schemas.needsApproval(schema,values)){
++                if(!modules.opened(tenant,"bpm"))throw new IllegalStateException("审批服务未开通，请联系发布者");
++                if(portal.realFormActor(id)){String actorKey=UUID.nameUUIDFromBytes(("form:"+id+":"+scope.user()).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();String definition=internalBpm.publish(actorKey,version,scope.user(),schema);process=internalBpm.start(scope.user(),definition,submission,values);}else process=bpm.start(((Number)current.get("publisher_id")).longValue(),schema.path("processKey").asText(),submission,values);
++            }
++            jdbc.update("INSERT INTO work_form_submission (id,tenant_id,app_id,published_version,request_key,input_hash,answers_json,schema_json,process_instance_id,status) VALUES (?,?,?,?,?,?,?,?,?,?)",submission,tenant,id,version,key,digest,values.toString(),schema.toString(),process,process==null?"COLLECTED":"PROCESSING");
++            attachments.attach(tenant,id,submission,nonce,input.path("attachments"));if(portal.realFormActor(id)){var pe=portal.resource("FORM",id);jdbc.update("INSERT INTO work_form_submitter(submission_id,tenant_id,form_id,entry_id,user_id) VALUES(?,?,?,?,?)",submission,tenant,id,pe.get("id"),scope.user());portal.request(pe.get("id").toString(),"FORM",submission,current.get("name").toString());}
++            return Map.of("receipt",submission,"replayed",false);
++        }));
++    }
++    public List<Map<String,Object>> submissions(String id){
++        owned(id,false);var rows=jdbc.queryForList("SELECT s.id,s.published_version,s.answers_json,s.schema_json,s.process_instance_id,s.status,s.created_at,p.stage,p.note,p.revision AS handling_revision FROM work_form_submission s LEFT JOIN work_form_progress p ON p.submission_id=s.id AND p.tenant_id=s.tenant_id WHERE s.app_id=? AND s.tenant_id=?"+submissionScope(id,"s.id")+" ORDER BY s.created_at DESC LIMIT 500",id,scope.tenant());
++        List<Map<String,Object>> result=new ArrayList<>();for(var row:rows){String state=row.get("status").toString();Object process=row.get("process_instance_id");
++            if(process!=null){var instance=history.createHistoricProcessInstanceQuery().processInstanceId(process.toString()).processInstanceTenantId(Long.toString(scope.tenant())).includeProcessVariables().singleResult();if(instance!=null){Object value=instance.getProcessVariables().get("PROCESS_STATUS");if(value instanceof Number n)state=switch(n.intValue()){case 2->"APPROVED";case 3->"REJECTED";case 4->"CANCELLED";default->"PROCESSING";};}}
++            Map<String,Object> entry=new LinkedHashMap<>();entry.put("id",row.get("id"));entry.put("version",row.get("published_version"));entry.put("createdAt",row.get("created_at"));entry.put("answers",parse(row.get("answers_json")));entry.put("rules",parse(row.get("schema_json")).path("rules"));entry.put("processInstanceId",process);entry.put("status",state);
++            entry.put("stage",row.get("stage")==null?"NEW":row.get("stage"));entry.put("note",row.get("note")==null?"":row.get("note"));entry.put("handlingRevision",row.get("handling_revision")==null?0:row.get("handling_revision"));result.add(entry);
++        }return result;
++    }
++    public Object handle(String id,String submission,JsonNode body){return tx.execute(status->{
++        owned(id,false);var entry=portal.resource("FORM",id);if(entry!=null&&(!portal.rights(entry).write()||jdbc.queryForObject("SELECT COUNT(*) FROM work_form_submitter WHERE tenant_id=? AND submission_id=?"+portal.rowSql(portal.writeRange(entry),"user_id"),Integer.class,scope.tenant(),submission)!=1&&!portal.writeRange(entry).equals("ALL")))throw new AccessDeniedException("此记录不在可办理范围");if(jdbc.queryForObject("SELECT COUNT(*) FROM work_form_submission WHERE id=? AND app_id=? AND tenant_id=?"+submissionScope(id,"id"),Integer.class,submission,id,scope.tenant())!=1)throw new AccessDeniedException("记录未授权");var rows=jdbc.queryForList("SELECT id FROM work_form_submission WHERE id=? AND app_id=? AND tenant_id=? FOR UPDATE",submission,id,scope.tenant());if(rows.isEmpty())throw new AccessDeniedException("提交记录不存在");
++        String stage=body.path("stage").asText(),note=body.path("note").asText().trim();if(!Set.of("NEW","ACTIVE","DONE").contains(stage)||note.length()>2000)throw new IllegalArgumentException("办理状态或备注无效");
++        var prior=jdbc.queryForList("SELECT revision FROM work_form_progress WHERE submission_id=? AND tenant_id=?",submission,scope.tenant());int revision=prior.isEmpty()?0:((Number)prior.get(0).get("revision")).intValue();
++        if(revision!=body.path("revision").asInt())throw new IllegalStateException("该记录已由其他人更新，请刷新后重试");
++        jdbc.update("INSERT INTO work_form_progress (submission_id,tenant_id,app_id,stage,note,revision,updated_by) VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE stage=VALUES(stage),note=VALUES(note),revision=VALUES(revision),updated_by=VALUES(updated_by)",submission,scope.tenant(),id,stage,note,revision+1,scope.user());
++        jdbc.update("INSERT INTO work_form_activity (submission_id,tenant_id,app_id,stage,note,actor_id) VALUES (?,?,?,?,?,?)",submission,scope.tenant(),id,stage,note,scope.user());return Map.of("revision",revision+1);
++    });}
++    public Object activity(String id,String submission){owned(id,false);if(jdbc.queryForObject("SELECT COUNT(*) FROM work_form_submission WHERE id=? AND app_id=? AND tenant_id=?"+submissionScope(id,"id"),Integer.class,submission,id,scope.tenant())!=1)throw new AccessDeniedException("记录未授权");return jdbc.queryForList("SELECT a.stage,a.note,a.created_at AS createdAt,u.nickname AS actor FROM work_form_activity a LEFT JOIN system_users u ON u.id=a.actor_id AND u.tenant_id=a.tenant_id WHERE a.submission_id=? AND a.app_id=? AND a.tenant_id=? ORDER BY a.id DESC LIMIT 100",submission,id,scope.tenant());}
++    public Map<String,Object> connectorKey(String id){
++        owned(id,false,"publish");owned(id,false,"data");var entry=portal.resource("FORM",id);if(entry!=null&&!portal.rights(entry).range().equals("ALL"))throw new AccessDeniedException("汇总连接需要全部数据权限");String key="work-form-"+token();jdbc.update("INSERT INTO work_form_connector (app_id,tenant_id,user_id,token_hash) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),token_hash=VALUES(token_hash),created_at=NOW()",id,scope.tenant(),scope.user(),hash(key));
++        return Map.of("key",key,"path","/admin-api/work/form-tools/mcp","scope","仅此应用的汇总统计，不含填写人原始文本；重新生成会使旧密钥失效");
++    }
++    public void revokeConnector(String id){owned(id,false);jdbc.update("DELETE FROM work_form_connector WHERE app_id=? AND tenant_id=?",id,scope.tenant());}
++    public Object mcp(String credential,JsonNode request){
++        if(credential==null||!credential.startsWith("Bearer work-form-")||credential.length()>100)throw new AccessDeniedException("连接凭据无效");
++        var rows=jdbc.queryForList("SELECT c.*,a.name,a.is_published FROM work_form_connector c JOIN work_form_app a ON a.id=c.app_id AND a.tenant_id=c.tenant_id WHERE c.token_hash=?",hash(credential.substring(7)));
++        if(rows.size()!=1)throw new AccessDeniedException("连接凭据已失效");var config=rows.get(0);long tenant=((Number)config.get("tenant_id")).longValue(),user=((Number)config.get("user_id")).longValue();
++        return inTenant(tenant,()->{
++            tenants.validTenant(tenant);if(!modules.opened(tenant,"forms")||!permissions.hasAnyPermissions(user,"work:forms:publish")||jdbc.queryForObject("SELECT COUNT(*) FROM system_users WHERE tenant_id=? AND id=? AND status=0 AND deleted=0",Integer.class,tenant,user)!=1)throw new AccessDeniedException("连接授权已撤回");
++            var principal=jdbc.queryForList("SELECT owner_id FROM work_portal_app WHERE tenant_id=? AND kind='FORM' AND resource_id=?",tenant,config.get("app_id"));if(!principal.isEmpty()){boolean full=jdbc.queryForObject("SELECT COUNT(*) FROM work_portal_app e WHERE e.tenant_id=? AND e.kind='FORM' AND e.resource_id=? AND (e.owner_id=? OR EXISTS(SELECT 1 FROM system_user_role ur JOIN system_role r ON r.id=ur.role_id WHERE ur.user_id=? AND ur.deleted=0 AND r.tenant_id=e.tenant_id AND r.deleted=0 AND r.status=0 AND r.code IN ('super_admin','tenant_admin')) OR EXISTS(SELECT 1 FROM work_portal_grant g WHERE g.entry_id=e.id AND g.tenant_id=e.tenant_id AND g.can_data=1 AND g.data_scope='ALL' AND (g.subject_type='USER' AND g.subject_id=? OR g.subject_type='DEPT' AND g.subject_id=(SELECT dept_id FROM system_users WHERE id=? AND tenant_id=e.tenant_id) OR g.subject_type='ROLE' AND g.subject_id IN (SELECT r.id FROM system_role r JOIN system_user_role ur ON ur.role_id=r.id WHERE ur.user_id=? AND ur.deleted=0 AND r.tenant_id=e.tenant_id AND r.deleted=0 AND r.status=0))))",Integer.class,tenant,config.get("app_id"),user,user,user,user,user)>0;if(!full)throw new AccessDeniedException("数据管理授权已撤销");}
++            String method=request.path("method").asText();Object id=json.convertValue(request.path("id"),Object.class);Object result;
++            if(method.startsWith("notifications/"))return null;
++            if(method.equals("initialize"))result=Map.of("protocolVersion","2025-03-26","capabilities",Map.of("tools",Map.of()),"serverInfo",Map.of("name","Work 表单统计","version","1.0.0"));
++            else if(method.equals("ping"))result=Map.of();
++            else if(method.equals("tools/list"))result=Map.of("tools",List.of(Map.of("name","get_collection_summary","description","读取“"+config.get("name")+"”的真实收集数量、审批数量和选项分布。只读，不返回个人原始文本。","inputSchema",Map.of("type","object","properties",Map.of(),"additionalProperties",false))));
++            else if(method.equals("tools/call")&&request.path("params").path("name").asText().equals("get_collection_summary")){
++                String app=config.get("app_id").toString();long total=jdbc.queryForObject("SELECT COUNT(*) FROM work_form_submission WHERE app_id=? AND tenant_id=?",Long.class,app,tenant);long approvals=jdbc.queryForObject("SELECT COUNT(*) FROM work_form_submission WHERE app_id=? AND tenant_id=? AND process_instance_id IS NOT NULL",Long.class,app,tenant);
++                Map<String,Object> facts=new LinkedHashMap<>();facts.put("application",config.get("name"));facts.put("totalSubmissions",total);facts.put("sentToApproval",approvals);facts.put("source","Work 低代码业务接口实时查询");facts.put("queriedAt",java.time.OffsetDateTime.now().toString());
++                var entries=jdbc.queryForList("SELECT answers_json,schema_json FROM work_form_submission WHERE app_id=? AND tenant_id=? ORDER BY created_at DESC LIMIT 500",app,tenant);Map<String,Map<String,Integer>> distributions=new LinkedHashMap<>();
++                for(var entry:entries){JsonNode values=parse(entry.get("answers_json"));for(JsonNode rule:parse(entry.get("schema_json")).path("rules")){if(!Set.of("radio","select","checkbox").contains(rule.path("type").asText()))continue;JsonNode answer=values.path(rule.path("field").asText());for(JsonNode option:rule.path("options")){boolean hit=answer.isArray()?java.util.stream.StreamSupport.stream(answer.spliterator(),false).anyMatch(v->v.asText().equals(option.path("value").asText())):answer.asText().equals(option.path("value").asText());if(hit)distributions.computeIfAbsent(rule.path("title").asText(),k->new LinkedHashMap<>()).merge(option.path("label").asText(),1,Integer::sum);}}}
++                facts.put("optionCounts",distributions);facts.put("distributionSampleSize",entries.size());result=Map.of("content",List.of(Map.of("type","text","text",json.valueToTree(facts).toString())),"isError",false);
++            }else return Map.of("jsonrpc","2.0","id",id==null?0:id,"error",Map.of("code",-32601,"message","Unsupported method or tool"));
++            return Map.of("jsonrpc","2.0","id",id==null?0:id,"result",result);
++        });
++    }
++}

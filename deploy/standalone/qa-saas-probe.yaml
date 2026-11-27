@@ -1,0 +1,11 @@
+# QA only: exercise the identical release in SaaS mode against an isolated QA database.
+services:
+  saas-check:
+    extends:
+      file: ${WORK_RELEASE_DIR}/compose.yaml
+      service: api
+    environment:
+      WORK_DEPLOYMENT_MODE: saas
+    restart: "no"
+    ports:
+      - "127.0.0.1:48182:48080"

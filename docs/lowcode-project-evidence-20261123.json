@@ -1,0 +1,72 @@
+[
+  {
+    "repo": "baidu/amis",
+    "commit": "43a33ee066990589f5891674e645c4c927761fe5",
+    "license_url": "https://github.com/baidu/amis/blob/43a33ee066990589f5891674e645c4c927761fe5/LICENSE",
+    "sha256": "d4982381ea1c2751a3ec727b8852c79d2f4e06f0153ba2c4f7e93d4189829e72",
+    "license_start": "                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n     "
+  },
+  {
+    "repo": "xaboy/form-create",
+    "commit": "d388af4cb211ea262d050a6ae2624a471578fb43",
+    "license_url": "https://github.com/xaboy/form-create/blob/d388af4cb211ea262d050a6ae2624a471578fb43/LICENSE",
+    "sha256": "6947a9e9c6862d14264d75eeaf0ee2639095bf226bf48e3e67f1f7f8df46126a",
+    "license_start": "MIT License\n\nCopyright (c) 2022 xaboy\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom t"
+  },
+  {
+    "repo": "xaboy/form-create-designer",
+    "commit": "639008f2926a224253cc329e926fb8888e580e07",
+    "license_url": "https://github.com/xaboy/form-create-designer/blob/639008f2926a224253cc329e926fb8888e580e07/LICENSE",
+    "sha256": "4191543b486334f6b1a3f757ebec846dca2d1dbda77a74ba5f66e3228e3c779f",
+    "license_start": "MIT License\n\nCopyright (c) 2021 xaboy\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom t"
+  },
+  {
+    "repo": "GrapesJS/grapesjs",
+    "commit": "bf2d83cd750528cb5f4a56aa1d3f8c95b007f833",
+    "license_url": "https://github.com/GrapesJS/grapesjs/blob/bf2d83cd750528cb5f4a56aa1d3f8c95b007f833/packages/core/LICENSE",
+    "sha256": "1a7603ac82661e3ec4f0ad015e37f68ab62c85c725f07659b81760edb459ff8d",
+    "license_start": "Copyright (c) 2017-current, Artur Arseniev\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without modification,\nare permitted provided that the following conditions are met:\n\n- Redistributions of source code must retain the above copyright notice, this\n  list of conditions and the following disclaimer.\n- Redistributions in binary form must reproduce the above copy"
+  },
+  {
+    "repo": "surveyjs/survey-library",
+    "commit": "f67be64717f6110eeaa833fe6c33d22044c07521",
+    "license_url": "https://github.com/surveyjs/survey-library/blob/f67be64717f6110eeaa833fe6c33d22044c07521/LICENSE",
+    "sha256": "ef2cef07ff83d3ab514f530d85b8b86eb5979f2897eabb875cb69c2bbd8ee611",
+    "license_start": "MIT License\n\nCopyright (c) 2015-2026 Devsoft Baltic OÜ - http://surveyjs.io/\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the So"
+  },
+  {
+    "repo": "surveyjs/survey-creator",
+    "commit": "fabd8cb857672b42819205a82d4a47f4bd562400",
+    "license_url": "https://github.com/surveyjs/survey-creator/blob/fabd8cb857672b42819205a82d4a47f4bd562400/LICENSE",
+    "sha256": "80d032758375f3efa579819d8badae5e820459dd98f704734c00664f72541904",
+    "license_start": "Devsoft Baltic OÜ\n\nCommercial developer license for SurveyJS Creator, SurveyJS PDF Generator and SurveyJS Dashboard libraries.\n\nSurveyJS Creator, SurveyJS PDF Generator and SurveyJS Dashboard libraries are referred further as SurveyJS Commercial Libraries.\n\nCopyright (C) 2015-2026 DEVSOFT BALTIC OÜ.\n\nEND-USER LICENSE AGREEMENT\n\nFOR ALL SOFTWARE DEVELOPMENT PRODUCT(S) INCLUDED IN THIS DISTRIBUTION\n"
+  },
+  {
+    "repo": "appsmithorg/appsmith",
+    "commit": "2c94ae78fb29f23a1f46239c2a007ac79dc0fbee",
+    "license_url": "https://github.com/appsmithorg/appsmith/blob/2c94ae78fb29f23a1f46239c2a007ac79dc0fbee/LICENSE",
+    "sha256": "566320e116dc7f9ee1846e2e7b0d3e39ecb74468e56b8542d7fb3e2322fae3b3",
+    "license_start": "Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyri"
+  },
+  {
+    "repo": "nocobase/nocobase",
+    "commit": "adc997fb23555076878323905711c55091f73190",
+    "license_url": "https://github.com/nocobase/nocobase/blob/adc997fb23555076878323905711c55091f73190/LICENSE.txt",
+    "sha256": "b6a4a492ae944aac56d39d6eab7a55484873455d7ebc997cac29c4b758d0b8e9",
+    "license_start": "Updated Date: November 16, 2026\n\nNocoBase License Agreement\n\nNOCOBASE PTE. LTD., a Singaporean Exempt Private Company Limited by Shares with its principal place of business located at 112 ROBINSON ROAD, #03-01, SINGAPORE (\"The Company\") https://www.nocobase.com/ issues this License Agreement (\"Agreement\") to you. You, as an individual or a company (\"The User\"), will be deemed to voluntarily accept"
+  },
+  {
+    "repo": "FlowiseAI/Flowise",
+    "commit": "9291856d1ea4a4ceea9f8fef8ce14f4f6c81e8eb",
+    "license_url": "https://github.com/FlowiseAI/Flowise/blob/9291856d1ea4a4ceea9f8fef8ce14f4f6c81e8eb/LICENSE.md",
+    "sha256": "eb8cc244c81eb4a556f9ac22edc3033ac4fa12f7ef7a8899bb5ddc4578c2dd73",
+    "license_start": "Copyright (c) 2023-present FlowiseAI, Inc.\n\nPortions of this software are licensed as follows:\n\n-   All content that resides under https://github.com/FlowiseAI/Flowise/tree/main/packages/server/src/enterprise directory and files with explicit copyright notice such as [IdentityManager.ts](https://github.com/FlowiseAI/Flowise/tree/main/packages/server/src/IdentityManager.ts) are licensed under [Comm"
+  },
+  {
+    "repo": "langgenius/dify",
+    "commit": "8017daa9f68bdbe3842650fe38f354222533a16e",
+    "license_url": "https://github.com/langgenius/dify/blob/8017daa9f68bdbe3842650fe38f354222533a16e/LICENSE",
+    "sha256": "232cf91474932d5110ed304e53b6b742a58463857c571fae803fdf2ac36d7bb3",
+    "license_start": "# Open Source License\n\nDify is licensed under a modified version of the Apache License 2.0, with the following additional conditions:\n\n1. Dify may be utilized commercially, including as a backend service for other applications or as an application development platform for enterprises. Should the conditions below be met, a commercial license must be obtained from the producer:\n\na. Multi-tenant serv"
+  }
+]

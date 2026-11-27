@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "kind": "complete-worktree-patches",
+  "repositories": {
+    "backend": {
+      "path": "app/yudao",
+      "url": "https://github.com/YunaiV/ruoyi-vue-pro.git",
+      "commit": "da0d2a6ca2b83f7b60fe1943845fa5ea266cddd3",
+      "patch": "patches/public/backend-work.patch",
+      "sha256": "340304d1bff4413993d5f24ca664862910bea5bb35f928e4a40b1916f2cb09fe",
+      "tree": "7498e3db4f6409ba091582e230f145d7d12ebd21"
+    },
+    "mobile": {
+      "path": "app/yudao-ui-admin-uniapp",
+      "url": "https://github.com/yudaocode/yudao-ui-admin-uniapp.git",
+      "commit": "1375a027081d1af649c8a3bf322cce02fded1e60",
+      "patch": "patches/public/mobile-work.patch",
+      "sha256": "0bf26f5ff690042d3bc7b92604dccb49ccf214d23f7cb8d63a5726eac670eef8",
+      "tree": "ae258d10c65d337e420147c5847efee85a2a1788"
+    },
+    "goview": {
+      "path": "app/yudao-ui-go-view",
+      "url": "https://github.com/yudaocode/yudao-ui-go-view.git",
+      "commit": "be58daa1a52a553a4aab10ce1047a9ae0f2d0721",
+      "patch": "patches/public/goview-work.patch",
+      "sha256": "c8945c23b647c0611844e452b61f857c7cd06d96ba7e2184b7e20e35c1474f57",
+      "tree": "a13415095f4e51bd24373b672b68ca6ee8906452"
+    },
+    "mall": {
+      "path": "app/yudao-mall-uniapp",
+      "url": "https://github.com/yudaocode/yudao-mall-uniapp.git",
+      "commit": "9b3af4106719c080290f46eb9f6ffe86e67247a8",
+      "patch": "patches/public/mall-work.patch",
+      "sha256": "424a92db4627e7f53a058e65f66767d4d4ccf2b97fe3b4bd474f35a09be4564a",
+      "tree": "61ff89af8d077bfd74dbac8e50feefb04a6e0a38"
+    },
+    "frontend": {
+      "path": "app/yudao-ui-admin-vue3",
+      "url": "https://github.com/yudaocode/yudao-ui-admin-vue3.git",
+      "commit": "f6d3a83d2d3a553afaf08d863e88fe5cf7450fc8",
+      "patch": "patches/public/frontend-work.patch",
+      "sha256": "c6af75928f70ec827f231c4ab5e386b2eb232f81a9eaea6182c3ad2e5058cb28",
+      "tree": "98832f5f6a8ccae6b1b6803d445c037b048a976e"
+    }
+  }
+}

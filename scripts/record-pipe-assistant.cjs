@@ -1,0 +1,30 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{chromium}=require('../.runtime/qa/node_modules/playwright-core')
+const root='.runtime/pipe-erp',out=root+'/assistant/demo',base='http://localhost:8190',state=JSON.parse(fs.readFileSync(root+'/instance/installation.json','utf8')),admin=JSON.parse(fs.readFileSync(root+'/instance/bootstrap-admin.json','utf8')),qa=JSON.parse(fs.readFileSync(root+'/qa-accounts.json','utf8'))
+assert.equal(state.company,'管材ERP验收企业');fs.mkdirSync(out,{recursive:true})
+;(async()=>{const b=await chromium.launch({channel:'msedge',headless:true}),contexts=[],shots={},errors=[];let activePage
+ async function login(account,mobile=false){const ctx=await b.newContext({viewport:mobile?{width:390,height:844}:{width:1600,height:900},recordVideo:{dir:out+'/raw',size:mobile?{width:390,height:844}:{width:1600,height:900}}});contexts.push(ctx);const p=await ctx.newPage();p.setDefaultTimeout(45000);p.on('pageerror',e=>errors.push(e.message));await p.goto(base+'/login');await p.locator('input[placeholder*=用户名]:visible').fill(account.username);await p.locator('input[type=password]:visible').fill(account.password);await p.getByRole('button',{name:'登录',exact:true}).click();await p.waitForURL(u=>!u.pathname.endsWith('/login'),{timeout:90000});return p}
+ const wait=ms=>new Promise(r=>setTimeout(r,ms)),settle=async p=>{await p.getByTestId('pipe-workbench').waitFor();await p.waitForFunction(()=>document.querySelector('.pipe-workbench')?.getAttribute('aria-busy')==='false')}
+ async function assistant(p){await p.getByRole('button',{name:'业务助手',exact:true}).click();await p.getByTestId('pipe-assistant').waitFor();await p.waitForFunction(()=>document.querySelector('[data-testid=pipe-assistant]')?.getAttribute('aria-busy')==='false')}
+ async function ask(p,text){await p.locator('#assistant-query').fill(text);await p.getByRole('button',{name:'办理',exact:true}).click();await p.waitForFunction(()=>document.querySelector('[data-testid=pipe-assistant]')?.getAttribute('aria-busy')==='false',{},{timeout:190000})}
+ async function shot(key,p,work){activePage=p;const started=Date.now();await work();await wait(2500);await p.screenshot({path:out+'/'+key+'.png'});shots[key]={video:await p.video().path(),offset:(Date.now()-pageStarts.get(p)-(Date.now()-started))/1000,duration:(Date.now()-started)/1000,mobile:p.viewportSize().width<500};console.log('RECORDED',key)}
+ const pageStarts=new Map();const p=await login(admin);pageStarts.set(p,Date.now());const recordStart=Date.now();await p.goto(base+'/pipe/workbench');await settle(p)
+ // Offsets use the browser video's elapsed clock, including login before the first shot.
+ const rawStart=fs.statSync(await p.video().path()).birthtimeMs;pageStarts.set(p,rawStart)
+ try{
+ await shot('employees',p,async()=>{await assistant(p);await ask(p,'查询全部员工')})
+ await shot('navigation',p,async()=>{await ask(p,'打开培训考试');await p.locator('.assistant-result').getByRole('button',{name:'打开培训考试',exact:true}).click();await settle(p)})
+ await shot('payroll-preview',p,async()=>{await assistant(p);await ask(p,'试算本月工资');await p.getByRole('button',{name:'确认试算工资',exact:true}).waitFor()})
+ await shot('payroll-done',p,async()=>{await p.getByRole('button',{name:'确认试算工资',exact:true}).click();await p.getByText('工资试算已完成，草稿待财务复核。',{exact:true}).waitFor()})
+ await shot('visit-preview',p,async()=>{await p.locator('.assistant input[type=file]').setInputFiles(root+'/visit-synthetic.wav');await p.getByRole('button',{name:'确认存入客户档案',exact:true}).waitFor({timeout:190000});await p.locator('.visit-preview .el-select__wrapper').click();await p.locator('.el-select-dropdown__item:visible').first().click();const action=p.locator('.visit-preview textarea').nth(1);if(!(await action.inputValue()).trim())await action.fill('明天发送报价，下周安排样品');await p.locator('.visit-preview .el-date-editor input').fill('2026-11-25 10:00:00');await p.locator('.visit-preview .el-date-editor input').press('Enter');await p.locator('.visit-preview .el-date-editor input').blur()})
+ await shot('visit-done',p,async()=>{await p.getByRole('button',{name:'确认存入客户档案',exact:true}).click();await p.getByText('拜访记录已存入客户档案。',{exact:true}).waitFor();await p.locator('.assistant-result').getByRole('button',{name:'打开业务页面',exact:true}).click();await p.locator('.advanced').waitFor()})
+ await p.goto(base+'/pipe/workbench');await settle(p);await assistant(p)
+ await shot('model-local',p,async()=>{await p.getByRole('button',{name:'模型设置',exact:true}).click();await p.getByRole('dialog',{name:'语言模型设置'}).waitFor()})
+ await shot('model-external',p,async()=>{await p.getByRole('dialog',{name:'语言模型设置'}).getByText('外部 API',{exact:true}).click()})
+ await p.getByRole('dialog',{name:'语言模型设置'}).getByRole('button',{name:'取消',exact:true}).click();await p.goto(base+'/pipe/workbench?tab=settings');await settle(p)
+ await shot('wecom-config',p,async()=>{await p.getByRole('button',{name:'企业微信配置',exact:true}).click();await p.locator('[data-field=factoryCoordinateSystem]').waitFor()})
+ await shot('wecom-check',p,async()=>{await p.getByRole('dialog').getByRole('button',{name:'取消',exact:true}).click();await p.getByRole('button',{name:'检查企业微信连接',exact:true}).click();await p.locator('.wecom-check .el-alert').waitFor();await p.locator('.wecom-check summary').click()})
+ const phone=await login(qa.worker,true);pageStarts.set(phone,fs.statSync(await phone.video().path()).birthtimeMs);await phone.goto(base+'/pipe/mobile');await settle(phone)
+ await shot('mobile-exams',phone,async()=>{await assistant(phone);await ask(phone,'查询我的考试情况')})
+ assert.equal(errors.length,0);for(const c of contexts)await c.close();fs.writeFileSync(out+'/recording.json',JSON.stringify({version:state.version,shots,errors,kind:'actual local application; synthetic test data and synthesized voice fixture; no customer WeCom credentials'},null,2))
+ }catch(e){if(activePage)await activePage.screenshot({path:out+'/failure.png',fullPage:true});throw e}finally{await b.close()}
+})().catch(e=>{console.error(e);process.exit(1)})

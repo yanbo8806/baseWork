@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('app/yudao/yudao-server/src/main/java/cn/iocoder/yudao/server/work/aistudio/WorkAiStudioService.java');t=p.read_text('utf8');old='String app=c.get("app_id").toString();if(context.get("sourceId")!=null)';new='String app=c.get("app_id").toString();String check=Objects.toString(c.get("check_id"),"");if(!check.isBlank())businessChecks.get(app,check);if(context.get("sourceId")!=null)';assert old in t;p.write_text(t.replace(old,new),'utf8')

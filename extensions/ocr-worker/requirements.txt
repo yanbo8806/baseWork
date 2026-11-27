@@ -1,0 +1,9 @@
+# Original Xiaomi MCP handles OCR; FastAPI provides the authenticated application boundary.
+fastapi==0.115.14
+uvicorn==0.34.3
+python-multipart==0.0.20
+beautifulsoup4==4.13.4
+paddlepaddle==3.2.2
+paddlex[cv]==3.4.2
+shapely==2.1.2
+httpx==0.28.1

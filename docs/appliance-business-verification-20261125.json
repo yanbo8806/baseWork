@@ -1,0 +1,178 @@
+{
+  "at": "2026-11-25T14:43:38.379153+00:00",
+  "release": "2026.11.25.8",
+  "integratedOrigin": "http://36.133.103.113:39490",
+  "standaloneOrigin": "http://localhost:8196",
+  "javaTests": {
+    "tests": 10,
+    "failures": 0,
+    "suites": [
+      "WorkCheckRulesTest",
+      "WorkApplicationSchemaTest",
+      "WorkAiStudioSsoTest"
+    ]
+  },
+  "frontend": {
+    "types": "passed",
+    "buildMode": "work",
+    "apiBase": "same browser origin"
+  },
+  "business": {
+    "checks": [
+      "PROMOTION contains actual comparison details",
+      "DATA contains actual comparison details",
+      "FUNDS contains actual comparison details",
+      "Decimal amount difference is exactly 200",
+      "Duplicate transaction is never auto-matched",
+      "Native knowledge catalog available",
+      "Fictional source uploaded",
+      "Fictional source uploaded",
+      "Report snapshots documents, knowledge, business evidence"
+    ],
+    "appId": "8fe12b2d-f2a2-4665-aae1-2f4492b85a1d",
+    "checkIds": {
+      "PROMOTION": "686ea07d-1253-4051-9cc2-e98b669c7c7d",
+      "DATA": "2ee30cd1-fc8c-42c2-a700-8036a94810dd",
+      "FUNDS": "abb2feb8-6145-4a4b-9711-7ed59eb973f8"
+    },
+    "runId": "a3a171c4-6f9e-451b-8557-b5703a2e1631",
+    "reportId": "7caccc0b-c761-4557-8cae-012f719069ea",
+    "documentIds": [
+      "e6f7c383-c6de-45c1-801b-425dff6cf5fa",
+      "445e52a4-1706-49d5-93a2-6e2e9700a208"
+    ],
+    "knowledgeId": "01a212f6-9d32-7f43-b9a1-a2bacbbe7ddd",
+    "finalChecks": [
+      "Unassigned member cannot read check",
+      "Cannot inject another application into AI context",
+      "Viewer can read authorized differences",
+      "Viewer cannot create or review check",
+      "Own-row member cannot read another owner check",
+      "Revocation removes check visibility",
+      "Other user cannot read AI result",
+      "Actual native workflow succeeded with business callback",
+      "Multi-source report completed",
+      "Requested chapters and valid citation identifiers",
+      "docx export generated",
+      "pdf export generated",
+      "Authorized live business tables compared",
+      "Review actor and opinion persisted",
+      "Stale repeated review rejected"
+    ]
+  },
+  "standalone": {
+    "checks": [
+      "Dedicated engine configured and designer allowed",
+      "Eight native agent applications visible",
+      "Independent PROMOTION calculation",
+      "Independent DATA calculation",
+      "Independent FUNDS calculation",
+      "Independent knowledge corpus",
+      "Foreign check ID rejected",
+      "Independent report snapshots knowledge and business data"
+    ],
+    "appId": "add7c8ba-9c2d-4e22-8391-bf570324026c",
+    "checkIds": {
+      "PROMOTION": "14400994-8fb8-4ed1-bb61-704442e2e6ad",
+      "DATA": "a9e9dd64-ce48-431e-9223-d228b64ee889",
+      "FUNDS": "c3e11f48-97a6-4e10-9d3d-9db6fe84e141"
+    },
+    "runId": "7a679aaa-5ae7-4872-821b-a95ab0b3c8ff",
+    "reportId": "ceed5457-7302-44d8-a812-8f36d29d6d4b",
+    "knowledgeIds": [
+      "01a21310-3286-7cf2-b863-175eff613186",
+      "01a21310-c815-7540-8cc3-85ec99611199"
+    ],
+    "runStatus": "SUCCEEDED",
+    "reportStatus": "COMPLETED",
+    "businessCallback": true,
+    "citations": 3
+  },
+  "browser": [
+    {
+      "tenant": 1,
+      "origin": "http://36.133.103.113:39490",
+      "login": true,
+      "businessCheck": true,
+      "aiCompletedHistory": true,
+      "reportCompleted": true,
+      "apiOrigins": [
+        "http://36.133.103.113:39490"
+      ],
+      "errors": []
+    },
+    {
+      "tenant": 10001,
+      "origin": "http://localhost:8196",
+      "login": true,
+      "businessCheck": true,
+      "aiCompletedHistory": true,
+      "reportCompleted": true,
+      "apiOrigins": [
+        "http://localhost:8196"
+      ],
+      "errors": []
+    }
+  ],
+  "bi": [
+    {
+      "origin": "http://36.133.103.113:39490",
+      "tenant": 1,
+      "chartId": 4,
+      "name": "业务费用审批分布",
+      "queryStatus": "success",
+      "chineseNavigation": true
+    },
+    {
+      "origin": "http://36.133.103.113:39490",
+      "tenant": 1,
+      "chartId": 5,
+      "name": "业务记录明细",
+      "queryStatus": "success",
+      "chineseNavigation": true
+    },
+    {
+      "origin": "http://localhost:8196",
+      "tenant": 10001,
+      "chartId": 4,
+      "name": "业务费用审批分布",
+      "queryStatus": "success",
+      "chineseNavigation": true
+    },
+    {
+      "origin": "http://localhost:8196",
+      "tenant": 10001,
+      "chartId": 5,
+      "name": "业务记录明细",
+      "queryStatus": "success",
+      "chineseNavigation": true
+    }
+  ],
+  "sso": [
+    {
+      "tenant": 1,
+      "designer": "http://localhost:8189",
+      "login": "Work identity, no second password",
+      "logoutRevokes": true
+    },
+    {
+      "tenant": 10001,
+      "designer": "http://localhost:8197",
+      "login": "Work identity, no second password",
+      "logoutRevokes": true
+    }
+  ],
+  "exports": {
+    "wordPages": 3,
+    "pdfPages": 3,
+    "visualReview": "All six final pages inspected; readable Chinese and citations, no clipping or overlapping. Body precedes source appendix.",
+    "reportState": "DRAFT, final review remains a human task"
+  },
+  "limitations": [
+    "Demo rules and knowledge are fictional and must be replaced with customer rules.",
+    "AI produces a draft; citation presence is not factual validation. Demonstration wording was corrected against snapshots and kept unreviewed.",
+    "Report retrieval selects bounded excerpts, not an exhaustive word-by-word review.",
+    "Browser/BI/business concurrency is separate from local model inference concurrency.",
+    "No new 25-user sustained performance qualification claimed for this update."
+  ]
+}

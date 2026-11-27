@@ -1,0 +1,564 @@
+{
+  "version": "2026.11.26.7",
+  "date": "2026-11-26T10:49:18.017532+08:00",
+  "unitTests": 18,
+  "frontendBuild": "vite --mode work",
+  "typecheck": "passed",
+  "editions": {
+    "platform": {
+      "lifecycle": {
+        "checks": [
+          "Developer publishes multi-page business",
+          "Ordinary employee can use but cannot edit model",
+          "Employee cannot view collection backend",
+          "Reviewer can manage data but cannot design",
+          "Peer cannot see another employee record",
+          "Applicant sees completed native approval",
+          "Draft edit does not alter published employee form",
+          "Stale model revision rejected",
+          "Published adjustment reaches employee runtime",
+          "Release protects existing populated data fields",
+          "Version restore creates safe editable draft",
+          "Invalid amount cannot be submitted",
+          "Invalid calendar date rejected",
+          "Import is atomic on invalid row",
+          "PROMOTION stores real source snapshot and results",
+          "DATA stores real source snapshot and results",
+          "FUNDS stores real source snapshot and results",
+          "Dataset derives from same authorized business records",
+          "Revocation takes effect on bookmarked employee entry",
+          "Historical demo resources removed from current list"
+        ]
+      },
+      "forms": {
+        "checks": [
+          "Required conditional explanation checked by server",
+          "Numeric maximum checked by server",
+          "Unlisted select value rejected",
+          "Internal form backend unavailable to other ordinary employee",
+          "Published collection includes all configured control types"
+        ]
+      },
+      "database": {
+        "checks": [
+          "Developer creates a project table through the native database API",
+          "Native SQL inserts updates and queries persisted records",
+          "Same project table feeds an authorized business source",
+          "Reviewer has no writable development connection"
+        ]
+      },
+      "bi": {
+        "checks": [
+          "BI author creates and adjusts a real native chart",
+          "Native dashboard is saved and published inside the shared tool session",
+          "Native chart query returns the three actual business employees",
+          "BI SQL analysis shares the same authorized business snapshot"
+        ],
+        "chart": 12,
+        "dashboard": 4
+      },
+      "research": {
+        "checks": [
+          "Report generated from local material knowledge source dataset and check context",
+          "pdf exports verified",
+          "docx exports verified"
+        ],
+        "report": "2b9dcc58-b7a1-4bb7-8a24-84f73ab56e79",
+        "status": "COMPLETED",
+        "model": "qwen3-work",
+        "sourceCount": 8
+      },
+      "flow": {
+        "checks": [
+          "Uploaded employee evidence imported into business report materials",
+          "Rule check and explicit native approval precede update",
+          "Approved workflow updates the intended employee grade",
+          "Actual AI run called the authorized business connector",
+          "Workflow completes with a real generated report",
+          "Applicant sees completed combined workflow progress",
+          "Other employee cannot read this personal result"
+        ],
+        "run": "e66d5687-536b-4dcc-b811-fe5aa9df16ac",
+        "report": "5e5d4232-d560-488d-90c8-0c182fbdc2b1",
+        "ai": "d9456223-7933-4e39-9f7b-8c81ea747ba4",
+        "documents": [
+          "514c3ee6-9e8e-35f0-a86a-45d03d374e91"
+        ]
+      },
+      "concurrency": {
+        "independentUsers": 25,
+        "seconds": 30,
+        "requests": 1224,
+        "p95Milliseconds": 516.0,
+        "maximumMilliseconds": 609.0,
+        "errors": [],
+        "temporaryRowsRemoved": 25,
+        "scope": "30 second mixed employee reads and creates; excludes BI-heavy and simultaneous AI inference capacity"
+      },
+      "preservation": {
+        "checks": [
+          "Confirmed historical demo resources absent from business and form lists",
+          "Fresh business remains available",
+          "Unidentified historical form copies preserved",
+          "Existing knowledge remains accessible",
+          "Existing tool grants preserved",
+          "Recoverable pre-cleanup database backup exists"
+        ],
+        "removedBusinesses": 7,
+        "removedForms": 12,
+        "preservedUnidentifiedForms": [
+          "设备报修与服务工单（场景演示） · 副本",
+          "采购申请与预算核算",
+          "采购申请与预算核算"
+        ],
+        "backup": "E:\\gongju\\baseWork\\.runtime\\appliance\\backups\\20261126-095017"
+      },
+      "custom-native": {
+        "checks": [
+          "Ordinary designer creates a native application",
+          "Unpublished custom AI omitted from distribution",
+          "Administrator shares only selected model use",
+          "Author publishes own native application",
+          "New published native AI discovered automatically",
+          "Custom native app distributed with unified grants"
+        ],
+        "applicationId": "01a215ba-0690-7c13-8e0a-724a05e05f22",
+        "entryId": "1850f470-78f1-42cd-af1a-88e381c1b85f"
+      },
+      "ai-runtime": {
+        "run": "80b0c5d6-a1b8-435c-b6d7-874cae1fbf18",
+        "state": "SUCCEEDED",
+        "result": {
+          "answer": "1. 培训具体日期（需与研发部确认可用时间）  \n2. 培训内容与课程安排（需明确培训目标和课程细节）  \n3. 培训费用分摊方式及预算使用说明（需确认2400元是否包含全部费用）",
+          "chatId": "01a215ba-4600-7380-b925-3a0db4a42bbb",
+          "citations": [],
+          "steps": [],
+          "usage": {
+            "input": 94,
+            "output": 81
+          },
+          "engine": "MaxKB v2.10.10-lts"
+        },
+        "error": null,
+        "checks": [
+          "Ordinary author creates publishes and adjusts a native AI application",
+          "Administrator distributes it to authorized employee role",
+          "Employee successfully uses newly published AI application"
+        ]
+      },
+      "browser": {
+        "checks": [
+          "Assigned developer publishes the business model and employee entry",
+          "Forms BI and database render under persistent Work navigation",
+          "Switching tools preserves mounted editor sessions and selected business",
+          "No new browser page or fullscreen tool dialog",
+          "Published business pages open in the real visual designer and preview",
+          "Employee creates and submits a real application",
+          "Employee cannot see design or backend management actions",
+          "Assigned reviewer handles native BPM approval inside Work",
+          "Applicant reads approved outcome with original business details",
+          "Form designer and layout configuration operate natively within Work",
+          "Editing saving and publishing preserve multi-step conditional controls",
+          "Publishing links collection to current business automatically",
+          "Promotion data and funds checks show persisted business results",
+          "Real native chart editor operates inside Work",
+          "Business navigation preserves unsaved chart editor location",
+          "Employee completes text select radio numeric date checkbox rate and switch controls",
+          "Conditional required explanation appears and attachments upload",
+          "Real collection submission starts the configured business flow",
+          "SQL editor executes against the new project table",
+          "Switching to business retains SQL text and query results",
+          "Adjusted field and published version history visible to developer",
+          "Report combines uploaded materials knowledge business sources and check evidence",
+          "Reviewer archives the actual report and exports Word and PDF",
+          "Approved employee grade visible in business records and live statistics",
+          "Same business contains the generated sourced report",
+          "Reviewer sees check evidence and exact P3 to P4 write plan",
+          "Approved native workflow continues to update and report",
+          "Real native chart editor operates inside Work",
+          "Business navigation preserves unsaved chart editor location"
+        ],
+        "shots": [
+          "publish",
+          "canvas",
+          "design",
+          "employee",
+          "approve",
+          "result",
+          "formdesign",
+          "checks",
+          "bi",
+          "collect",
+          "database",
+          "version",
+          "research",
+          "flowresult",
+          "flowreview"
+        ],
+        "errors": []
+      },
+      "demo": {
+        "tenant": 1,
+        "checks": [
+          "Assigned developer creates four business tables through platform APIs",
+          "Developer and reviewer receive separate professional tool roles",
+          "Assigned developer creates four business tables through platform APIs",
+          "Developer and reviewer receive separate professional tool roles"
+        ],
+        "app": "3d313c88-cd56-4cc3-8201-4fa9d0877654",
+        "entry": "742342ae-a4e5-4bf5-a70b-222cf79719e3",
+        "v1Revision": 2,
+        "grants": [
+          {
+            "subjectType": "USER",
+            "subjectId": 287,
+            "canUse": false,
+            "canDesign": true,
+            "canData": true,
+            "canPublish": true,
+            "useMode": "WRITE",
+            "dataScope": "ALL"
+          },
+          {
+            "subjectType": "USER",
+            "subjectId": 288,
+            "canUse": false,
+            "canDesign": false,
+            "canData": true,
+            "canPublish": false,
+            "useMode": "WRITE",
+            "dataScope": "ALL"
+          },
+          {
+            "subjectType": "USER",
+            "subjectId": 289,
+            "canUse": true,
+            "canDesign": false,
+            "canData": false,
+            "canPublish": false,
+            "useMode": "WRITE",
+            "dataScope": "OWN"
+          },
+          {
+            "subjectType": "USER",
+            "subjectId": 290,
+            "canUse": true,
+            "canDesign": false,
+            "canData": false,
+            "canPublish": false,
+            "useMode": "WRITE",
+            "dataScope": "OWN"
+          }
+        ],
+        "accountsFile": "canvas-accounts.json",
+        "published": true,
+        "employeeRow": "a31af3fd-b0a2-49a6-9259-43f747b92b6d",
+        "databaseSource": "72031e23-635b-466c-87ba-aa7292240283",
+        "employeeSource": "8cda0ca7-280d-4852-a9f1-556998ea9bf3",
+        "fundSource": "a7bc9f0c-48d5-42bc-ac45-9805b1588daa",
+        "formSource": "86bc529e-d79d-491d-baf0-769e7f1eb341",
+        "form": "78ade32c-e5d8-4e8d-9057-af596fa1646f",
+        "formEntry": "49909c67-81a7-420b-9558-d354ac67e1ea",
+        "gradeDataset": "050b5306-4922-40aa-a63f-71640ea02f93",
+        "fundDataset": "3d8b454f-dc51-48ed-b54f-c2e858c7872e",
+        "flow": "340c3ca7-d2ef-443e-a88e-7456f88ad9b9",
+        "knowledgeId": "01a212f6-9d32-7f43-b9a1-a2bacbbe7ddd",
+        "document": "3f148a99-8c66-4f45-bb88-3b1fac5ce86c",
+        "chart": 12,
+        "dashboard": 4,
+        "checkPROMOTION": "d791cfa5-bcc1-431e-b304-1178db8ad2cd",
+        "checkDATA": "e977c7ad-1bd1-4b7e-adea-692f4c221f12",
+        "checkFUNDS": "ef40cd61-297a-4965-87c6-f1903977bc29",
+        "research": "2b9dcc58-b7a1-4bb7-8a24-84f73ab56e79",
+        "receipt": "15c5e1e8-8b0b-4c09-a588-3d77eaa21be8",
+        "run": "bbc49b96-eb80-416f-b76c-aa3d41878653",
+        "runState": "COMPLETED",
+        "flowAi": "94debdb3-e842-47c7-93db-963b3ca3f2c7",
+        "flowReport": "1b1c5089-70ee-4921-8dc2-10ecd95c1e68",
+        "reviewReceipt": "1483de29-a393-4e5f-b925-fc36de46d0c2"
+      }
+    },
+    "independent": {
+      "lifecycle": {
+        "checks": [
+          "Developer publishes multi-page business",
+          "Ordinary employee can use but cannot edit model",
+          "Employee cannot view collection backend",
+          "Reviewer can manage data but cannot design",
+          "Peer cannot see another employee record",
+          "Applicant sees completed native approval",
+          "Draft edit does not alter published employee form",
+          "Stale model revision rejected",
+          "Published adjustment reaches employee runtime",
+          "Release protects existing populated data fields",
+          "Version restore creates safe editable draft",
+          "Invalid amount cannot be submitted",
+          "Invalid calendar date rejected",
+          "Import is atomic on invalid row",
+          "PROMOTION stores real source snapshot and results",
+          "DATA stores real source snapshot and results",
+          "FUNDS stores real source snapshot and results",
+          "Dataset derives from same authorized business records",
+          "Revocation takes effect on bookmarked employee entry",
+          "Historical demo resources removed from current list"
+        ]
+      },
+      "forms": {
+        "checks": [
+          "Required conditional explanation checked by server",
+          "Numeric maximum checked by server",
+          "Unlisted select value rejected",
+          "Internal form backend unavailable to other ordinary employee",
+          "Published collection includes all configured control types"
+        ]
+      },
+      "database": {
+        "checks": [
+          "Developer creates a project table through the native database API",
+          "Native SQL inserts updates and queries persisted records",
+          "Same project table feeds an authorized business source",
+          "Reviewer has no writable development connection"
+        ]
+      },
+      "bi": {
+        "checks": [
+          "BI author creates and adjusts a real native chart",
+          "Native dashboard is saved and published inside the shared tool session",
+          "Native chart query returns the three actual business employees",
+          "BI SQL analysis shares the same authorized business snapshot"
+        ],
+        "chart": 11,
+        "dashboard": 4
+      },
+      "research": {
+        "checks": [
+          "Report generated from local material knowledge source dataset and check context",
+          "pdf exports verified",
+          "docx exports verified"
+        ],
+        "report": "15e2bafc-4db7-4494-bc1d-1f9d100e490d",
+        "status": "COMPLETED",
+        "model": "qwen3-work",
+        "sourceCount": 8
+      },
+      "flow": {
+        "checks": [
+          "Uploaded employee evidence imported into business report materials",
+          "Rule check and explicit native approval precede update",
+          "Approved workflow updates the intended employee grade",
+          "Actual AI run called the authorized business connector",
+          "Workflow completes with a real generated report",
+          "Applicant sees completed combined workflow progress",
+          "Other employee cannot read this personal result"
+        ],
+        "run": "8c56b397-17f8-48f5-8d2c-2bf7c737ebcc",
+        "report": "1582d6db-1a75-416e-a646-59895bf3f6f5",
+        "ai": "a2199328-0d32-4b0c-b325-59b297d6004f",
+        "documents": [
+          "2ee38635-380f-3724-b6d9-11c869d3d2b8"
+        ]
+      },
+      "concurrency": {
+        "independentUsers": 25,
+        "seconds": 30,
+        "requests": 1968,
+        "p95Milliseconds": 234.0,
+        "maximumMilliseconds": 422.0,
+        "errors": [],
+        "temporaryRowsRemoved": 25,
+        "scope": "30 second mixed employee reads and creates; excludes BI-heavy and simultaneous AI inference capacity"
+      },
+      "preservation": {
+        "checks": [
+          "Confirmed historical demo resources absent from business and form lists",
+          "Fresh business remains available",
+          "Unidentified historical form copies preserved",
+          "Existing knowledge remains accessible",
+          "Existing tool grants preserved",
+          "Recoverable pre-cleanup database backup exists"
+        ],
+        "removedBusinesses": 4,
+        "removedForms": 2,
+        "preservedUnidentifiedForms": [],
+        "backup": "E:\\gongju\\baseWork\\.runtime\\appliance\\isolated-install-20261125\\backups\\20261126T015225Z-9fc477"
+      },
+      "custom-native": {
+        "checks": [
+          "Ordinary designer creates a native application",
+          "Unpublished custom AI omitted from distribution",
+          "Administrator shares only selected model use",
+          "Author publishes own native application",
+          "New published native AI discovered automatically",
+          "Custom native app distributed with unified grants"
+        ],
+        "applicationId": "01a215ba-ac1e-7910-82a4-08b305a86ab8",
+        "entryId": "363155ff-4a1a-455c-ad42-2791597806d6"
+      },
+      "ai-runtime": {
+        "run": "04de2160-fcf1-4b3d-9047-140330e01bbd",
+        "state": "SUCCEEDED",
+        "result": {
+          "answer": "1. 培训具体日期（需与研发部确认可用时间）  \n2. 培训内容与课程安排（需明确培训目标和课程细节）  \n3. 培训费用分摊方式及预算使用说明（需确认2400元是否为总预算）",
+          "chatId": "01a215ba-e370-7030-8a77-452a1f3b1901",
+          "citations": [],
+          "steps": [],
+          "usage": {
+            "input": 94,
+            "output": 79
+          },
+          "engine": "MaxKB v2.10.10-lts"
+        },
+        "error": null,
+        "checks": [
+          "Ordinary author creates publishes and adjusts a native AI application",
+          "Administrator distributes it to authorized employee role",
+          "Employee successfully uses newly published AI application"
+        ]
+      },
+      "browser": {
+        "checks": [
+          "Assigned developer publishes the business model and employee entry",
+          "Forms BI and database render under persistent Work navigation",
+          "Switching tools preserves mounted editor sessions and selected business",
+          "No new browser page or fullscreen tool dialog",
+          "Employee creates and submits a real application",
+          "Employee cannot see design or backend management actions",
+          "Assigned reviewer handles native BPM approval inside Work",
+          "Applicant reads approved outcome with original business details",
+          "Form designer and layout configuration operate natively within Work",
+          "Editing saving and publishing preserve multi-step conditional controls",
+          "Publishing links collection to current business automatically",
+          "Employee completes text select radio numeric date checkbox rate and switch controls",
+          "Conditional required explanation appears and attachments upload",
+          "Real collection submission starts the configured business flow",
+          "SQL editor executes against the new project table",
+          "Switching to business retains SQL text and query results",
+          "Real native chart editor operates inside Work",
+          "Business navigation preserves unsaved chart editor location",
+          "Adjusted field and published version history visible to developer",
+          "Report combines uploaded materials knowledge business sources and check evidence",
+          "Reviewer archives the actual report and exports Word and PDF",
+          "Approved employee grade visible in business records and live statistics",
+          "Same business contains the generated sourced report"
+        ],
+        "shots": [
+          "publish",
+          "canvas",
+          "employee",
+          "approve",
+          "result",
+          "formdesign",
+          "collect",
+          "database",
+          "bi",
+          "version",
+          "research",
+          "flowresult"
+        ],
+        "errors": []
+      },
+      "demo": {
+        "tenant": 10001,
+        "checks": [
+          "Assigned developer creates four business tables through platform APIs",
+          "Developer and reviewer receive separate professional tool roles",
+          "Assigned developer creates four business tables through platform APIs",
+          "Developer and reviewer receive separate professional tool roles"
+        ],
+        "app": "d547e154-5538-44db-b380-fff8db3b6468",
+        "entry": "eeb29445-fbcc-4469-b51d-6ba00850aa65",
+        "v1Revision": 2,
+        "grants": [
+          {
+            "subjectType": "USER",
+            "subjectId": 10005,
+            "canUse": false,
+            "canDesign": true,
+            "canData": true,
+            "canPublish": true,
+            "useMode": "WRITE",
+            "dataScope": "ALL"
+          },
+          {
+            "subjectType": "USER",
+            "subjectId": 10006,
+            "canUse": false,
+            "canDesign": false,
+            "canData": true,
+            "canPublish": false,
+            "useMode": "WRITE",
+            "dataScope": "ALL"
+          },
+          {
+            "subjectType": "USER",
+            "subjectId": 10007,
+            "canUse": true,
+            "canDesign": false,
+            "canData": false,
+            "canPublish": false,
+            "useMode": "WRITE",
+            "dataScope": "OWN"
+          },
+          {
+            "subjectType": "USER",
+            "subjectId": 10008,
+            "canUse": true,
+            "canDesign": false,
+            "canData": false,
+            "canPublish": false,
+            "useMode": "WRITE",
+            "dataScope": "OWN"
+          }
+        ],
+        "accountsFile": "canvas-accounts-standalone.json",
+        "published": true,
+        "form": "92a56caa-77a4-4f2d-8c01-a6e8fb8b17b5",
+        "formEntry": "53969c27-0b6d-47c7-af92-84790b7601f2",
+        "employeeSource": "428b56b6-fe46-42e5-8eda-8320932e893c",
+        "fundSource": "78fd2128-730a-4289-8d75-e73bba8b1241",
+        "formSource": "7e0704f5-1ba8-473e-a869-bb2de6724f2b",
+        "gradeDataset": "1c68d8e6-be7b-44c8-b8a1-5f3714a99179",
+        "fundDataset": "789aa4df-357d-4d01-8060-2fe223a5a743",
+        "knowledgeId": "01a21310-c815-7540-8cc3-85ec99611199",
+        "flow": "06dc070b-55cf-46bf-802b-a52a4464cdf1",
+        "document": "bd639ac8-ab8c-4e93-ada8-3916fdc07db1",
+        "databaseSource": "63434230-cc85-44b6-91a1-2b3febb08a78",
+        "employeeRow": "5667931f-ec09-45b9-adb6-168d809f596e",
+        "checkPROMOTION": "4867f7f8-9920-4d7d-9cdc-48885a0697a1",
+        "checkDATA": "a60e5400-85a8-4f67-a1ec-2e7248a2fbf5",
+        "checkFUNDS": "cba5b121-2e22-4a8a-918f-018d7171695d",
+        "chart": 11,
+        "dashboard": 4,
+        "research": "15e2bafc-4db7-4494-bc1d-1f9d100e490d",
+        "receipt": "f5ead2ce-bdf5-488e-b5ef-8aa0fce2df66",
+        "run": "8c56b397-17f8-48f5-8d2c-2bf7c737ebcc",
+        "runState": "COMPLETED",
+        "flowAi": "a2199328-0d32-4b0c-b325-59b297d6004f",
+        "flowReport": "1582d6db-1a75-416e-a646-59895bf3f6f5"
+      }
+    }
+  },
+  "public": {
+    "origin": "http://36.133.103.113:39490",
+    "checks": [
+      "调研与收集 inline through HTTP tunnel with same-origin authentication",
+      "图表与仪表盘 inline through HTTP tunnel with same-origin authentication",
+      "数据库 inline through HTTP tunnel with same-origin authentication"
+    ],
+    "errors": []
+  },
+  "artifacts": {
+    "jar": "d94129c080217bfe583dff2accbf3868340dba5618097011bbbebf9cd67f1c58",
+    "frontend": "dda9e081f90d828efc690381eace47c4521023b67d4e00e9672e548008f90e64",
+    "manifest": "49c6e69e54f3a48330d1d51561583556f4820f730fe15992bdbbec1fc54ca716"
+  },
+  "recovery": {
+    "independentReport": "First workflow report attempt failed; retried report generation and the failed workflow step. Final workflow and report completed; approved grade update was not repeated."
+  },
+  "health": {
+    "work-workbench-api-1": "healthy",
+    "work-workbench-web-1": "healthy",
+    "work-private-97ee9f182f94-api-1": "healthy",
+    "work-private-97ee9f182f94-web-1": "healthy"
+  }
+}

@@ -1,0 +1,42 @@
+const {chromium}=require('../.runtime/qa/node_modules/playwright-core');
+const fs=require('node:fs'),assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({channel:'msedge',headless:true});
+ const context=await browser.newContext({viewport:{width:1500,height:1000}}),page=await context.newPage(),errors=[],checks=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ const check=(name,ok)=>{assert.ok(ok,name);checks.push(name);console.log('PASS',name)};
+ try{
+  const config=await (await context.request.get('http://localhost:8188/work-demo/config')).json();
+  await page.goto('http://localhost:8188'+config.apps[0].chatUrl);
+  await page.locator('textarea:visible').waitFor();
+  await page.locator('textarea:visible').fill('出差报销应该在几天内提交，需要哪些材料？');
+  await page.locator('textarea:visible').press('Enter');
+  await page.getByText(/10个工作日|10 个工作日/).first().waitFor({timeout:150000});
+  check('standalone chat produces the documented reimbursement deadline',true);
+  await page.screenshot({path:'.runtime/maxkb/standalone-answer.png',fullPage:true});
+  await page.goto('http://localhost:8188/admin/');
+  const credentials=JSON.parse(fs.readFileSync('.runtime/maxkb/standalone-private.json','utf8'));
+  await page.locator('input[type=password]:visible').waitFor();
+  console.log('LOGIN INPUTS',await page.locator('input').evaluateAll(els=>els.map(x=>({type:x.type,placeholder:x.placeholder}))));
+  await page.locator('input:visible').first().fill(credentials.username);
+  await page.locator('input[type=password]:visible').fill(credentials.adminPassword);
+  await page.getByRole('button',{name:'登录',exact:true}).click();
+  await page.waitForURL(url=>!url.pathname.includes('login'),{timeout:30000});
+  await page.goto('http://localhost:8188'+config.apps[0].designUrl);
+  await page.getByText('企业知识检索',{exact:true}).first().waitFor({timeout:30000});
+  await page.locator('.el-loading-mask:visible').waitFor({state:'hidden',timeout:30000}).catch(()=>{});
+  await page.waitForTimeout(1000);
+  await page.screenshot({path:'.runtime/maxkb/standalone-designer.png',fullPage:true});
+  check('native visual workflow canvas opens seeded knowledge flow',await page.locator('.lf-graph').count()>0);
+  const save=page.waitForResponse(r=>r.url().includes('/application/')&&r.request().method()==='PUT');
+  await page.getByRole('button',{name:'保存',exact:true}).click();
+  check('native designer saves the seeded graph',(await (await save).json()).code===200);
+  const publish=page.waitForResponse(r=>r.url().endsWith('/publish')&&r.request().method()==='PUT');
+  await page.getByRole('button',{name:'发布',exact:true}).click();
+  check('native designer publishes a runnable version',(await (await publish).json()).code===200);
+  fs.writeFileSync('.runtime/maxkb/designer-dom.txt',await page.locator('body').innerText());
+  console.log('DESIGNER', (await page.locator('body').innerText()).slice(-2200));
+  check('standalone pages have no JavaScript exceptions',errors.length===0);
+  fs.writeFileSync('.runtime/maxkb/standalone-ui-verification.json',JSON.stringify({checks,errors},null,2));
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e.stack);process.exit(1)});

@@ -1,0 +1,1 @@
+{"name":"customer-csv-demo","type":"module","scripts":{"test":"node --test export.test.mjs"}}

@@ -16,6 +16,8 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       WORK_BRAND_DIR: /work/branding
       WORK_LOG_FILE: /work/logs/work-api.log
+      WORK_MAXKB_PLATFORM_PORT: ${WORK_MAXKB_PLATFORM_PORT:-39490}
+      WORK_MAXKB_DESIGNER_PORT: ${WORK_MAXKB_DESIGNER_PORT:-39502}
     volumes:
       - ../branding:/work/branding
       - api-logs:/work/logs
@@ -42,6 +44,9 @@ services:
       - ../app/yudao-ui-admin-vue3/dist:/usr/share/nginx/html:ro
       - ./nginx/full.conf:/etc/nginx/conf.d/default.conf:ro
       - ../branding:/work-branding:ro
+      - ../app/yudao-ui-go-view/dist:/work-goview:ro
+      - ../app/yudao-mall-uniapp/dist/work-h5:/work-mall:ro
+      - ../extensions/tourism-dashboard/dist:/work-tourism:ro
     depends_on:
       api:
         condition: service_healthy

@@ -1,5 +1,7 @@
 # 架构
 
+公开源码补充（2026-11-27）：当前源码入口见根 README。基础工程使用 `upstream-lock.json` 固定来源，`public-source-lock.json` 与 `patches/public/` 提供当前完整 Work 差异；bootstrap 优先应用完整快照。本文原始架构图记录早期模块结构，后续 AI、IoT、应用中心与数据工具扩展另见当前项目说明。
+
 ```mermaid
 flowchart TB
   browser[PC / 手机浏览器] --> nginx[Nginx · localhost:8080]

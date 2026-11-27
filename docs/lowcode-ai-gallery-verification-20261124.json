@@ -1,0 +1,397 @@
+{
+  "date": "2026-11-24",
+  "checks": {
+    "lowcodeApi": [
+      "published layout and field logic retained",
+      "server rejects invalid phone format",
+      "extended form submits successfully",
+      "server recalculates totals instead of trusting browser",
+      "hidden field input is discarded",
+      "recalculated total determines approval branch",
+      "conditionally shown required field validated",
+      "copy creates an unpublished independent app",
+      "handling activity saved",
+      "stale handling update rejected",
+      "other author cannot alter handling",
+      "collection limit first submission accepted",
+      "collection limit blocks additional page sessions",
+      "idempotent receipt survives reaching collection limit"
+    ],
+    "lowcodeBrowser": [
+      "richer application gallery rendered",
+      "real submissions shown in handling board",
+      "handling status and note saved from the board",
+      "choice distributions calculated from stored results",
+      "multi-step form calculates total as values change",
+      "condition reveals required urgent reason",
+      "multi-step public submission persisted",
+      "public form fits narrow mobile screen",
+      "no browser exceptions"
+    ],
+    "layoutEditor": [
+      "advanced template opens in the designer",
+      "layout and formula settings are editable",
+      "saving and publishing preserves computed fields and display logic"
+    ],
+    "sequentialApproval": [
+      "calculated total starts approval",
+      "first approval does not bypass second reviewer",
+      "second native approval completes the form process"
+    ],
+    "aiBrowser": [
+      "four new agents listed in the platform",
+      "native gallery opens through platform SSO",
+      "multi-stage workflow is editable and visible",
+      "native asset visible: 采购预算核算",
+      "native asset visible: 采购校验与预算子流程",
+      "native asset visible: 培训方案编制 Skill",
+      "native asset visible: 演示产品目录 MCP",
+      "native asset visible: 演示运营制度资料源",
+      "independent gallery exposes all four new agents",
+      "no browser exceptions"
+    ],
+    "textSkillScopes": [
+      "auth-scoped enabled text skill is read from the actual file",
+      "another workspace cannot load the skill",
+      "explicit native-mode switch preserves original skill execution",
+      "disabled skill cannot be loaded",
+      "ordinary unmarked skills retain native execution",
+      "skills containing scripts retain the native sandbox executor"
+    ],
+    "subworkflowEditor": [
+      "native reusable workflow opens with input, tool, MCP, budget and output nodes",
+      "native canvas has no JavaScript exceptions"
+    ]
+  },
+  "agents": [
+    {
+      "name": "采购方案与预算顾问",
+      "code": "purchase-advisor",
+      "answer": "预算结论：ST-100工业温湿度传感器采购12件，单价680元，总价8160元，低于预算9000元，剩余840元，符合预算要求。\n\n交付建议：产品库存充足，预计交付周期3天，可按计划推进，建议在3天内完成下单。\n\n需要人工确认事项：  \n1. 采购申请是否已提交至审批流程（当前系统标注“approvalRequired: True”）；  \n2. 采购用途是否符合公司合规要求（如用于仓储环境监测等）；  \n3. 是否存在替代型号或批次差异影响性能。  \n\n注：以上数据为演示场景，基于虚构商品目录与确定性计算生成，实际采购需以企业系统数据为准。\n\n复核清单：  \n1. 采购申请是否已提交审批（approvalRequired: True）；  \n2. 采购用途是否符合合规要求（如仓储环境监测）；  \n3. 产品型号是否存在性能差异或替代方案。  \n\n注：以上为演示场景数据，实际执行以企业系统为准。",
+      "steps": [
+        {
+          "name": "复核清单",
+          "status": 200,
+          "seconds": 11.87
+        },
+        {
+          "name": "完整性检查",
+          "status": 200,
+          "seconds": 0.07
+        },
+        {
+          "name": "采购建议",
+          "status": 200,
+          "seconds": 18.29
+        },
+        {
+          "name": "采购校验",
+          "status": 200,
+          "seconds": 3.3
+        },
+        {
+          "name": "开始",
+          "status": 200,
+          "seconds": 0.01
+        }
+      ]
+    },
+    {
+      "name": "售后工单诊断与响应助手",
+      "code": "service-advisor",
+      "answer": "GW-200网关故障属**critical级**，符合“业务中断”场景，响应时限为**1小时内**（演示制度：故障服务与验收规范.md）。  \n\n已初筛确认供电与网络正常，但设备频繁离线导致生产数据中断，符合“业务中断”条件。当前缺失信息：具体设备编号、离线频次与时间点、现场操作授权记录。  \n\n响应计划：  \n1. 10:00-11:00：服务台收集设备编号、离线时间点、现场操作授权证明；  \n2. 11:00-12:00：值班负责人人工评估，判断是否需现场介入；  \n3. 12:00前：形成处置方案并通知客户，明确后续动作。  \n\n⚠️ 注：本响应基于**演示场景数据**，不涉及实际订单或设备。  \n⚠️ 依据《故障服务与验收规范.md》（虚构资料源）制定，响应不等于解决，不支持远程操作生产设备。",
+      "steps": [
+        {
+          "name": "诊断与响应计划",
+          "status": 200,
+          "seconds": 24.59
+        },
+        {
+          "name": "服务初筛",
+          "status": 200,
+          "seconds": 3.31
+        },
+        {
+          "name": "服务制度",
+          "status": 200,
+          "seconds": 0.08
+        },
+        {
+          "name": "开始",
+          "status": 200,
+          "seconds": 0.01
+        }
+      ]
+    },
+    {
+      "name": "培训方案与实操教练",
+      "code": "training-planner",
+      "answer": "**学习目标**：掌握AI表单与智能体基础，能独立完成一个报名网页和一个带工具的智能体。  \n**课程安排**（4小时）：30分钟导入 → 90分钟表单与数据实操（选自“AI与低代码业务应用”）→ 90分钟智能体工作流搭建（选自“AI与低代码业务应用”）→ 30分钟验收。  \n**实操作业**：基于岗位需求设计一个报名网页表单，配置一个可调用工具的智能体流程。  \n**验收清单**：提交表单网页截图、智能体流程图、工具执行记录。  \n\n*注：课程目录为演示数据，实际内容以企业课程为准。*  \n尚需确认：参训对象具体岗位、基础能力水平、实际业务场景。",
+      "steps": [
+        {
+          "name": "实操培训方案",
+          "status": 200,
+          "seconds": 20.94
+        },
+        {
+          "name": "培训资料",
+          "status": 200,
+          "seconds": 0.08
+        },
+        {
+          "name": "课程目录",
+          "status": 200,
+          "seconds": 3.22
+        },
+        {
+          "name": "开始",
+          "status": 200,
+          "seconds": 0.01
+        }
+      ]
+    },
+    {
+      "name": "质量整改与方案复核助手",
+      "code": "quality-reviewer",
+      "answer": "现有依据：  \n事实：3台设备读数异常（自编虚构资料源）；原因待核实；措施为检查供电并更换探头；负责人张工；验证计划为明天复核。  \n缺口与风险：原因未证实，措施未明确与异常关联，验证时间未明确是否覆盖关键节点。  \n下一步验证：确认异常与供电/探头的因果关系，验证更换探头后读数是否恢复，由张工执行并记录。  \n\n（注：所有信息源自虚构资料源，不构成实际业务执行或审批结果。）",
+      "steps": [
+        {
+          "name": "整改复核",
+          "status": 200,
+          "seconds": 14.55
+        },
+        {
+          "name": "结构检查",
+          "status": 200,
+          "seconds": 0.09
+        },
+        {
+          "name": "运营依据",
+          "status": 200,
+          "seconds": 0.08
+        },
+        {
+          "name": "开始",
+          "status": 200,
+          "seconds": 0.01
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "key": "parse",
+      "id": "01a20919-6c02-70f3-9b3a-9b9115ccd0ec",
+      "name": "采购需求结构化",
+      "type": "CUSTOM"
+    },
+    {
+      "key": "quote",
+      "id": "01a20919-6c23-7451-b35d-d09cb59e1a16",
+      "name": "采购预算核算",
+      "type": "CUSTOM"
+    },
+    {
+      "key": "triage",
+      "id": "01a20919-6c39-7111-be2a-5ce975c55870",
+      "name": "售后故障分级",
+      "type": "CUSTOM"
+    },
+    {
+      "key": "merge",
+      "id": "01a20919-6c4c-7e62-9d91-2dbd7b91c9d3",
+      "name": "售后处理资料汇总",
+      "type": "CUSTOM"
+    },
+    {
+      "key": "quality",
+      "id": "01a20919-6c5f-7ec3-b845-9cdf1e79bbd6",
+      "name": "业务方案完整性检查",
+      "type": "CUSTOM"
+    },
+    {
+      "key": "catalog",
+      "id": "01a20919-6c74-7e00-95aa-0db0bd57f457",
+      "name": "演示产品目录 MCP",
+      "type": "MCP"
+    },
+    {
+      "key": "service",
+      "id": "01a20919-6c87-7441-bc04-50a4f8688fa3",
+      "name": "演示服务与培训 MCP",
+      "type": "MCP"
+    },
+    {
+      "key": "training-brief",
+      "id": "01a20919-6c98-75d1-8c21-010ae8dc34c2",
+      "name": "培训方案编制 Skill",
+      "type": "SKILL"
+    },
+    {
+      "key": "quality-review",
+      "id": "01a20919-6ca7-7de2-b552-1f07f85fd07b",
+      "name": "业务复核 Skill",
+      "type": "SKILL"
+    },
+    {
+      "key": "operations-source",
+      "id": "01a20919-6cb6-71d1-9511-e12804350e2f",
+      "name": "演示运营制度资料源",
+      "type": "DATA_SOURCE"
+    },
+    {
+      "key": "training-source",
+      "id": "01a20919-6cca-7832-ae10-f2fc0b2cdfa8",
+      "name": "演示培训手册资料源",
+      "type": "DATA_SOURCE"
+    },
+    {
+      "key": "purchase-flow",
+      "id": "01a20919-6ce3-7400-8ed7-6476477674e5",
+      "name": "采购校验与预算子流程",
+      "type": "WORKFLOW"
+    },
+    {
+      "key": "service-flow",
+      "id": "01a20919-6d09-7763-badc-f5e201e44bde",
+      "name": "故障分级与响应子流程",
+      "type": "WORKFLOW"
+    }
+  ],
+  "toolChecks": [
+    {
+      "key": "parse",
+      "result": {
+        "sku": "ST-100",
+        "quantity": 12,
+        "budget": 9000.0,
+        "assumptions": [],
+        "source": "用户输入的规则提取；默认值会明确标记"
+      }
+    },
+    {
+      "key": "quote",
+      "result": {
+        "product": "示例传感器",
+        "sku": "ST-100",
+        "quantity": 12,
+        "unitPrice": 680,
+        "total": 8160,
+        "budget": 9000,
+        "budgetBalance": 840,
+        "withinBudget": true,
+        "stockEnough": true,
+        "leadDays": 3,
+        "approvalRequired": true,
+        "assumptions": [],
+        "source": "Work 虚构商品目录 + 确定性计算",
+        "demo": true
+      }
+    },
+    {
+      "key": "triage",
+      "result": {
+        "severity": "critical",
+        "signals": [
+          "停机"
+        ],
+        "missing": [
+          "设备编号",
+          "故障发生时间"
+        ],
+        "routing": "规则初筛，人工确认",
+        "autoExecuted": false
+      }
+    },
+    {
+      "key": "merge",
+      "result": {
+        "triage": {
+          "severity": "normal"
+        },
+        "service": {
+          "responseHours": 24
+        },
+        "nextAction": "收集缺失信息后，由服务台确认处理计划",
+        "executed": false
+      }
+    },
+    {
+      "key": "quality",
+      "result": {
+        "checklist": {
+          "事实": true,
+          "原因": true,
+          "措施": true,
+          "责任": true,
+          "验证": true
+        },
+        "missingSections": [],
+        "coverage": 5,
+        "totalChecks": 5,
+        "warning": "结构检查不代表内容真实或整改完成"
+      }
+    },
+    {
+      "key": "operations-source",
+      "result": {
+        "source": "自编虚构资料源",
+        "documents": [
+          {
+            "name": "采购与交付规范.md",
+            "content": "# 虚构采购规范\n本材料为演示。申请总额达到5000元需审批。报价应明确型号、数量、单价、运费和交期。库存不足需人工确认。供应商承诺与实际订单状态必须分开。"
+          },
+          {
+            "name": "故障服务与验收规范.md",
+            "content": "# 虚构服务规范\n一般问题24小时响应，影响使用4小时响应，业务中断1小时响应。响应不等于解决。记录设备编号、故障时间和已检查项目，修复后由客户确认；不远程操作生产设备。"
+          }
+        ]
+      }
+    },
+    {
+      "key": "operations-source-download",
+      "files": 2,
+      "downloaded": "采购与交付规范.md"
+    },
+    {
+      "key": "training-source",
+      "result": {
+        "source": "自编虚构资料源",
+        "documents": [
+          {
+            "name": "培训组织与验收手册.md",
+            "content": "# 虚构培训手册\n培训前收集岗位、基础和业务问题。培训中完成一个表单网页和一个带工具的智能体。培训后以实际提交、审批记录和工具执行记录验收。"
+          }
+        ]
+      }
+    },
+    {
+      "key": "training-source-download",
+      "files": 1,
+      "downloaded": "培训组织与验收手册.md"
+    }
+  ],
+  "platformRun": {
+    "application": "service-advisor",
+    "status": "SUCCEEDED",
+    "stepCount": 9
+  },
+  "standaloneCheck": "Native procurement workflow completed independently",
+  "sources": {
+    "patches/lowcode-backend.patch": "84bfbbd598fe2dd858b0f43d29c1ab6670c8039c5b587e0cef3923153778b629",
+    "patches/lowcode-frontend.patch": "4cdf14288c2f4c4d4975aef9edf23f830ad45ced71660a130020b065a913c9aa",
+    "patches/maxkb-backend.patch": "3a8bec005fde566356758dc791a5dee080aed5d0731e7a7db74fe3357452e609",
+    "patches/maxkb-frontend.patch": "60edaca9ba260b88051733cff95e370c26ce6fdef0125a7f5c81ecad52726c1d",
+    "deploy/mysql/88-lowcode-progress.sql": "5b939c36d8212573d3ccbca88b5a2a2f5eb63eb89e9a9ddb46c563acfc4b3049",
+    "extensions/maxkb-demo/seed_gallery.py": "ad573233ec75d2860da742ecd92874c80ed1c93f6a6b4affd401124b68c2f21a",
+    "extensions/maxkb-demo/bridge/text_skills.py": "37b1e8ada39a5105771d1aafe922fbe7ef9dd77915cd7457abeb24c5f3494f49",
+    "extensions/maxkb-demo/example_server.py": "0a5ad46121b5b65475f2431fd4da4e6ce017f371a6dbd32f1eb5ece84767165d"
+  },
+  "scope": "Local free-edition demo. Synthetic scenario data. No external deployment.",
+  "builds": [
+    "Maven backend package passed",
+    "Vue type checking passed",
+    "Vite production build passed",
+    "Isolated source patch reproduction passed"
+  ]
+}

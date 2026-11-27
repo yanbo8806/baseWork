@@ -1,0 +1,688 @@
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenAccess.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenAccess.java
+new file mode 100644
+index 0000000..56a8068
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenAccess.java
+@@ -0,0 +1,36 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.module.system.service.permission.MenuService;
++import cn.iocoder.yudao.module.system.service.permission.PermissionService;
++import cn.iocoder.yudao.module.system.service.tenant.TenantService;
++import org.springframework.security.access.AccessDeniedException;
++import org.springframework.stereotype.Service;
++import java.util.Set;
++
++/** Package/product entitlement and employee permissions are both required, including on old tokens. */
++@Service
++public class WorkScreenAccess {
++    private final WorkModuleCatalog modules;
++    private final TenantService tenants;
++    private final PermissionService permissions;
++    private final MenuService menus;
++
++    public WorkScreenAccess(WorkModuleCatalog modules, TenantService tenants, PermissionService permissions, MenuService menus) {
++        this.modules = modules; this.tenants = tenants; this.permissions = permissions; this.menus = menus;
++    }
++    public void require(long tenant, long user, String operation) {
++        tenants.validTenant(tenant); // Deliberately uncached: expiry/disable must close the data endpoint.
++        if (!allows(tenant, user, operation))
++            throw new AccessDeniedException("当前账号未获大屏产品或操作授权，请检查企业套餐和角色权限");
++    }
++    public boolean allows(long tenant, long user, String operation) {
++        Set<Long> granted = modules.tenantMenus(tenant);
++        return modules.opened(tenant, "screen")
++                && permitted(granted, user, "screen:product:telecom-v1")
++                && permitted(granted, user, "screen:instance:" + operation);
++    }
++    private boolean permitted(Set<Long> granted, long user, String permission) {
++        return menus.getMenuIdListByPermissionFromCache(permission).stream().anyMatch(granted::contains)
++                && permissions.hasAnyPermissions(user, permission);
++    }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceController.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceController.java
+new file mode 100644
+index 0000000..8238048
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceController.java
+@@ -0,0 +1,95 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.framework.common.pojo.CommonResult;
++import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.node.ObjectNode;
++import org.springframework.web.bind.annotation.*;
++import java.util.NoSuchElementException;
++import java.util.Map;
++import java.util.HashMap;
++import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
++import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
++
++/** A separately entitled product, reusing platform accounts and tenant packages. */
++@RestController
++@RequestMapping("/admin-api/work/screen-instances")
++public class WorkScreenInstanceController {
++    private final WorkScreenInstanceService service;
++    private final WorkScreenAccess access;
++    public WorkScreenInstanceController(WorkScreenInstanceService service, WorkScreenAccess access) { this.service = service; this.access = access; }
++    private long tenant() { return TenantContextHolder.getRequiredTenantId(); }
++    private long owner() { return getLoginUserId(); }
++
++    @GetMapping
++    public CommonResult<?> list() {
++        require("query");
++        Map<String,Boolean> permissions = permissions();
++        return success(service.list(tenant(), owner()).stream().map(row -> {
++            var value = new HashMap<>(row);
++            value.put("actions", actions(row.get("accessRole").toString(), row.get("lifecycle").toString(), permissions));
++            return value;
++        }).toList());
++    }
++
++    @GetMapping("/capabilities")
++    public CommonResult<?> capabilities() {
++        require("query");
++        return success(Map.of("product", "telecom-v1", "permissions", permissions(), "schema", "work.telecom-screen.v1", "maxPayloadBytes", 262144));
++    }
++
++    @GetMapping("/member-candidates")
++    public CommonResult<?> candidates() { require("share"); return success(service.candidates(tenant(), owner())); }
++
++    @GetMapping("/{id}")
++    public CommonResult<?> get(@PathVariable("id") String id) { require("query"); return success(decorate(service.get(tenant(), owner(), id))); }
++
++    @PostMapping
++    public CommonResult<?> create(@RequestBody JsonNode input) { require("create"); return success(decorate(service.create(tenant(), owner(), input))); }
++
++    @PutMapping("/{id}")
++    public CommonResult<?> update(@PathVariable("id") String id, @RequestBody JsonNode input) { require("update"); return success(decorate(service.update(tenant(), owner(), id, input))); }
++
++    @PutMapping("/{id}/lifecycle")
++    public CommonResult<?> lifecycle(@PathVariable("id") String id, @RequestBody JsonNode input) {
++        require("query");
++        var current = service.get(tenant(), owner(), id);
++        require("archived".equals(input.path("lifecycle").asText()) || "archived".equals(current.path("lifecycle").asText()) ? "archive" : "publish");
++        return success(decorate(service.lifecycle(tenant(), owner(), id, input)));
++    }
++
++    @GetMapping("/{id}/members")
++    public CommonResult<?> members(@PathVariable("id") String id) { require("share"); return success(service.members(tenant(), owner(), id)); }
++
++    @PutMapping("/{id}/members")
++    public CommonResult<?> saveMembers(@PathVariable("id") String id, @RequestBody JsonNode input) { require("share"); return success(decorate(service.saveMembers(tenant(), owner(), id, input))); }
++
++    private void require(String operation) {
++        access.require(tenant(), owner(), "query");
++        if (!"query".equals(operation)) access.require(tenant(), owner(), operation);
++    }
++    private Map<String,Boolean> permissions() {
++        var result = new HashMap<String,Boolean>();
++        for (String operation : new String[]{"create","update","publish","share","archive"}) result.put(operation, access.allows(tenant(), owner(), operation));
++        return result;
++    }
++    private Map<String,Boolean> actions(String role, String lifecycle, Map<String,Boolean> permissions) {
++        boolean own = "owner".equals(role), active = !"archived".equals(lifecycle);
++        return Map.of("update", active && (own || "editor".equals(role)) && permissions.get("update"),
++                "publish", active && own && permissions.get("publish"),
++                "share", active && own && permissions.get("share"),
++                "archive", own && permissions.get("archive"));
++    }
++    private ObjectNode decorate(ObjectNode value) {
++        var flags = value.putObject("actions");
++        actions(value.path("accessRole").asText(), value.path("lifecycle").asText(), permissions()).forEach(flags::put);
++        return value;
++    }
++
++    @ExceptionHandler(IllegalArgumentException.class)
++    public CommonResult<?> invalid(IllegalArgumentException error) { return CommonResult.error(400, error.getMessage()); }
++    @ExceptionHandler(NoSuchElementException.class)
++    public CommonResult<?> missing(NoSuchElementException error) { return CommonResult.error(404, error.getMessage()); }
++    @ExceptionHandler(IllegalStateException.class)
++    public CommonResult<?> conflict(IllegalStateException error) { return CommonResult.error(409, error.getMessage()); }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceService.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceService.java
+new file mode 100644
+index 0000000..0b94849
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceService.java
+@@ -0,0 +1,184 @@
++package cn.iocoder.yudao.server.work;
++
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.fasterxml.jackson.databind.node.ObjectNode;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Isolation;
++import org.springframework.transaction.annotation.Transactional;
++import java.nio.charset.StandardCharsets;
++import java.time.OffsetDateTime;
++import java.util.*;
++
++/** Independent business data; owner-only by default, with explicit tenant-local member grants. */
++@Service
++public class WorkScreenInstanceService {
++    private static final String PRODUCT = WorkScreenTelecomDataStore.PRODUCT;
++    private static final String SCHEMA = WorkScreenTelecomDataStore.SCHEMA;
++    private static final Set<String> METRICS = Set.of("broadbandUsersWan","broadbandChange","enterpriseLines","enterpriseChange","oltDevices","onlineRate","openedToday","faultsToday","faultChange","satisfaction","satisfactionChange","ponUtilization","opticalIssues","offlineOnu","repairTimeliness","coreRooms","keyCustomers","slaRate","lineAlarms","monthlyTarget","accepted","confirmed","implemented","received","assigned","processing","closed","overdue","responseMinutes","repairHours");
++    private static final Set<String> PERCENT = Set.of("onlineRate","satisfaction","ponUtilization","repairTimeliness","slaRate");
++    private static final Set<String> CHANGE = Set.of("broadbandChange","enterpriseChange","faultChange","satisfactionChange");
++    private final JdbcTemplate jdbc;
++    private final ObjectMapper mapper;
++    private final WorkScreenTelecomDataStore dataStore;
++    private static final String COLUMNS = "s.id,s.name,s.product,s.data_kind AS dataKind,s.lifecycle,s.owner_user_id AS ownerUserId,s.revision,s.updated_at AS updatedAt";
++    private static final String ACCESS = " FROM work_screen_instance s LEFT JOIN work_screen_member m ON m.tenant_id=s.tenant_id AND m.instance_id=s.id AND m.user_id=? WHERE s.tenant_id=? AND s.product=? AND (s.owner_user_id=? OR (m.access_role='editor' AND s.lifecycle<>'archived') OR (m.access_role='viewer' AND s.lifecycle='published'))";
++
++    public WorkScreenInstanceService(JdbcTemplate jdbc, ObjectMapper mapper, WorkScreenTelecomDataStore dataStore) {
++        this.jdbc = jdbc; this.mapper = mapper; this.dataStore = dataStore;
++    }
++
++    public List<Map<String,Object>> list(long tenant, long owner) {
++        scope(tenant, owner);
++        return jdbc.queryForList("SELECT " + COLUMNS + ",CASE WHEN s.owner_user_id=? THEN 'owner' ELSE m.access_role END AS accessRole" + ACCESS + " ORDER BY s.updated_at DESC,s.id LIMIT 100", owner, owner, tenant, PRODUCT, owner);
++    }
++
++    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
++    public ObjectNode get(long tenant, long owner, String id) {
++        scope(tenant, owner); identifier(id);
++        var rows = jdbc.queryForList("SELECT " + COLUMNS + ",CASE WHEN s.owner_user_id=? THEN 'owner' ELSE m.access_role END AS accessRole" + ACCESS + " AND s.id=?", owner, owner, tenant, PRODUCT, owner, id);
++        if (rows.isEmpty()) throw new NoSuchElementException("大屏实例不存在或无访问权限");
++        var row = rows.get(0);
++        ObjectNode result = mapper.valueToTree(row);
++        ObjectNode payload = dataStore.read(tenant, id);
++        try { validatePayload(payload); }
++        catch (IllegalArgumentException error) { throw new IllegalStateException("大屏明细数据不完整或格式错误，请检查数据集"); }
++        result.set("payload", payload);
++        return result;
++    }
++
++    @Transactional
++    public ObjectNode create(long tenant, long owner, JsonNode input) {
++        scope(tenant, owner); fields(input, Set.of("name","dataKind","payload"), "请求");
++        String name = requiredText(input.get("name"), 120, "实例名称");
++        String kind = dataKind(input.get("dataKind"));
++        String payload = validatePayload(input.get("payload"));
++        String id = UUID.randomUUID().toString();
++        jdbc.update("INSERT INTO work_screen_instance (id,tenant_id,owner_user_id,product,name,data_kind,payload,revision) VALUES (?,?,?,?,?,?,?,1)", id, tenant, owner, PRODUCT, name, kind, payload);
++        dataStore.create(tenant, id, input.get("payload"));
++        return get(tenant, owner, id);
++    }
++
++    @Transactional
++    public ObjectNode update(long tenant, long owner, String id, JsonNode input) {
++        scope(tenant, owner); identifier(id); fields(input, Set.of("name","dataKind","payload","revision"), "请求");
++        String name = requiredText(input.get("name"), 120, "实例名称");
++        String kind = dataKind(input.get("dataKind"));
++        String payload = validatePayload(input.get("payload"));
++        long revision = revision(input);
++        lock(tenant, id);
++        ObjectNode current = get(tenant, owner, id);
++        if (!Set.of("owner", "editor").contains(current.path("accessRole").asText())) throw new NoSuchElementException("大屏实例不存在或无维护权限");
++        if ("archived".equals(current.path("lifecycle").asText())) throw new IllegalStateException("请先恢复归档实例再维护数据");
++        int changed = jdbc.update("UPDATE work_screen_instance SET name=?,data_kind=?,payload=?,revision=revision+1 WHERE id=? AND tenant_id=? AND product=? AND revision=? AND lifecycle<>'archived'", name, kind, payload, id, tenant, PRODUCT, revision);
++        if (changed != 1) throw new IllegalStateException("大屏数据已更新，请先重新加载后再保存");
++        dataStore.replace(tenant, id, input.get("payload"));
++        return get(tenant, owner, id);
++    }
++
++    /** Publish exposes the latest saved snapshot only to explicitly granted viewer accounts. */
++    @Transactional
++    public ObjectNode lifecycle(long tenant, long owner, String id, JsonNode input) {
++        scope(tenant, owner); identifier(id); fields(input, Set.of("lifecycle", "revision"), "请求");
++        long revision = revision(input);
++        String next = requiredText(input.get("lifecycle"), 20, "发布状态");
++        if (!Set.of("draft", "published", "archived").contains(next)) throw new IllegalArgumentException("无效的发布状态");
++        lock(tenant, id);
++        ObjectNode current = owned(tenant, owner, id);
++        if ("archived".equals(current.path("lifecycle").asText()) && !"draft".equals(next)) throw new IllegalArgumentException("归档实例只能恢复为草稿");
++        int changed = jdbc.update("UPDATE work_screen_instance SET lifecycle=?,revision=revision+1 WHERE id=? AND tenant_id=? AND owner_user_id=? AND product=? AND revision=?", next, id, tenant, owner, PRODUCT, revision);
++        if (changed != 1) throw new IllegalStateException("大屏已被修改，请重新加载后操作");
++        return get(tenant, owner, id);
++    }
++
++    public List<Map<String,Object>> members(long tenant, long owner, String id) {
++        owned(tenant, owner, id);
++        return jdbc.queryForList("SELECT m.user_id AS userId,m.access_role AS accessRole,u.nickname FROM work_screen_member m JOIN system_users u ON u.id=m.user_id AND u.tenant_id=m.tenant_id AND u.deleted=0 WHERE m.tenant_id=? AND m.instance_id=? ORDER BY m.user_id", tenant, id);
++    }
++
++    /** Replace explicit members; identity comes from authenticated scope, never the request. */
++    @Transactional
++    public ObjectNode saveMembers(long tenant, long owner, String id, JsonNode input) {
++        scope(tenant, owner); identifier(id); fields(input, Set.of("members", "revision"), "请求");
++        long revision = revision(input);
++        JsonNode members = input.get("members");
++        if (members == null || !members.isArray() || members.size() > 100) throw new IllegalArgumentException("最多授权100名成员");
++        lock(tenant, id);
++        ObjectNode current = owned(tenant, owner, id);
++        if ("archived".equals(current.path("lifecycle").asText())) throw new IllegalStateException("请先恢复实例再授权");
++        Set<Long> ids = new HashSet<>();
++        for (JsonNode row : members) {
++            fields(row, Set.of("userId", "accessRole"), "成员");
++            JsonNode user = row.get("userId");
++            if (user == null || !user.isIntegralNumber() || !user.canConvertToLong() || user.asLong() <= 0 || user.asLong() == owner || !ids.add(user.asLong())) throw new IllegalArgumentException("成员编号无效或重复");
++            String role = requiredText(row.get("accessRole"), 20, "成员角色");
++            if (!Set.of("viewer", "editor").contains(role)) throw new IllegalArgumentException("成员角色仅支持 viewer/editor");
++            Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM system_users WHERE id=? AND tenant_id=? AND deleted=0 AND status=0", Integer.class, user.asLong(), tenant);
++            if (!Integer.valueOf(1).equals(count)) throw new IllegalArgumentException("只能授权本企业的启用账号");
++        }
++        int changed = jdbc.update("UPDATE work_screen_instance SET revision=revision+1 WHERE id=? AND tenant_id=? AND owner_user_id=? AND product=? AND revision=?", id, tenant, owner, PRODUCT, revision);
++        if (changed != 1) throw new IllegalStateException("大屏已被修改，请重新加载后授权");
++        jdbc.update("DELETE FROM work_screen_member WHERE tenant_id=? AND instance_id=?", tenant, id);
++        for (JsonNode row : members) jdbc.update("INSERT INTO work_screen_member (tenant_id,instance_id,user_id,access_role) VALUES (?,?,?,?)", tenant, id, row.path("userId").asLong(), row.path("accessRole").asText());
++        return get(tenant, owner, id);
++    }
++
++    public List<Map<String,Object>> candidates(long tenant, long owner) {
++        scope(tenant, owner);
++        return jdbc.queryForList("SELECT id,nickname FROM system_users WHERE tenant_id=? AND deleted=0 AND status=0 AND id<>? ORDER BY id LIMIT 1000", tenant, owner);
++    }
++    private ObjectNode owned(long tenant, long owner, String id) {
++        ObjectNode value = get(tenant, owner, id);
++        if (!"owner".equals(value.path("accessRole").asText())) throw new NoSuchElementException("大屏实例不存在或无管理权限");
++        return value;
++    }
++    private void lock(long tenant, String id) {
++        if (jdbc.queryForList("SELECT id FROM work_screen_instance WHERE id=? AND tenant_id=? AND product=? FOR UPDATE", id, tenant, PRODUCT).isEmpty()) throw new NoSuchElementException("大屏实例不存在或无访问权限");
++    }
++    private static long revision(JsonNode input) {
++        JsonNode value = input.get("revision");
++        if (value == null || !value.isIntegralNumber() || !value.canConvertToLong() || value.asLong() < 1) throw new IllegalArgumentException("缺少有效数据版本");
++        return value.asLong();
++    }
++
++    String validatePayload(JsonNode input) {
++        if (input == null || input.toString().getBytes(StandardCharsets.UTF_8).length > 256 * 1024) throw new IllegalArgumentException("大屏数据最大 256KB");
++        fields(input, Set.of("schema","meta","metrics","qualityTrend","issues","vipCustomers"), "数据");
++        if (!SCHEMA.equals(input.path("schema").asText())) throw new IllegalArgumentException("不支持的数据版本");
++        JsonNode meta = input.get("meta"); fields(meta, Set.of("title","subtitle","dataLabel","updatedAt"), "meta");
++        for (String key : List.of("title","subtitle","dataLabel")) requiredText(meta.get(key), 120, key);
++        try { OffsetDateTime.parse(requiredText(meta.get("updatedAt"), 50, "更新时间")); } catch (Exception e) { throw new IllegalArgumentException("更新时间须为带时区的 ISO 日期"); }
++        JsonNode metrics = input.get("metrics"); fields(metrics, METRICS, "metrics");
++        for (String key : METRICS) number(metrics.get(key), CHANGE.contains(key) ? -100000 : 0, PERCENT.contains(key) ? 100 : 1e12, key);
++        rows(input.get("qualityTrend"), "date", 90, 1e12);
++        rows(input.get("issues"), "name", 12, 100);
++        JsonNode vips = input.get("vipCustomers");
++        if (vips == null || !vips.isArray() || vips.size() > 3) throw new IllegalArgumentException("VIP 客户最多三项");
++        vips.forEach(value -> requiredText(value, 60, "VIP 客户"));
++        return input.toString();
++    }
++    private void rows(JsonNode input, String label, int maxRows, double maxValue) {
++        if (input == null || !input.isArray() || input.size() > maxRows) throw new IllegalArgumentException("图表数组无效");
++        input.forEach(row -> { fields(row, Set.of(label,"value"), "图表记录"); requiredText(row.get(label), 60, label); number(row.get("value"), 0, maxValue, "value"); });
++    }
++    private static void fields(JsonNode input, Set<String> keys, String label) {
++        if (input == null || !input.isObject()) throw new IllegalArgumentException(label + " 必须为对象");
++        input.fieldNames().forEachRemaining(key -> { if (!keys.contains(key)) throw new IllegalArgumentException(label + " 包含未知字段"); });
++    }
++    private static String requiredText(JsonNode value, int max, String label) {
++        if (value == null || !value.isTextual() || value.asText().isBlank() || value.asText().length() > max) throw new IllegalArgumentException(label + " 文本无效");
++        return value.asText();
++    }
++    private static void number(JsonNode value, double min, double max, String label) {
++        if (value == null) throw new IllegalArgumentException("缺少指标 " + label);
++        if (!value.isNull() && (!value.isNumber() || !Double.isFinite(value.asDouble()) || value.asDouble() < min || value.asDouble() > max)) throw new IllegalArgumentException(label + " 数值无效");
++    }
++    private static String dataKind(JsonNode value) {
++        String kind = requiredText(value, 20, "数据性质");
++        if (!Set.of("demo","customer").contains(kind)) throw new IllegalArgumentException("数据性质仅支持 demo/customer");
++        return kind;
++    }
++    private static void scope(long tenant, long owner) { if (tenant <= 0 || owner <= 0) throw new IllegalArgumentException("缺少企业或用户身份"); }
++    private static void identifier(String id) { if (id == null || !id.matches("[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-4[a-fA-F0-9]{3}-[89abAB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}")) throw new IllegalArgumentException("大屏实例编号无效"); }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenTelecomDataStore.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenTelecomDataStore.java
+new file mode 100644
+index 0000000..e9dade7
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenTelecomDataStore.java
+@@ -0,0 +1,91 @@
++package cn.iocoder.yudao.server.work;
++
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.fasterxml.jackson.databind.node.ObjectNode;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.stereotype.Repository;
++
++import java.util.ArrayList;
++import java.util.List;
++
++/** Telecom's typed adapter to shared screen aggregate tables. Caller owns authorization and transaction. */
++@Repository
++public class WorkScreenTelecomDataStore {
++    static final String PRODUCT = "telecom-v1";
++    static final String SCHEMA = "work.telecom-screen.v1";
++    private static final String SCOPE = " WHERE tenant_id=? AND product=? AND instance_id=?";
++    private final JdbcTemplate jdbc;
++    private final ObjectMapper mapper;
++
++    public WorkScreenTelecomDataStore(JdbcTemplate jdbc, ObjectMapper mapper) {
++        this.jdbc = jdbc;
++        this.mapper = mapper;
++    }
++
++    ObjectNode read(long tenant, String id) {
++        var rows = jdbc.queryForList("SELECT schema_code,title,subtitle,data_label,data_updated_at FROM work_screen_dataset" + SCOPE, tenant, PRODUCT, id);
++        if (rows.isEmpty()) throw new IllegalStateException("大屏数据集缺失，请检查数据库迁移或恢复数据");
++        var row = rows.get(0);
++        ObjectNode payload = mapper.createObjectNode().put("schema", row.get("schema_code").toString());
++        payload.putObject("meta").put("title", row.get("title").toString())
++                .put("subtitle", row.get("subtitle").toString())
++                .put("dataLabel", row.get("data_label").toString())
++                .put("updatedAt", row.get("data_updated_at").toString());
++        ObjectNode metrics = payload.putObject("metrics");
++        jdbc.queryForList("SELECT metric_key,numeric_value FROM work_screen_metric" + SCOPE + " ORDER BY metric_key", tenant, PRODUCT, id)
++                .forEach(metric -> number(metrics, metric.get("metric_key").toString(), metric.get("numeric_value")));
++        var trend = payload.putArray("qualityTrend");
++        var issues = payload.putArray("issues");
++        for (var point : jdbc.queryForList("SELECT chart_key,point_label,numeric_value FROM work_screen_chart_point" + SCOPE + " ORDER BY chart_key,sort_order", tenant, PRODUCT, id)) {
++            String key = point.get("chart_key").toString();
++            if (!List.of("qualityTrend", "issues").contains(key)) throw new IllegalStateException("不支持的大屏图表数据");
++            ObjectNode item = ("qualityTrend".equals(key) ? trend : issues).addObject();
++            item.put("qualityTrend".equals(key) ? "date" : "name", point.get("point_label").toString());
++            number(item, "value", point.get("numeric_value"));
++        }
++        var vips = payload.putArray("vipCustomers");
++        jdbc.queryForList("SELECT item_text FROM work_screen_list_item" + SCOPE + " AND list_key='vipCustomers' ORDER BY sort_order", tenant, PRODUCT, id)
++                .forEach(item -> vips.add(item.get("item_text").toString()));
++        return payload;
++    }
++
++    void create(long tenant, String id, JsonNode payload) {
++        JsonNode meta = payload.path("meta");
++        jdbc.update("INSERT INTO work_screen_dataset (tenant_id,product,instance_id,schema_code,title,subtitle,data_label,data_updated_at) VALUES (?,?,?,?,?,?,?,?)",
++                tenant, PRODUCT, id, SCHEMA, meta.path("title").asText(), meta.path("subtitle").asText(), meta.path("dataLabel").asText(), meta.path("updatedAt").asText());
++        insertDetails(tenant, id, payload);
++    }
++
++    void replace(long tenant, String id, JsonNode payload) {
++        JsonNode meta = payload.path("meta");
++        jdbc.update("UPDATE work_screen_dataset SET schema_code=?,title=?,subtitle=?,data_label=?,data_updated_at=?" + SCOPE,
++                SCHEMA, meta.path("title").asText(), meta.path("subtitle").asText(), meta.path("dataLabel").asText(), meta.path("updatedAt").asText(), tenant, PRODUCT, id);
++        jdbc.update("DELETE FROM work_screen_metric" + SCOPE, tenant, PRODUCT, id);
++        jdbc.update("DELETE FROM work_screen_chart_point" + SCOPE, tenant, PRODUCT, id);
++        jdbc.update("DELETE FROM work_screen_list_item" + SCOPE, tenant, PRODUCT, id);
++        insertDetails(tenant, id, payload);
++    }
++
++    private void insertDetails(long tenant, String id, JsonNode payload) {
++        List<Object[]> metrics = new ArrayList<>();
++        payload.path("metrics").fields().forEachRemaining(entry -> metrics.add(new Object[]{tenant, PRODUCT, id, entry.getKey(), value(entry.getValue())}));
++        jdbc.batchUpdate("INSERT INTO work_screen_metric (tenant_id,product,instance_id,metric_key,numeric_value) VALUES (?,?,?,?,?)", metrics);
++        List<Object[]> points = new ArrayList<>();
++        for (String key : List.of("qualityTrend", "issues")) {
++            int order = 0;
++            for (JsonNode point : payload.path(key)) points.add(new Object[]{tenant, PRODUCT, id, key, ++order, point.path("qualityTrend".equals(key) ? "date" : "name").asText(), value(point.path("value"))});
++        }
++        if (!points.isEmpty()) jdbc.batchUpdate("INSERT INTO work_screen_chart_point (tenant_id,product,instance_id,chart_key,sort_order,point_label,numeric_value) VALUES (?,?,?,?,?,?,?)", points);
++        List<Object[]> items = new ArrayList<>();
++        int order = 0;
++        for (JsonNode item : payload.path("vipCustomers")) items.add(new Object[]{tenant, PRODUCT, id, "vipCustomers", ++order, item.asText()});
++        if (!items.isEmpty()) jdbc.batchUpdate("INSERT INTO work_screen_list_item (tenant_id,product,instance_id,list_key,sort_order,item_text) VALUES (?,?,?,?,?,?)", items);
++    }
++
++    private static Double value(JsonNode value) { return value.isNull() ? null : value.asDouble(); }
++    private static void number(ObjectNode node, String key, Object value) {
++        if (value == null) node.putNull(key);
++        else node.put(key, ((Number) value).doubleValue());
++    }
++}
+diff --git a/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenAccessTest.java b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenAccessTest.java
+new file mode 100644
+index 0000000..28a0048
+--- /dev/null
++++ b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenAccessTest.java
+@@ -0,0 +1,60 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
++import cn.iocoder.yudao.module.system.dal.dataobject.tenant.TenantDO;
++import cn.iocoder.yudao.module.system.dal.dataobject.tenant.TenantPackageDO;
++import cn.iocoder.yudao.module.system.service.permission.MenuService;
++import cn.iocoder.yudao.module.system.service.permission.PermissionService;
++import cn.iocoder.yudao.module.system.service.tenant.TenantPackageService;
++import cn.iocoder.yudao.module.system.service.tenant.TenantService;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import org.junit.jupiter.api.Test;
++import org.springframework.security.access.AccessDeniedException;
++import org.springframework.test.util.ReflectionTestUtils;
++import java.util.List;
++import java.util.Set;
++import static org.junit.jupiter.api.Assertions.*;
++import static org.mockito.Mockito.*;
++
++class WorkScreenAccessTest {
++    @Test void screenProductIsIndependentOfReportAndNativeApiGateTracksRevocation() throws Exception {
++        WorkModuleCatalog catalog = new WorkModuleCatalog(new ObjectMapper());
++        TenantService tenants = mock(TenantService.class); TenantPackageService packs = mock(TenantPackageService.class);
++        ReflectionTestUtils.setField(catalog,"tenants",tenants); ReflectionTestUtils.setField(catalog,"packages",packs);
++        when(tenants.getTenant(5L)).thenReturn(new TenantDO().setId(5L).setPackageId(7L));
++        var pack = new TenantPackageDO().setId(7L).setStatus(0).setMenuIds(Set.of(207L));
++        when(packs.getTenantPackage(7L)).thenReturn(pack);
++        TenantContextHolder.setTenantId(5L);
++        try {
++            assertEquals(Set.of("screen"),catalog.expand(List.of("screen")));
++            assertThrows(AccessDeniedException.class, () -> catalog.assertRequestAllowed("/admin-api/work/screen-instances"));
++            pack.setMenuIds(Set.of(971000L));
++            assertDoesNotThrow(() -> catalog.assertRequestAllowed("/admin-api/work/screen-instances/any-id/members"));
++            assertThrows(AccessDeniedException.class, () -> catalog.assertRequestAllowed("/admin-api/report/go-view/project/get"));
++            pack.setStatus(1);
++            assertThrows(AccessDeniedException.class, () -> catalog.assertRequestAllowed("/admin-api/work/screen-instances"));
++        } finally { TenantContextHolder.clear(); }
++    }
++    @Test void packageProductAndRolePermissionsAreIntersectedAndExpiryCheckedEveryTime() {
++        var catalog = mock(WorkModuleCatalog.class); var tenants = mock(TenantService.class);
++        var roles = mock(PermissionService.class); var menus = mock(MenuService.class);
++        var access = new WorkScreenAccess(catalog,tenants,roles,menus);
++        when(catalog.opened(5,"screen")).thenReturn(true);
++        when(catalog.tenantMenus(5)).thenReturn(Set.of(971000L,971001L,971003L,971007L));
++        when(menus.getMenuIdListByPermissionFromCache("screen:product:telecom-v1")).thenReturn(List.of(971007L));
++        when(menus.getMenuIdListByPermissionFromCache("screen:instance:update")).thenReturn(List.of(971003L));
++        when(roles.hasAnyPermissions(9L,"screen:product:telecom-v1")).thenReturn(true);
++        when(roles.hasAnyPermissions(9L,"screen:instance:update")).thenReturn(true);
++        assertDoesNotThrow(() -> access.require(5,9,"update"));
++        when(catalog.tenantMenus(5)).thenReturn(Set.of(971000L,971001L,971007L));
++        assertThrows(AccessDeniedException.class, () -> access.require(5,9,"update"));
++        when(catalog.tenantMenus(5)).thenReturn(Set.of(971000L,971001L,971003L));
++        assertThrows(AccessDeniedException.class, () -> access.require(5,9,"update"));
++        when(catalog.tenantMenus(5)).thenReturn(Set.of(971000L,971001L,971003L,971007L));
++        when(roles.hasAnyPermissions(9L,"screen:instance:update")).thenReturn(false);
++        assertThrows(AccessDeniedException.class, () -> access.require(5,9,"update"));
++        doThrow(new AccessDeniedException("expired")).when(tenants).validTenant(5L);
++        assertThrows(AccessDeniedException.class, () -> access.require(5,9,"update"));
++        verify(tenants,times(5)).validTenant(5L);
++    }
++}
+diff --git a/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenInstanceServiceTest.java b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenInstanceServiceTest.java
+new file mode 100644
+index 0000000..de72bfc
+--- /dev/null
++++ b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenInstanceServiceTest.java
+@@ -0,0 +1,186 @@
++package cn.iocoder.yudao.server.work;
++
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.fasterxml.jackson.databind.node.ObjectNode;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.aop.framework.ProxyFactory;
++import org.springframework.dao.DataAccessException;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.jdbc.datasource.DataSourceTransactionManager;
++import org.springframework.jdbc.datasource.DriverManagerDataSource;
++import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
++import org.springframework.transaction.interceptor.TransactionInterceptor;
++import java.util.List;
++import java.util.NoSuchElementException;
++import java.util.UUID;
++import static org.junit.jupiter.api.Assertions.*;
++
++/** Executes the actual isolation and optimistic-lock SQL against an isolated database. */
++class WorkScreenInstanceServiceTest {
++    private final ObjectMapper mapper = new ObjectMapper();
++    private JdbcTemplate jdbc;
++    private WorkScreenInstanceService service;
++    @BeforeEach void setup() {
++        jdbc = new JdbcTemplate(new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DATABASE_TO_UPPER=FALSE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1", "sa", ""));
++        jdbc.execute("CREATE TABLE work_screen_instance(id VARCHAR(36) PRIMARY KEY,tenant_id BIGINT,owner_user_id BIGINT,product VARCHAR(40),name VARCHAR(120),data_kind VARCHAR(20),lifecycle VARCHAR(20) DEFAULT 'draft',payload VARCHAR(262144),revision BIGINT,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,UNIQUE(tenant_id,product,id))");
++        jdbc.execute("CREATE TABLE work_screen_member(tenant_id BIGINT,instance_id VARCHAR(36),user_id BIGINT,access_role VARCHAR(20),PRIMARY KEY(tenant_id,instance_id,user_id))");
++        jdbc.execute("CREATE TABLE system_users(id BIGINT PRIMARY KEY,tenant_id BIGINT,nickname VARCHAR(50),deleted INT,status INT)");
++        jdbc.update("INSERT INTO system_users VALUES(9,5,'owner',0,0),(10,5,'viewer',0,0),(11,5,'editor',0,0),(12,6,'other tenant',0,0),(13,5,'disabled',0,1)");
++        jdbc.execute("CREATE TABLE work_screen_dataset(tenant_id BIGINT,product VARCHAR(40),instance_id VARCHAR(36),schema_code VARCHAR(80),title VARCHAR(120),subtitle VARCHAR(120),data_label VARCHAR(120),data_updated_at VARCHAR(50),PRIMARY KEY(tenant_id,product,instance_id),FOREIGN KEY(tenant_id,product,instance_id) REFERENCES work_screen_instance(tenant_id,product,id))");
++        jdbc.execute("CREATE TABLE work_screen_metric(tenant_id BIGINT,product VARCHAR(40),instance_id VARCHAR(36),metric_key VARCHAR(60),numeric_value DOUBLE,PRIMARY KEY(tenant_id,product,instance_id,metric_key),FOREIGN KEY(tenant_id,product,instance_id) REFERENCES work_screen_dataset(tenant_id,product,instance_id))");
++        jdbc.execute("CREATE TABLE work_screen_chart_point(tenant_id BIGINT,product VARCHAR(40),instance_id VARCHAR(36),chart_key VARCHAR(60),sort_order INT,point_label VARCHAR(120),numeric_value DOUBLE,PRIMARY KEY(tenant_id,product,instance_id,chart_key,sort_order),FOREIGN KEY(tenant_id,product,instance_id) REFERENCES work_screen_dataset(tenant_id,product,instance_id))");
++        jdbc.execute("CREATE TABLE work_screen_list_item(tenant_id BIGINT,product VARCHAR(40),instance_id VARCHAR(36),list_key VARCHAR(60),sort_order INT,item_text VARCHAR(120),PRIMARY KEY(tenant_id,product,instance_id,list_key,sort_order),FOREIGN KEY(tenant_id,product,instance_id) REFERENCES work_screen_dataset(tenant_id,product,instance_id))");
++        // Use Spring's transaction proxy: rollback tests must exercise the real service boundary.
++        var proxy = new ProxyFactory(new WorkScreenInstanceService(jdbc, mapper, new WorkScreenTelecomDataStore(jdbc, mapper)));
++        proxy.addAdvice(new TransactionInterceptor(new DataSourceTransactionManager(jdbc.getDataSource()), new AnnotationTransactionAttributeSource()));
++        service = (WorkScreenInstanceService) proxy.getProxy();
++    }
++    private ObjectNode payload() {
++        ObjectNode root = mapper.createObjectNode();
++        root.put("schema", "work.telecom-screen.v1");
++        root.putObject("meta").put("title", "独立大屏").put("subtitle", "客户自己的数据").put("dataLabel", "演示").put("updatedAt", "2026-11-07T12:00:00+08:00");
++        ObjectNode metrics = root.putObject("metrics");
++        for (String key : "broadbandUsersWan,broadbandChange,enterpriseLines,enterpriseChange,oltDevices,onlineRate,openedToday,faultsToday,faultChange,satisfaction,satisfactionChange,ponUtilization,opticalIssues,offlineOnu,repairTimeliness,coreRooms,keyCustomers,slaRate,lineAlarms,monthlyTarget,accepted,confirmed,implemented,received,assigned,processing,closed,overdue,responseMinutes,repairHours".split(",")) metrics.put(key, 0);
++        root.putArray("qualityTrend"); root.putArray("issues"); root.putArray("vipCustomers"); return root;
++    }
++    private ObjectNode input() { ObjectNode value = mapper.createObjectNode().put("name", "QA").put("dataKind", "customer"); value.set("payload", payload()); return value; }
++    private String create() { return service.create(5, 9, input()).path("id").asText(); }
++    private ObjectNode grant(String id, long user, String role) {
++        ObjectNode body = mapper.createObjectNode().put("revision", service.get(5, 9, id).path("revision").asLong());
++        body.putArray("members").addObject().put("userId", user).put("accessRole", role);
++        return service.saveMembers(5, 9, id, body);
++    }
++    private ObjectNode state(String id, String state) { return service.lifecycle(5, 9, id, mapper.createObjectNode().put("revision", service.get(5, 9, id).path("revision").asLong()).put("lifecycle", state)); }
++
++    @Test void privateByDefaultAndCrossTenantIdsNeverAuthorize() {
++        String id = create();
++        assertEquals(1, service.list(5,9).size());
++        assertTrue(service.list(5,10).isEmpty());
++        assertThrows(NoSuchElementException.class, () -> service.get(5,10,id));
++        assertThrows(NoSuchElementException.class, () -> service.get(6,9,id));
++        assertEquals("owner", service.get(5,9,id).path("accessRole").asText());
++    }
++    @Test void viewersRequirePublicationAndLoseAccessAfterRevocation() {
++        String id = create(); grant(id,10,"viewer");
++        assertThrows(NoSuchElementException.class, () -> service.get(5,10,id));
++        state(id,"published");
++        assertEquals("viewer",service.get(5,10,id).path("accessRole").asText());
++        ObjectNode edit = input().put("revision",3);
++        assertThrows(NoSuchElementException.class, () -> service.update(5,10,id,edit));
++        state(id,"draft");
++        assertThrows(NoSuchElementException.class, () -> service.get(5,10,id));
++        state(id,"published");
++        ObjectNode empty = mapper.createObjectNode().put("revision",service.get(5,9,id).path("revision").asLong()); empty.putArray("members");
++        service.saveMembers(5,9,id,empty);
++        assertTrue(service.list(5,10).isEmpty());
++    }
++    @Test void editorsCanMaintainButCannotPublishShareOrArchive() {
++        String id = create(); var granted = grant(id,11,"editor");
++        assertEquals("editor",service.get(5,11,id).path("accessRole").asText());
++        ObjectNode edit = input().put("revision",granted.path("revision").asLong());
++        ((ObjectNode)edit.path("payload").path("metrics")).put("oltDevices",77);
++        assertEquals(77,service.update(5,11,id,edit).path("payload").path("metrics").path("oltDevices").asInt());
++        assertThrows(NoSuchElementException.class, () -> service.lifecycle(5,11,id,mapper.createObjectNode().put("revision",3).put("lifecycle","published")));
++        assertThrows(NoSuchElementException.class, () -> service.members(5,11,id));
++    }
++    @Test void membersMustBeActiveLocalUsersAndCannotEscalateIdentity() {
++        String id = create();
++        assertThrows(IllegalArgumentException.class, () -> grant(id,12,"editor"));
++        assertThrows(IllegalArgumentException.class, () -> grant(id,13,"viewer"));
++        assertThrows(IllegalArgumentException.class, () -> grant(id,10,"owner"));
++        assertThrows(IllegalArgumentException.class, () -> grant(id,9,"viewer"));
++        assertEquals(1,service.get(5,9,id).path("revision").asInt());
++        assertEquals(2,service.candidates(5,9).size());
++    }
++    @Test void staleRevisionsAndArchivedEditsDoNotOverwriteSavedData() {
++        String id = create(); ObjectNode edit = input().put("revision",1);
++        service.update(5,9,id,edit);
++        assertThrows(IllegalStateException.class, () -> service.update(5,9,id,edit));
++        state(id,"archived");
++        assertThrows(IllegalStateException.class, () -> service.update(5,9,id,input().put("revision",3)));
++        assertThrows(IllegalArgumentException.class, () -> state(id,"published"));
++        assertEquals("draft",state(id,"draft").path("lifecycle").asText());
++        assertEquals(0,service.get(5,9,id).path("payload").path("metrics").path("oltDevices").asInt());
++    }
++    @Test void malformedPayloadsAndClientOwnerOverridesAreRejected() {
++        assertThrows(IllegalArgumentException.class, () -> service.create(5,9,input().put("tenantId",6)));
++        ObjectNode data = payload(); ((ObjectNode)data.path("metrics")).put("onlineRate",101);
++        assertThrows(IllegalArgumentException.class, () -> service.validatePayload(data));
++        ((ObjectNode)data.path("metrics")).put("onlineRate",100); ((ObjectNode)data.path("metrics")).remove("oltDevices");
++        assertThrows(IllegalArgumentException.class, () -> service.validatePayload(data));
++        assertThrows(IllegalArgumentException.class, () -> service.get(5,9,"../../foreign"));
++        ObjectNode zero = payload(); ((ObjectNode)zero.path("metrics")).putNull("oltDevices");
++        assertDoesNotThrow(() -> service.validatePayload(zero));
++    }
++
++    @Test void relationalRowsSupplyTheScreenAndPreserveNullsOrderingAndPrecision() {
++        ObjectNode body = input();
++        ObjectNode data = (ObjectNode) body.path("payload");
++        ((ObjectNode) data.path("metrics")).putNull("oltDevices").put("onlineRate", 99.9234567890123).put("broadbandChange", -3.2);
++        data.withArray("qualityTrend").addObject().put("date", "11.09").putNull("value");
++        data.withArray("qualityTrend").addObject().put("date", "11.08").put("value", 0);
++        data.withArray("issues").addObject().put("name", "网络中断").put("value", 42.6);
++        data.withArray("vipCustomers").add("医院").add("学校");
++        String id = service.create(5, 9, body).path("id").asText();
++        assertEquals(30, jdbc.queryForObject("SELECT COUNT(*) FROM work_screen_metric WHERE instance_id=?", Integer.class, id));
++        // The compatibility JSON is deliberately invalidated to prove GET actually reads SQL details.
++        jdbc.update("UPDATE work_screen_instance SET payload='{}' WHERE id=?", id);
++        jdbc.update("UPDATE work_screen_metric SET numeric_value=88 WHERE instance_id=? AND metric_key='enterpriseLines'", id);
++        JsonNodeAssertions.assertValues(service.get(5, 9, id).path("payload"));
++        assertEquals(88, service.get(5, 9, id).path("payload").path("metrics").path("enterpriseLines").asInt());
++        assertThrows(DataAccessException.class, () -> jdbc.update("INSERT INTO work_screen_metric VALUES (6,'telecom-v1',?,'oltDevices',999)", id));
++    }
++
++    private static class JsonNodeAssertions {
++        static void assertValues(com.fasterxml.jackson.databind.JsonNode data) {
++            assertTrue(data.path("metrics").path("oltDevices").isNull());
++            assertEquals(99.9234567890123, data.path("metrics").path("onlineRate").asDouble());
++            assertEquals(-3.2, data.path("metrics").path("broadbandChange").asDouble());
++            assertEquals("11.09", data.path("qualityTrend").get(0).path("date").asText());
++            assertTrue(data.path("qualityTrend").get(0).path("value").isNull());
++            assertEquals(0, data.path("qualityTrend").get(1).path("value").asInt());
++            assertEquals(42.6, data.path("issues").get(0).path("value").asDouble());
++            assertEquals("医院", data.path("vipCustomers").get(0).asText());
++            assertEquals("学校", data.path("vipCustomers").get(1).asText());
++        }
++    }
++
++    @Test void replacingDetailsClearsRemovedRowsWithoutTouchingAnotherInstance() {
++        ObjectNode body = input();
++        ((ObjectNode) body.path("payload")).withArray("issues").addObject().put("name", "旧项目").put("value", 10);
++        ((ObjectNode) body.path("payload")).withArray("vipCustomers").add("旧标签");
++        String first = service.create(5, 9, body).path("id").asText();
++        String other = service.create(6, 12, body).path("id").asText();
++        service.update(5, 9, first, input().put("revision", 1));
++        for (String table : List.of("work_screen_chart_point", "work_screen_list_item")) {
++            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE instance_id=?", Integer.class, first));
++            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE instance_id=?", Integer.class, other));
++        }
++        assertEquals(1, service.get(6, 12, other).path("revision").asInt());
++    }
++
++    @Test void failedChildInsertRollsBackInstanceRevisionMirrorAndAllDetails() {
++        String id = create();
++        ObjectNode before = service.get(5, 9, id);
++        String mirror = jdbc.queryForObject("SELECT payload FROM work_screen_instance WHERE id=?", String.class, id);
++        jdbc.execute("ALTER TABLE work_screen_metric ADD CONSTRAINT fail_test CHECK (numeric_value IS NULL OR numeric_value < 100)");
++        ObjectNode bad = input().put("revision", 1);
++        ((ObjectNode) bad.path("payload").path("metrics")).put("oltDevices", 137);
++        assertThrows(DataAccessException.class, () -> service.update(5, 9, id, bad));
++        assertEquals(before, service.get(5, 9, id));
++        assertEquals(mirror, jdbc.queryForObject("SELECT payload FROM work_screen_instance WHERE id=?", String.class, id));
++        ObjectNode failedCreate = input();
++        ((ObjectNode) failedCreate.path("payload").path("metrics")).put("oltDevices", 137);
++        assertThrows(DataAccessException.class, () -> service.create(5, 9, failedCreate));
++        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM work_screen_instance", Integer.class));
++        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM work_screen_dataset", Integer.class));
++        assertEquals(30, jdbc.queryForObject("SELECT COUNT(*) FROM work_screen_metric", Integer.class));
++    }
++
++    @Test void missingRelationalMetricsNeverFallBackToTheOldSnapshot() {
++        String id = create();
++        jdbc.update("DELETE FROM work_screen_metric WHERE instance_id=? AND metric_key='oltDevices'", id);
++        assertThrows(IllegalStateException.class, () -> service.get(5, 9, id));
++    }
++}

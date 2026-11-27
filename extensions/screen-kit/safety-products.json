@@ -1,0 +1,1388 @@
+{
+  "version": 1,
+  "collections": [
+    {
+      "key": "points",
+      "label": "监测点与场所",
+      "table": "work_screen_monitor_point",
+      "maxRows": 200,
+      "fields": [
+        {
+          "key": "id",
+          "label": "编号",
+          "type": "text",
+          "maxLength": 60,
+          "pattern": "^[A-Za-z0-9_-]{1,60}$",
+          "column": "record_id"
+        },
+        {
+          "key": "name",
+          "label": "名称",
+          "type": "text",
+          "maxLength": 120,
+          "column": "name"
+        },
+        {
+          "key": "category",
+          "label": "类型",
+          "type": "select",
+          "options": [
+            "normal",
+            "risk",
+            "fire",
+            "building",
+            "video"
+          ],
+          "column": "category"
+        },
+        {
+          "key": "x",
+          "label": "示意横坐标(%)",
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "column": "display_x"
+        },
+        {
+          "key": "y",
+          "label": "示意纵坐标(%)",
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "column": "display_y"
+        },
+        {
+          "key": "level",
+          "label": "风险等级",
+          "type": "number",
+          "min": 1,
+          "max": 4,
+          "integer": true,
+          "column": "level"
+        },
+        {
+          "key": "status",
+          "label": "状态",
+          "type": "select",
+          "options": [
+            "online",
+            "offline",
+            "alarm"
+          ],
+          "column": "status"
+        },
+        {
+          "key": "value",
+          "label": "监测值",
+          "type": "number",
+          "min": -1000000000,
+          "max": 1000000000000,
+          "nullable": true,
+          "column": "numeric_value"
+        },
+        {
+          "key": "unit",
+          "label": "单位",
+          "type": "text",
+          "maxLength": 20,
+          "allowEmpty": true,
+          "column": "unit"
+        }
+      ]
+    },
+    {
+      "key": "devices",
+      "label": "设备在线统计",
+      "table": "work_screen_device_group",
+      "maxRows": 30,
+      "fields": [
+        {
+          "key": "id",
+          "label": "编号",
+          "type": "text",
+          "maxLength": 60,
+          "pattern": "^[A-Za-z0-9_-]{1,60}$",
+          "column": "record_id"
+        },
+        {
+          "key": "name",
+          "label": "设备类型",
+          "type": "text",
+          "maxLength": 60,
+          "column": "name"
+        },
+        {
+          "key": "online",
+          "label": "在线数",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000,
+          "integer": true,
+          "column": "online_count"
+        },
+        {
+          "key": "total",
+          "label": "设备总数",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000,
+          "integer": true,
+          "column": "total_count"
+        }
+      ]
+    },
+    {
+      "key": "events",
+      "label": "预警与处置事件",
+      "table": "work_screen_alert_event",
+      "maxRows": 200,
+      "fields": [
+        {
+          "key": "id",
+          "label": "编号",
+          "type": "text",
+          "maxLength": 60,
+          "pattern": "^[A-Za-z0-9_-]{1,60}$",
+          "column": "record_id"
+        },
+        {
+          "key": "pointId",
+          "label": "监测点编号",
+          "type": "text",
+          "maxLength": 60,
+          "allowEmpty": true,
+          "column": "point_id"
+        },
+        {
+          "key": "name",
+          "label": "位置 / 场所",
+          "type": "text",
+          "maxLength": 120,
+          "column": "name"
+        },
+        {
+          "key": "occurredAt",
+          "label": "发生时间（ISO时区）",
+          "type": "text",
+          "maxLength": 50,
+          "format": "date-time",
+          "column": "occurred_at"
+        },
+        {
+          "key": "category",
+          "label": "事件类型",
+          "type": "text",
+          "maxLength": 60,
+          "column": "category"
+        },
+        {
+          "key": "level",
+          "label": "级别（1最高）",
+          "type": "number",
+          "min": 1,
+          "max": 4,
+          "integer": true,
+          "column": "level"
+        },
+        {
+          "key": "state",
+          "label": "处置状态",
+          "type": "select",
+          "options": [
+            "unhandled",
+            "review",
+            "processing",
+            "closed"
+          ],
+          "column": "state"
+        },
+        {
+          "key": "progress",
+          "label": "处理进度(%)",
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "column": "progress"
+        }
+      ]
+    },
+    {
+      "key": "resources",
+      "label": "重点场所与应急资源",
+      "table": "work_screen_response_resource",
+      "maxRows": 40,
+      "fields": [
+        {
+          "key": "id",
+          "label": "编号",
+          "type": "text",
+          "maxLength": 60,
+          "pattern": "^[A-Za-z0-9_-]{1,60}$",
+          "column": "record_id"
+        },
+        {
+          "key": "name",
+          "label": "资源名称",
+          "type": "text",
+          "maxLength": 80,
+          "column": "name"
+        },
+        {
+          "key": "kind",
+          "label": "类别",
+          "type": "select",
+          "options": [
+            "commercial",
+            "school",
+            "hospital",
+            "transport",
+            "team",
+            "vehicle",
+            "drone",
+            "shelter"
+          ],
+          "column": "kind"
+        },
+        {
+          "key": "count",
+          "label": "数量",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000,
+          "integer": true,
+          "column": "resource_count"
+        },
+        {
+          "key": "status",
+          "label": "状态说明",
+          "type": "text",
+          "maxLength": 60,
+          "column": "status"
+        }
+      ]
+    },
+    {
+      "key": "observations",
+      "label": "监测值与阈值",
+      "table": "work_screen_observation",
+      "maxRows": 80,
+      "fields": [
+        {
+          "key": "id",
+          "label": "编号",
+          "type": "text",
+          "maxLength": 60,
+          "pattern": "^[A-Za-z0-9_-]{1,60}$",
+          "column": "record_id"
+        },
+        {
+          "key": "pointId",
+          "label": "监测点编号",
+          "type": "text",
+          "maxLength": 60,
+          "allowEmpty": true,
+          "column": "point_id"
+        },
+        {
+          "key": "name",
+          "label": "监测指标",
+          "type": "text",
+          "maxLength": 60,
+          "column": "name"
+        },
+        {
+          "key": "current",
+          "label": "当前值",
+          "type": "number",
+          "min": -1000000000,
+          "max": 1000000000000,
+          "nullable": true,
+          "column": "current_value"
+        },
+        {
+          "key": "unit",
+          "label": "单位",
+          "type": "text",
+          "maxLength": 20,
+          "column": "unit"
+        },
+        {
+          "key": "threshold",
+          "label": "预警阈值",
+          "type": "number",
+          "min": -1000000000,
+          "max": 1000000000000,
+          "nullable": true,
+          "column": "threshold_value"
+        },
+        {
+          "key": "comparison",
+          "label": "比较方式",
+          "type": "select",
+          "options": [
+            "≥",
+            "≤",
+            "±"
+          ],
+          "column": "comparison_sign"
+        },
+        {
+          "key": "delta",
+          "label": "环比变化",
+          "type": "number",
+          "min": -1000000000,
+          "max": 1000000000000,
+          "nullable": true,
+          "column": "delta"
+        },
+        {
+          "key": "level",
+          "label": "状态（0正常）",
+          "type": "number",
+          "min": 0,
+          "max": 4,
+          "integer": true,
+          "column": "level"
+        }
+      ]
+    },
+    {
+      "key": "assessments",
+      "label": "研判结果",
+      "table": "work_screen_risk_assessment",
+      "maxRows": 12,
+      "fields": [
+        {
+          "key": "id",
+          "label": "编号",
+          "type": "text",
+          "maxLength": 60,
+          "pattern": "^[A-Za-z0-9_-]{1,60}$",
+          "column": "record_id"
+        },
+        {
+          "key": "label",
+          "label": "研判项目",
+          "type": "text",
+          "maxLength": 80,
+          "column": "label"
+        },
+        {
+          "key": "result",
+          "label": "结果说明",
+          "type": "text",
+          "maxLength": 160,
+          "column": "result_text"
+        },
+        {
+          "key": "level",
+          "label": "等级（0正常）",
+          "type": "number",
+          "min": 0,
+          "max": 4,
+          "integer": true,
+          "column": "level"
+        }
+      ]
+    }
+  ],
+  "products": {
+    "fire-v1": {
+      "name": "消防安全监测",
+      "schema": "work.fire-screen.v1",
+      "path": "/report/fire-screen",
+      "metrics": [
+        {
+          "key": "protectedUnits",
+          "label": "重点单位（家）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "buildings",
+          "label": "联网建筑（栋）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "sensors",
+          "label": "物联感知点位（个）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "todayAlarms",
+          "label": "今日告警（起）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "closureRate",
+          "label": "处置闭环率（%）",
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "nullable": true
+        },
+        {
+          "key": "safetyScore",
+          "label": "综合安全指数（分）",
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "nullable": true
+        },
+        {
+          "key": "safetyDelta",
+          "label": "安全指数较昨日",
+          "type": "number",
+          "min": -100,
+          "max": 100,
+          "nullable": true
+        },
+        {
+          "key": "hazardsTotal",
+          "label": "隐患总数（处）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "hazardsOpen",
+          "label": "整改中（处）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "hazardsClosed",
+          "label": "已闭环（处）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "fireTotal",
+          "label": "近30日火灾总数（起）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "responseMinutes",
+          "label": "平均响应时长（分钟）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "handlingMinutes",
+          "label": "平均处置时长（分钟）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        }
+      ],
+      "charts": [
+        {
+          "key": "fireTypes",
+          "label": "火灾类型分布",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "maxRows": 90
+        }
+      ]
+    },
+    "geology-v1": {
+      "name": "地质灾害监测",
+      "schema": "work.geology-screen.v1",
+      "path": "/report/geology-screen",
+      "metrics": [
+        {
+          "key": "hazardSites",
+          "label": "隐患点总数（处）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "onlineDevices",
+          "label": "在线监测设备（台）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "todayAlerts",
+          "label": "今日预警数（起）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "areaKm2",
+          "label": "监测区域面积（km²）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "droneFlights",
+          "label": "巡检次数（次）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "onlineRate",
+          "label": "平台在线率（%）",
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "nullable": true
+        },
+        {
+          "key": "alertsActive",
+          "label": "待预警（起）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "eventsProcessing",
+          "label": "处置中（起）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "eventsClosed",
+          "label": "今日已办结（起）",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000,
+          "nullable": true
+        },
+        {
+          "key": "riskIndex",
+          "label": "当前风险指数",
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "nullable": true
+        }
+      ],
+      "charts": [
+        {
+          "key": "alertToday",
+          "label": "今日预警等级",
+          "unit": "起",
+          "min": 0,
+          "max": 1000000000000,
+          "maxRows": 90
+        },
+        {
+          "key": "alertWeek",
+          "label": "近7日预警等级",
+          "unit": "起",
+          "min": 0,
+          "max": 1000000000000,
+          "maxRows": 90
+        },
+        {
+          "key": "alertMonth",
+          "label": "近30日预警等级",
+          "unit": "起",
+          "min": 0,
+          "max": 1000000000000,
+          "maxRows": 90
+        },
+        {
+          "key": "riskTrend",
+          "label": "今日风险指数",
+          "unit": "分",
+          "min": 0,
+          "max": 100,
+          "maxRows": 90
+        },
+        {
+          "key": "displacement1",
+          "label": "1#点累计位移",
+          "unit": "mm",
+          "min": -1000000,
+          "max": 1000000000000,
+          "maxRows": 90
+        },
+        {
+          "key": "displacement2",
+          "label": "2#点累计位移",
+          "unit": "mm",
+          "min": -1000000,
+          "max": 1000000000000,
+          "maxRows": 90
+        },
+        {
+          "key": "displacement3",
+          "label": "3#点累计位移",
+          "unit": "mm",
+          "min": -1000000,
+          "max": 1000000000000,
+          "maxRows": 90
+        },
+        {
+          "key": "tilt1",
+          "label": "1#点倾角",
+          "unit": "°",
+          "min": -360,
+          "max": 360,
+          "maxRows": 90
+        },
+        {
+          "key": "tilt2",
+          "label": "2#点倾角",
+          "unit": "°",
+          "min": -360,
+          "max": 360,
+          "maxRows": 90
+        },
+        {
+          "key": "tilt3",
+          "label": "3#点倾角",
+          "unit": "°",
+          "min": -360,
+          "max": 360,
+          "maxRows": 90
+        },
+        {
+          "key": "crack1",
+          "label": "1#点裂缝",
+          "unit": "mm",
+          "min": -1000000,
+          "max": 1000000000000,
+          "maxRows": 90
+        },
+        {
+          "key": "crack2",
+          "label": "2#点裂缝",
+          "unit": "mm",
+          "min": -1000000,
+          "max": 1000000000000,
+          "maxRows": 90
+        },
+        {
+          "key": "crack3",
+          "label": "3#点裂缝",
+          "unit": "mm",
+          "min": -1000000,
+          "max": 1000000000000,
+          "maxRows": 90
+        },
+        {
+          "key": "rainfall",
+          "label": "24h降雨",
+          "unit": "mm",
+          "min": 0,
+          "max": 1000000000000,
+          "maxRows": 90
+        },
+        {
+          "key": "waterLevel",
+          "label": "地下水位",
+          "unit": "m",
+          "min": -1000000,
+          "max": 1000000000000,
+          "maxRows": 90
+        }
+      ]
+    },
+    "government-v1": {
+      "name": "数字政府",
+      "schema": "work.government-screen.v1",
+      "path": "/report/government-screen",
+      "metrics": [
+        {
+          "key": "serviceItems",
+          "label": "政务服务事项(项)",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000.0,
+          "nullable": true,
+          "integer": true
+        },
+        {
+          "key": "todayCases",
+          "label": "今日办件量(件)",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000.0,
+          "nullable": true,
+          "integer": true
+        },
+        {
+          "key": "onlineRate",
+          "label": "在线办事率(%)",
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "nullable": true
+        },
+        {
+          "key": "cityEvents",
+          "label": "城市事件总数(件)",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000.0,
+          "nullable": true,
+          "integer": true
+        },
+        {
+          "key": "yearCases",
+          "label": "本年办件量(件)",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000.0,
+          "nullable": true,
+          "integer": true
+        },
+        {
+          "key": "yearGrowth",
+          "label": "本年办件同比(%)",
+          "type": "number",
+          "min": -100,
+          "max": 1000000.0,
+          "nullable": true
+        },
+        {
+          "key": "livelihoodTotal",
+          "label": "民生服务总量(万件)",
+          "type": "number",
+          "min": 0,
+          "max": 1000000000000.0,
+          "nullable": true
+        },
+        {
+          "key": "cityClosureRate",
+          "label": "城管处置率(%)",
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "nullable": true
+        }
+      ],
+      "charts": [
+        {
+          "key": "caseTrend",
+          "label": "近7日办件趋势",
+          "unit": "件",
+          "min": 0,
+          "max": 1000000000000.0,
+          "maxRows": 90
+        },
+        {
+          "key": "hotItems",
+          "label": "今日热门事项",
+          "unit": "件",
+          "min": 0,
+          "max": 1000000000000.0,
+          "maxRows": 20
+        },
+        {
+          "key": "trafficTrend",
+          "label": "交通拥堵指数趋势",
+          "unit": "指数",
+          "min": 0,
+          "max": 1000000000000.0,
+          "maxRows": 90
+        },
+        {
+          "key": "waterTrend",
+          "label": "供水保障率趋势",
+          "unit": "%",
+          "min": 0,
+          "max": 1000000000000.0,
+          "maxRows": 90
+        },
+        {
+          "key": "airTrend",
+          "label": "空气质量趋势",
+          "unit": "AQI",
+          "min": 0,
+          "max": 1000000000000.0,
+          "maxRows": 90
+        },
+        {
+          "key": "securityTrend",
+          "label": "警情趋势",
+          "unit": "件",
+          "min": 0,
+          "max": 1000000000000.0,
+          "maxRows": 90
+        }
+      ],
+      "collections": [
+        {
+          "key": "districts",
+          "label": "区县办件与点位",
+          "table": "work_screen_gov_district",
+          "maxRows": 100,
+          "fields": [
+            {
+              "key": "id",
+              "label": "编号",
+              "type": "text",
+              "column": "record_id",
+              "maxLength": 60,
+              "pattern": "^[A-Za-z0-9_-]{1,60}$"
+            },
+            {
+              "key": "name",
+              "label": "区县名称",
+              "type": "text",
+              "column": "name",
+              "maxLength": 120
+            },
+            {
+              "key": "cases",
+              "label": "办件量",
+              "type": "number",
+              "min": 0,
+              "max": 1000000000000.0,
+              "nullable": true,
+              "column": "case_count",
+              "integer": true
+            },
+            {
+              "key": "growth",
+              "label": "同比增长(%)",
+              "type": "number",
+              "min": -100,
+              "max": 1000000.0,
+              "nullable": true,
+              "column": "growth_rate"
+            },
+            {
+              "key": "x",
+              "label": "示意横坐标(%)",
+              "type": "number",
+              "min": 0,
+              "max": 100,
+              "nullable": false,
+              "column": "display_x"
+            },
+            {
+              "key": "y",
+              "label": "示意纵坐标(%)",
+              "type": "number",
+              "min": 0,
+              "max": 100,
+              "nullable": false,
+              "column": "display_y"
+            }
+          ]
+        },
+        {
+          "key": "services",
+          "label": "民生服务",
+          "table": "work_screen_gov_service",
+          "maxRows": 30,
+          "fields": [
+            {
+              "key": "id",
+              "label": "编号",
+              "type": "text",
+              "column": "record_id",
+              "maxLength": 60,
+              "pattern": "^[A-Za-z0-9_-]{1,60}$"
+            },
+            {
+              "key": "name",
+              "label": "服务名称",
+              "type": "text",
+              "column": "name",
+              "maxLength": 120
+            },
+            {
+              "key": "icon",
+              "label": "图标",
+              "type": "select",
+              "column": "icon",
+              "maxLength": 120,
+              "options": [
+                "government",
+                "education",
+                "health",
+                "shield",
+                "home",
+                "headset",
+                "handshake",
+                "database",
+                "video",
+                "sync",
+                "users",
+                "clipboard",
+                "alert",
+                "bell",
+                "check"
+              ]
+            },
+            {
+              "key": "value",
+              "label": "服务量",
+              "type": "number",
+              "min": 0,
+              "max": 1000000000000.0,
+              "nullable": true,
+              "column": "numeric_value"
+            },
+            {
+              "key": "unit",
+              "label": "单位",
+              "type": "text",
+              "column": "unit",
+              "maxLength": 20,
+              "allowEmpty": true
+            },
+            {
+              "key": "share",
+              "label": "分布占比(%)",
+              "type": "number",
+              "min": 0,
+              "max": 100,
+              "nullable": true,
+              "column": "share_rate"
+            },
+            {
+              "key": "categoryLabel",
+              "label": "分布类别",
+              "type": "text",
+              "column": "category_label",
+              "maxLength": 120
+            },
+            {
+              "key": "note",
+              "label": "补充说明",
+              "type": "text",
+              "column": "note",
+              "maxLength": 120,
+              "allowEmpty": true
+            }
+          ]
+        },
+        {
+          "key": "operations",
+          "label": "城市运行指标",
+          "table": "work_screen_gov_operation",
+          "maxRows": 40,
+          "fields": [
+            {
+              "key": "id",
+              "label": "编号",
+              "type": "text",
+              "column": "record_id",
+              "maxLength": 60,
+              "pattern": "^[A-Za-z0-9_-]{1,60}$"
+            },
+            {
+              "key": "name",
+              "label": "运行领域",
+              "type": "text",
+              "column": "name",
+              "maxLength": 120
+            },
+            {
+              "key": "group",
+              "label": "显示区域",
+              "type": "select",
+              "column": "group_code",
+              "maxLength": 120,
+              "options": [
+                "monitor",
+                "governance"
+              ]
+            },
+            {
+              "key": "status",
+              "label": "运行状态",
+              "type": "text",
+              "column": "status",
+              "maxLength": 120
+            },
+            {
+              "key": "value",
+              "label": "指标数值",
+              "type": "number",
+              "min": 0,
+              "max": 1000000000000.0,
+              "nullable": true,
+              "column": "numeric_value"
+            },
+            {
+              "key": "unit",
+              "label": "单位",
+              "type": "text",
+              "column": "unit",
+              "maxLength": 20,
+              "allowEmpty": true
+            },
+            {
+              "key": "metricLabel",
+              "label": "指标名称",
+              "type": "text",
+              "column": "metric_label",
+              "maxLength": 120
+            },
+            {
+              "key": "change",
+              "label": "环比变化(%)",
+              "type": "number",
+              "min": -1000000.0,
+              "max": 1000000000000.0,
+              "nullable": true,
+              "column": "change_rate"
+            }
+          ]
+        },
+        {
+          "key": "governance",
+          "label": "城市治理专题",
+          "table": "work_screen_gov_governance",
+          "maxRows": 30,
+          "fields": [
+            {
+              "key": "id",
+              "label": "编号",
+              "type": "text",
+              "column": "record_id",
+              "maxLength": 60,
+              "pattern": "^[A-Za-z0-9_-]{1,60}$"
+            },
+            {
+              "key": "name",
+              "label": "治理专题",
+              "type": "text",
+              "column": "name",
+              "maxLength": 120
+            },
+            {
+              "key": "icon",
+              "label": "图标",
+              "type": "select",
+              "column": "icon",
+              "maxLength": 120,
+              "options": [
+                "government",
+                "education",
+                "health",
+                "shield",
+                "home",
+                "headset",
+                "handshake",
+                "database",
+                "video",
+                "sync",
+                "users",
+                "clipboard",
+                "alert",
+                "bell",
+                "check"
+              ]
+            },
+            {
+              "key": "value",
+              "label": "统计数值",
+              "type": "number",
+              "min": 0,
+              "max": 1000000000000.0,
+              "nullable": true,
+              "column": "numeric_value"
+            },
+            {
+              "key": "unit",
+              "label": "单位",
+              "type": "text",
+              "column": "unit",
+              "maxLength": 20,
+              "allowEmpty": true
+            },
+            {
+              "key": "trendLabel",
+              "label": "比较口径",
+              "type": "text",
+              "column": "trend_label",
+              "maxLength": 120
+            },
+            {
+              "key": "change",
+              "label": "变化/完成率(%)",
+              "type": "number",
+              "min": -1000000.0,
+              "max": 1000000000000.0,
+              "nullable": true,
+              "column": "change_rate"
+            },
+            {
+              "key": "status",
+              "label": "处理说明",
+              "type": "text",
+              "column": "status",
+              "maxLength": 120
+            }
+          ]
+        },
+        {
+          "key": "summaries",
+          "label": "城市综合摘要",
+          "table": "work_screen_gov_summary",
+          "maxRows": 20,
+          "fields": [
+            {
+              "key": "id",
+              "label": "编号",
+              "type": "text",
+              "column": "record_id",
+              "maxLength": 60,
+              "pattern": "^[A-Za-z0-9_-]{1,60}$"
+            },
+            {
+              "key": "name",
+              "label": "主题名称",
+              "type": "text",
+              "column": "name",
+              "maxLength": 120
+            },
+            {
+              "key": "icon",
+              "label": "图标",
+              "type": "select",
+              "column": "icon",
+              "maxLength": 120,
+              "options": [
+                "government",
+                "education",
+                "health",
+                "shield",
+                "home",
+                "headset",
+                "handshake",
+                "database",
+                "video",
+                "sync",
+                "users",
+                "clipboard",
+                "alert",
+                "bell",
+                "check"
+              ]
+            },
+            {
+              "key": "primaryLabel",
+              "label": "主指标说明",
+              "type": "text",
+              "column": "primary_label",
+              "maxLength": 120,
+              "allowEmpty": true
+            },
+            {
+              "key": "primaryValue",
+              "label": "主指标数值",
+              "type": "number",
+              "min": -1000000000000.0,
+              "max": 1000000000000.0,
+              "nullable": true,
+              "column": "primary_value"
+            },
+            {
+              "key": "primaryUnit",
+              "label": "主指标单位",
+              "type": "text",
+              "column": "primary_unit",
+              "maxLength": 20,
+              "allowEmpty": true
+            },
+            {
+              "key": "status",
+              "label": "状态文字",
+              "type": "text",
+              "column": "status",
+              "maxLength": 120,
+              "allowEmpty": true
+            },
+            {
+              "key": "secondaryLabel",
+              "label": "次指标说明",
+              "type": "text",
+              "column": "secondary_label",
+              "maxLength": 120
+            },
+            {
+              "key": "secondaryValue",
+              "label": "次指标数值",
+              "type": "number",
+              "min": -1000000000000.0,
+              "max": 1000000000000.0,
+              "nullable": true,
+              "column": "secondary_value"
+            },
+            {
+              "key": "secondaryUnit",
+              "label": "次指标单位",
+              "type": "text",
+              "column": "secondary_unit",
+              "maxLength": 20,
+              "allowEmpty": true
+            },
+            {
+              "key": "change",
+              "label": "同比变化(%)",
+              "type": "number",
+              "min": -1000000.0,
+              "max": 1000000000000.0,
+              "nullable": true,
+              "column": "change_rate"
+            }
+          ]
+        },
+        {
+          "key": "landmarks",
+          "label": "城市专题点位",
+          "table": "work_screen_gov_landmark",
+          "maxRows": 100,
+          "fields": [
+            {
+              "key": "id",
+              "label": "编号",
+              "type": "text",
+              "column": "record_id",
+              "maxLength": 60,
+              "pattern": "^[A-Za-z0-9_-]{1,60}$"
+            },
+            {
+              "key": "name",
+              "label": "点位名称",
+              "type": "text",
+              "column": "name",
+              "maxLength": 120
+            },
+            {
+              "key": "category",
+              "label": "点位类别",
+              "type": "select",
+              "column": "category",
+              "maxLength": 120,
+              "options": [
+                "service",
+                "education",
+                "ecology",
+                "energy",
+                "alert"
+              ]
+            },
+            {
+              "key": "x",
+              "label": "示意横坐标(%)",
+              "type": "number",
+              "min": 0,
+              "max": 100,
+              "nullable": false,
+              "column": "display_x"
+            },
+            {
+              "key": "y",
+              "label": "示意纵坐标(%)",
+              "type": "number",
+              "min": 0,
+              "max": 100,
+              "nullable": false,
+              "column": "display_y"
+            },
+            {
+              "key": "value",
+              "label": "关联统计",
+              "type": "number",
+              "min": 0,
+              "max": 1000000000000.0,
+              "nullable": true,
+              "column": "numeric_value"
+            },
+            {
+              "key": "unit",
+              "label": "单位",
+              "type": "text",
+              "column": "unit",
+              "maxLength": 20,
+              "allowEmpty": true
+            },
+            {
+              "key": "status",
+              "label": "点位状态",
+              "type": "text",
+              "column": "status",
+              "maxLength": 120
+            }
+          ]
+        },
+        {
+          "key": "assessments",
+          "label": "研判结果",
+          "table": "work_screen_risk_assessment",
+          "maxRows": 12,
+          "fields": [
+            {
+              "key": "id",
+              "label": "编号",
+              "type": "text",
+              "maxLength": 60,
+              "pattern": "^[A-Za-z0-9_-]{1,60}$",
+              "column": "record_id"
+            },
+            {
+              "key": "label",
+              "label": "研判项目",
+              "type": "text",
+              "maxLength": 80,
+              "column": "label"
+            },
+            {
+              "key": "result",
+              "label": "结果说明",
+              "type": "text",
+              "maxLength": 160,
+              "column": "result_text"
+            },
+            {
+              "key": "level",
+              "label": "等级（0正常）",
+              "type": "number",
+              "min": 0,
+              "max": 4,
+              "integer": true,
+              "column": "level"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

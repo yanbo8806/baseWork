@@ -1,6 +1,20 @@
 # 部署与日常开发
 
-当前原生能力版的完整入口、服务与演示范围见 [native-delivery.md](native-delivery.md)。旧的两文件 Compose 仅描述初版，日常请用 `scripts/start.ps1` / `scripts/stop.ps1` 管理全部 12 个服务。
+## 公开仓库补充（2026-11-27）
+
+全新克隆后，先运行 `scripts/bootstrap.ps1` 还原固定的五个上游工程和 OCR 源码。bootstrap 优先校验并应用 `public-source-lock.json` 中的完整 Work 补丁，不重复叠加旧阶段补丁。然后安装 `scripts/requirements-demo.txt` 中的 Python 依赖，再按下文构建与启动。
+
+公开仓库不含本机密码、模型、数据库、构建产物和 `deliverables/`。本地文旅大屏 `extensions/tourism-dashboard/` 因素材再分发条件未确认而不公开；build 在该目录缺失时跳过它，其余大屏工程仍提供。相关旧文档中的文旅页面仅对应原开发工作区。一体机/MaxKB/BI 等扩展有独立准备步骤，不能仅依赖基础启动自动完成。
+
+当前项目入口、第三方来源与公开范围以根目录 README 为准；以下版本号与验收结果为原开发环境记录。
+
+2026-11-03新增OCR本地服务：先运行scripts/setup-ocr.ps1一次下载已固定的Xiaomi BF16与PP-DocLayoutV3；start/stop包含compose.ocr.yaml。OCR占用CPU，不使用本机GT1030；模型/worker不公开宿主端口。工作区、数据位置与限制见 [Xiaomi OCR](xiaomi-ocr.md)。
+
+2026-11-02 新增：独立消费者商城 http://localhost:8080/mall/?tenantId=164；手机局域网使用 http://电脑IP:8081/mall/?tenantId=164。原移动工作台仍为 8081 根路径。首次初始化新商城会员需安装 scripts/requirements-demo.txt 中的 bcrypt。bootstrap/build/start 均已包含商城和文旅产物；入口与步骤见 [报表与商城演示](report-mall-demo.md)。没有新增公网监听端口或真实支付渠道。
+
+全模块版本新增 GoView 前端与 A/B/C 能力租户，操作和边界见 [模块启用](module-enablement.md)。build/start/bootstrap/export 已纳入 GoView。当前服务仍为 13 个，GoView 由已有 Nginx 提供，不额外占端口。
+
+当前原生能力版的完整入口、服务与演示范围见 [native-delivery.md](native-delivery.md)。旧的两文件 Compose 仅描述初版，日常请用 `scripts/start.ps1` / `scripts/stop.ps1` 管理全部服务，包括新增时间 MCP。
 
 ## 已验证环境
 
@@ -26,6 +40,8 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml -f deploy/compose.f
 工作台默认绑定 `127.0.0.1:8080`；API `127.0.0.1:48080`；MySQL `127.0.0.1:13306`；Redis `127.0.0.1:16379`。独立 uni-app H5 已交付在 `0.0.0.0:8081`，手机用本机局域网 IP 的 8081 端口访问。原生网关 MQTT / HTTP 绑定本机 1883 / 8092；Milvus、IoTDB、嵌入和视频服务只供容器内部访问。
 
 ## 配置与持久化
+
+新增时间 MCP 服务与 3 位实际工作助手，日常仍使用同一套启动/停止脚本。`prepare-mcp-runtime.py` 自动生成并保留 `WORK_CONNECTOR_MASTER_KEY` 与 `WORK_TIME_MCP_TOKEN`；百度、企查查凭据在页面配置。备份数据库时同时保管原 `deploy/.env` 中的主密钥。详见 [MCP 助手配置](mcp-assistants.md)。
 
 - `deploy/.env`：由 `.env.example` 首次生成，数据库密码独立随机生成。
 - `.runtime/demo-accounts.json`：首次登录后生成管理员/业务演示账号密码，管理员原始默认密码会更新。
@@ -61,10 +77,14 @@ SQL 文件由 `.gitattributes` 固定为 LF，避免 Windows / Linux 检出时�
 
 ## 网络
 
+企业入口支持 /t/租户编号/login，以及基座的租户绑定域名；同一域名下不同租户会话隔离。Nginx 使用现有 SPA fallback 提供 /t/ 路由，API 与静态资源仍使用统一绝对路径。正式绑定企业域名还需配置 DNS、HTTPS 与代理入口。共享的入口解析实现位于 extensions/tenant-session/，PC 与 H5 构建均引用它，交付源码时应一并保留。
+
 用户提供的 HTTP / SOCKS 代理为 `127.0.0.1:61500`。Git 下载使用一次性 `git -c http.proxy=http://127.0.0.1:61500 ...`，没有改动全局 Git 代理。若需给 Docker 容器使用宿主机代理，地址应为 `host.docker.internal:61500`，不能用容器内部的 127.0.0.1。
 
 ## 已解决的问题
 
+- 2026-11-02：Milvus 2.6 本地 JSON 索引元数据引用相对的 files 路径，重建容器后检索失败；start-milvus.sh 在启动前将 /milvus/files 连接到既有持久目录 /var/lib/milvus/data。已用容器重建及四个知识库检索验证，不删除集合或重建业务数据。
+- 2026-11-02：补齐 Nginx 的 /doc.html、/webjars/、/v3/api-docs 代理，原生“API 接口”页能够显示文档，不再落到前端 SPA。
 - Docker Desktop 初始未运行，启动后验证本机镜像与资源。
 - 原版默认开放演示身份绕过，项目 profile 已关闭 mock token。
 - 上游源码基础 SQL 不含 CRM / ERP 业务表；新增 62 张自有 DDL 和 3 张关联扩展表。

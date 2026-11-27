@@ -1,0 +1,118 @@
+[
+  {
+    "collection": "tabler",
+    "info": {
+      "name": "Tabler Icons",
+      "total": 6110,
+      "version": "3.42.0",
+      "author": {
+        "name": "Paweł Kuna",
+        "url": "https://github.com/tabler/tabler-icons"
+      },
+      "license": {
+        "title": "MIT",
+        "spdx": "MIT",
+        "url": "https://github.com/tabler/tabler-icons/blob/master/LICENSE"
+      },
+      "samples": [
+        "alien",
+        "device-desktop",
+        "photo",
+        "chevron-right",
+        "check",
+        "square-root"
+      ],
+      "height": 24,
+      "category": "UI 24px",
+      "tags": [
+        "Precise Shapes",
+        "Has Padding",
+        "Uses Stroke"
+      ],
+      "palette": false
+    }
+  },
+  {
+    "collection": "fa6-solid",
+    "info": {
+      "name": "Font Awesome 6 Solid",
+      "total": 1402,
+      "version": "6.7.2",
+      "author": {
+        "name": "Dave Gandy",
+        "url": "https://github.com/FortAwesome/Font-Awesome"
+      },
+      "license": {
+        "title": "CC BY 4.0",
+        "spdx": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "samples": [
+        "location-pin",
+        "gem",
+        "folder",
+        "mound",
+        "toggle-on",
+        "table-columns"
+      ],
+      "height": 32,
+      "displayHeight": 16,
+      "category": "Archive / Unmaintained",
+      "tags": [
+        "Precise Shapes"
+      ],
+      "palette": false
+    }
+  },
+  {
+    "collection": "foundation",
+    "info": {
+      "name": "Foundation",
+      "total": 283,
+      "version": "3.0.0",
+      "author": {
+        "name": "Zurb",
+        "url": "https://github.com/zurb/foundation-icon-fonts"
+      },
+      "license": {
+        "title": "MIT",
+        "spdx": "MIT"
+      },
+      "samples": [
+        "graph-trend",
+        "indent-more",
+        "lock",
+        "contrast",
+        "page",
+        "mobile"
+      ],
+      "category": "Archive / Unmaintained",
+      "tags": [
+        "Has Padding"
+      ],
+      "palette": false
+    }
+  },
+  {
+    "collection": "zmdi",
+    "info": {
+      "name": "Material Design Iconic Font",
+      "total": 777,
+      "author": {
+        "name": "MDI Community",
+        "url": "https://github.com/zavoloklom/material-design-iconic-font"
+      },
+      "license": {
+        "title": "Open Font License",
+        "spdx": "OFL-1.1"
+      },
+      "samples": [
+        "alarm-snooze",
+        "cloud-off",
+        "library"
+      ],
+      "palette": false,
+      "hidden": true
+    }
+  }
+]

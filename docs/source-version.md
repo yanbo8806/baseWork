@@ -1,5 +1,17 @@
 # 代码版本
 
+## 公开源码快照（2026-11-27）
+
+当前对外源码以根目录 `upstream-lock.json`、`public-source-lock.json` 和 `patches/public/` 为准。五个上游工程的完整 Work 差异已经在临时 Git index 中逐个还原并比对 tree；涵盖已提交和导出时尚未提交但未被忽略的源码。引导脚本优先应用完整快照，不再重复叠加历史交付补丁。
+
+开发后使用 `python scripts/export-public-sources.py` 更新这一组快照；原有 `export-patches.py` 和本文下方记录保留为历史阶段资料。完整 `app/` 由固定上游与公开补丁复现，本机运行配置和模型不纳入 Git。项目与来源总览见根 README。
+
+## 以下为各阶段本机历史记录
+
+2026-11-02 报表/商城补充：新增商城 checkout 固定 9b3af4106719c080290f46eb9f6ffe86e67247a8，补丁为 patches/mall-work.patch。文旅大屏取用户提供的本地项目并保留素材说明，位于 extensions/tourism-dashboard。当前补丁包含本机尚未提交的工作区改动；本轮没有提交或推送 Git。
+
+2026-11-02 全模块版本：新增 GoView checkout 与 patches/goview-work.patch，固定上游 be58daa1a52a553a4aab10ce1047a9ae0f2d0721。当前源码补丁包含未提交的模块开通、租户能力套餐、隔离与演示配置改动，详细状态见 [模块启用](module-enablement.md)。
+
 上游固定提交见根目录 `upstream-lock.json`。
 
 本机后端提交：

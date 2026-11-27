@@ -1,0 +1,1465 @@
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceController.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceController.java
+index 2f15af5..9cd3022 100644
+--- a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceController.java
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceController.java
+@@ -42,7 +42,7 @@ public class WorkScreenInstanceController {
+     @GetMapping("/products")
+     public CommonResult<?> products() {
+         var result=new java.util.ArrayList<Map<String,Object>>();
+-        for(String product:new String[]{"telecom-v1","fire-v1","geology-v1"}) if(access.allows(tenant(),owner(),product,"query")) {
++        for(String product:new String[]{"telecom-v1","fire-v1","geology-v1","government-v1"}) if(access.allows(tenant(),owner(),product,"query")) {
+             access.require(tenant(),owner(),product,"query");
+             result.add(Map.of("product",product,"name",product.equals("telecom-v1")?"客响运营":safety.definition(product).path("name").asText(),"schema",schema(product),"path",product.equals("telecom-v1")?"/report/telecom-screen":safety.definition(product).path("path").asText(),"permissions",permissions(product)));
+         }
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceService.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceService.java
+index 74de588..30c5e2c 100644
+--- a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceService.java
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceService.java
+@@ -46,7 +46,7 @@ public class WorkScreenInstanceService {
+         return supportedProduct(rows.get(0).get("product").toString());
+     }
+     public static String supportedProduct(String product) {
+-        if(!Set.of("telecom-v1","fire-v1","geology-v1").contains(product))throw new IllegalArgumentException("不支持的大屏产品");
++        if(!Set.of("telecom-v1","fire-v1","geology-v1","government-v1").contains(product))throw new IllegalArgumentException("不支持的大屏产品");
+         return product;
+     }
+     public static String inputProduct(JsonNode input) {return supportedProduct(input.path("product").asText(PRODUCT));}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStore.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStore.java
+index 37c4d2f..98f8603 100644
+--- a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStore.java
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStore.java
+@@ -27,11 +27,15 @@ public class WorkScreenSafetyStore {
+         if(spec==null) throw new IllegalArgumentException("不支持的大屏产品");
+         return spec;
+     }
++    private JsonNode collections(String product) {
++        JsonNode spec=definition(product);
++        return spec.has("collections") ? spec.path("collections") : definitions.path("collections");
++    }
+     public String validate(String product, JsonNode payload) {
+         JsonNode spec=definition(product);
+         if(payload==null||payload.toString().getBytes(StandardCharsets.UTF_8).length>262144) throw new IllegalArgumentException("大屏数据最大256KB");
+         Set<String> keys=new HashSet<>(Set.of("schema","meta","metrics","charts"));
+-        definitions.path("collections").forEach(c->keys.add(c.path("key").asText()));
++        collections(product).forEach(c->keys.add(c.path("key").asText()));
+         object(payload,keys,"业务数据");
+         if(!spec.path("schema").asText().equals(payload.path("schema").asText())) throw new IllegalArgumentException("数据版本与产品不匹配");
+         object(payload.path("meta"),Set.of("title","subtitle","dataLabel","updatedAt","location","weather"),"元信息");
+@@ -48,7 +52,7 @@ public class WorkScreenSafetyStore {
+                 number(point.get("value"),chart.path("min").asDouble(),chart.path("max").asDouble(),true,false,"图表值");
+             }
+         }
+-        for(JsonNode collection:definitions.path("collections")) {
++        for(JsonNode collection:collections(product)) {
+             String key=collection.path("key").asText(); JsonNode rows=payload.get(key);
+             array(rows,collection.path("maxRows").asInt(),collection.path("label").asText()); Set<String> ids=new HashSet<>();
+             for(JsonNode row:rows) {
+@@ -77,7 +81,7 @@ public class WorkScreenSafetyStore {
+             String key=point.get("chart_key").toString(); if(!charts.has(key)) throw new IllegalStateException("未知图表记录");
+             var item=charts.withArray(key).addObject().put("label",point.get("point_label").toString());putNumber(item,"value",point.get("numeric_value"));
+         }
+-        for(JsonNode collection:definitions.path("collections")) {
++        for(JsonNode collection:collections(product)) {
+             var items=payload.putArray(collection.path("key").asText());
+             for(var item:jdbc.queryForList("SELECT * FROM "+collection.path("table").asText()+SCOPE+" ORDER BY sort_order",tenant,product,id)) {
+                 var result=items.addObject();
+@@ -100,7 +104,7 @@ public class WorkScreenSafetyStore {
+         if(!metrics.isEmpty()) jdbc.batchUpdate("INSERT INTO work_screen_metric(tenant_id,product,instance_id,metric_key,numeric_value) VALUES (?,?,?,?,?)",metrics);
+         List<Object[]> points=new ArrayList<>();payload.path("charts").fields().forEachRemaining(entry->{int order=0;for(JsonNode point:entry.getValue())points.add(new Object[]{tenant,product,id,entry.getKey(),++order,point.path("label").asText(),numeric(point.get("value"))});});
+         if(!points.isEmpty())jdbc.batchUpdate("INSERT INTO work_screen_chart_point(tenant_id,product,instance_id,chart_key,sort_order,point_label,numeric_value) VALUES (?,?,?,?,?,?,?)",points);
+-        for(JsonNode collection:definitions.path("collections")) {
++        for(JsonNode collection:collections(product)) {
+             String table=collection.path("table").asText();jdbc.update("DELETE FROM "+table+SCOPE,tenant,product,id);
+             List<String> columns=new ArrayList<>(List.of("tenant_id","product","instance_id","sort_order"));
+             collection.path("fields").forEach(field->columns.add(field.path("column").asText()));
+diff --git a/yudao-server/src/main/resources/work-safety-products.json b/yudao-server/src/main/resources/work-safety-products.json
+index 488a2cf..b5b8b59 100644
+--- a/yudao-server/src/main/resources/work-safety-products.json
++++ b/yudao-server/src/main/resources/work-safety-products.json
+@@ -716,6 +716,673 @@
+           "maxRows": 90
+         }
+       ]
++    },
++    "government-v1": {
++      "name": "数字政府",
++      "schema": "work.government-screen.v1",
++      "path": "/report/government-screen",
++      "metrics": [
++        {
++          "key": "serviceItems",
++          "label": "政务服务事项(项)",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000.0,
++          "nullable": true,
++          "integer": true
++        },
++        {
++          "key": "todayCases",
++          "label": "今日办件量(件)",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000.0,
++          "nullable": true,
++          "integer": true
++        },
++        {
++          "key": "onlineRate",
++          "label": "在线办事率(%)",
++          "type": "number",
++          "min": 0,
++          "max": 100,
++          "nullable": true
++        },
++        {
++          "key": "cityEvents",
++          "label": "城市事件总数(件)",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000.0,
++          "nullable": true,
++          "integer": true
++        },
++        {
++          "key": "yearCases",
++          "label": "本年办件量(件)",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000.0,
++          "nullable": true,
++          "integer": true
++        },
++        {
++          "key": "yearGrowth",
++          "label": "本年办件同比(%)",
++          "type": "number",
++          "min": -100,
++          "max": 1000000.0,
++          "nullable": true
++        },
++        {
++          "key": "livelihoodTotal",
++          "label": "民生服务总量(万件)",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000.0,
++          "nullable": true
++        },
++        {
++          "key": "cityClosureRate",
++          "label": "城管处置率(%)",
++          "type": "number",
++          "min": 0,
++          "max": 100,
++          "nullable": true
++        }
++      ],
++      "charts": [
++        {
++          "key": "caseTrend",
++          "label": "近7日办件趋势",
++          "unit": "件",
++          "min": 0,
++          "max": 1000000000000.0,
++          "maxRows": 90
++        },
++        {
++          "key": "hotItems",
++          "label": "今日热门事项",
++          "unit": "件",
++          "min": 0,
++          "max": 1000000000000.0,
++          "maxRows": 20
++        },
++        {
++          "key": "trafficTrend",
++          "label": "交通拥堵指数趋势",
++          "unit": "指数",
++          "min": 0,
++          "max": 1000000000000.0,
++          "maxRows": 90
++        },
++        {
++          "key": "waterTrend",
++          "label": "供水保障率趋势",
++          "unit": "%",
++          "min": 0,
++          "max": 1000000000000.0,
++          "maxRows": 90
++        },
++        {
++          "key": "airTrend",
++          "label": "空气质量趋势",
++          "unit": "AQI",
++          "min": 0,
++          "max": 1000000000000.0,
++          "maxRows": 90
++        },
++        {
++          "key": "securityTrend",
++          "label": "警情趋势",
++          "unit": "件",
++          "min": 0,
++          "max": 1000000000000.0,
++          "maxRows": 90
++        }
++      ],
++      "collections": [
++        {
++          "key": "districts",
++          "label": "区县办件与点位",
++          "table": "work_screen_gov_district",
++          "maxRows": 100,
++          "fields": [
++            {
++              "key": "id",
++              "label": "编号",
++              "type": "text",
++              "column": "record_id",
++              "maxLength": 60,
++              "pattern": "^[A-Za-z0-9_-]{1,60}$"
++            },
++            {
++              "key": "name",
++              "label": "区县名称",
++              "type": "text",
++              "column": "name",
++              "maxLength": 120
++            },
++            {
++              "key": "cases",
++              "label": "办件量",
++              "type": "number",
++              "min": 0,
++              "max": 1000000000000.0,
++              "nullable": true,
++              "column": "case_count",
++              "integer": true
++            },
++            {
++              "key": "growth",
++              "label": "同比增长(%)",
++              "type": "number",
++              "min": -100,
++              "max": 1000000.0,
++              "nullable": true,
++              "column": "growth_rate"
++            },
++            {
++              "key": "x",
++              "label": "示意横坐标(%)",
++              "type": "number",
++              "min": 0,
++              "max": 100,
++              "nullable": false,
++              "column": "display_x"
++            },
++            {
++              "key": "y",
++              "label": "示意纵坐标(%)",
++              "type": "number",
++              "min": 0,
++              "max": 100,
++              "nullable": false,
++              "column": "display_y"
++            }
++          ]
++        },
++        {
++          "key": "services",
++          "label": "民生服务",
++          "table": "work_screen_gov_service",
++          "maxRows": 30,
++          "fields": [
++            {
++              "key": "id",
++              "label": "编号",
++              "type": "text",
++              "column": "record_id",
++              "maxLength": 60,
++              "pattern": "^[A-Za-z0-9_-]{1,60}$"
++            },
++            {
++              "key": "name",
++              "label": "服务名称",
++              "type": "text",
++              "column": "name",
++              "maxLength": 120
++            },
++            {
++              "key": "icon",
++              "label": "图标",
++              "type": "select",
++              "column": "icon",
++              "maxLength": 120,
++              "options": [
++                "government",
++                "education",
++                "health",
++                "shield",
++                "home",
++                "headset",
++                "handshake",
++                "database",
++                "video",
++                "sync",
++                "users",
++                "clipboard",
++                "alert",
++                "bell",
++                "check"
++              ]
++            },
++            {
++              "key": "value",
++              "label": "服务量",
++              "type": "number",
++              "min": 0,
++              "max": 1000000000000.0,
++              "nullable": true,
++              "column": "numeric_value"
++            },
++            {
++              "key": "unit",
++              "label": "单位",
++              "type": "text",
++              "column": "unit",
++              "maxLength": 20,
++              "allowEmpty": true
++            },
++            {
++              "key": "share",
++              "label": "分布占比(%)",
++              "type": "number",
++              "min": 0,
++              "max": 100,
++              "nullable": true,
++              "column": "share_rate"
++            },
++            {
++              "key": "categoryLabel",
++              "label": "分布类别",
++              "type": "text",
++              "column": "category_label",
++              "maxLength": 120
++            },
++            {
++              "key": "note",
++              "label": "补充说明",
++              "type": "text",
++              "column": "note",
++              "maxLength": 120,
++              "allowEmpty": true
++            }
++          ]
++        },
++        {
++          "key": "operations",
++          "label": "城市运行指标",
++          "table": "work_screen_gov_operation",
++          "maxRows": 40,
++          "fields": [
++            {
++              "key": "id",
++              "label": "编号",
++              "type": "text",
++              "column": "record_id",
++              "maxLength": 60,
++              "pattern": "^[A-Za-z0-9_-]{1,60}$"
++            },
++            {
++              "key": "name",
++              "label": "运行领域",
++              "type": "text",
++              "column": "name",
++              "maxLength": 120
++            },
++            {
++              "key": "group",
++              "label": "显示区域",
++              "type": "select",
++              "column": "group_code",
++              "maxLength": 120,
++              "options": [
++                "monitor",
++                "governance"
++              ]
++            },
++            {
++              "key": "status",
++              "label": "运行状态",
++              "type": "text",
++              "column": "status",
++              "maxLength": 120
++            },
++            {
++              "key": "value",
++              "label": "指标数值",
++              "type": "number",
++              "min": 0,
++              "max": 1000000000000.0,
++              "nullable": true,
++              "column": "numeric_value"
++            },
++            {
++              "key": "unit",
++              "label": "单位",
++              "type": "text",
++              "column": "unit",
++              "maxLength": 20,
++              "allowEmpty": true
++            },
++            {
++              "key": "metricLabel",
++              "label": "指标名称",
++              "type": "text",
++              "column": "metric_label",
++              "maxLength": 120
++            },
++            {
++              "key": "change",
++              "label": "环比变化(%)",
++              "type": "number",
++              "min": -1000000.0,
++              "max": 1000000000000.0,
++              "nullable": true,
++              "column": "change_rate"
++            }
++          ]
++        },
++        {
++          "key": "governance",
++          "label": "城市治理专题",
++          "table": "work_screen_gov_governance",
++          "maxRows": 30,
++          "fields": [
++            {
++              "key": "id",
++              "label": "编号",
++              "type": "text",
++              "column": "record_id",
++              "maxLength": 60,
++              "pattern": "^[A-Za-z0-9_-]{1,60}$"
++            },
++            {
++              "key": "name",
++              "label": "治理专题",
++              "type": "text",
++              "column": "name",
++              "maxLength": 120
++            },
++            {
++              "key": "icon",
++              "label": "图标",
++              "type": "select",
++              "column": "icon",
++              "maxLength": 120,
++              "options": [
++                "government",
++                "education",
++                "health",
++                "shield",
++                "home",
++                "headset",
++                "handshake",
++                "database",
++                "video",
++                "sync",
++                "users",
++                "clipboard",
++                "alert",
++                "bell",
++                "check"
++              ]
++            },
++            {
++              "key": "value",
++              "label": "统计数值",
++              "type": "number",
++              "min": 0,
++              "max": 1000000000000.0,
++              "nullable": true,
++              "column": "numeric_value"
++            },
++            {
++              "key": "unit",
++              "label": "单位",
++              "type": "text",
++              "column": "unit",
++              "maxLength": 20,
++              "allowEmpty": true
++            },
++            {
++              "key": "trendLabel",
++              "label": "比较口径",
++              "type": "text",
++              "column": "trend_label",
++              "maxLength": 120
++            },
++            {
++              "key": "change",
++              "label": "变化/完成率(%)",
++              "type": "number",
++              "min": -1000000.0,
++              "max": 1000000000000.0,
++              "nullable": true,
++              "column": "change_rate"
++            },
++            {
++              "key": "status",
++              "label": "处理说明",
++              "type": "text",
++              "column": "status",
++              "maxLength": 120
++            }
++          ]
++        },
++        {
++          "key": "summaries",
++          "label": "城市综合摘要",
++          "table": "work_screen_gov_summary",
++          "maxRows": 20,
++          "fields": [
++            {
++              "key": "id",
++              "label": "编号",
++              "type": "text",
++              "column": "record_id",
++              "maxLength": 60,
++              "pattern": "^[A-Za-z0-9_-]{1,60}$"
++            },
++            {
++              "key": "name",
++              "label": "主题名称",
++              "type": "text",
++              "column": "name",
++              "maxLength": 120
++            },
++            {
++              "key": "icon",
++              "label": "图标",
++              "type": "select",
++              "column": "icon",
++              "maxLength": 120,
++              "options": [
++                "government",
++                "education",
++                "health",
++                "shield",
++                "home",
++                "headset",
++                "handshake",
++                "database",
++                "video",
++                "sync",
++                "users",
++                "clipboard",
++                "alert",
++                "bell",
++                "check"
++              ]
++            },
++            {
++              "key": "primaryLabel",
++              "label": "主指标说明",
++              "type": "text",
++              "column": "primary_label",
++              "maxLength": 120,
++              "allowEmpty": true
++            },
++            {
++              "key": "primaryValue",
++              "label": "主指标数值",
++              "type": "number",
++              "min": -1000000000000.0,
++              "max": 1000000000000.0,
++              "nullable": true,
++              "column": "primary_value"
++            },
++            {
++              "key": "primaryUnit",
++              "label": "主指标单位",
++              "type": "text",
++              "column": "primary_unit",
++              "maxLength": 20,
++              "allowEmpty": true
++            },
++            {
++              "key": "status",
++              "label": "状态文字",
++              "type": "text",
++              "column": "status",
++              "maxLength": 120,
++              "allowEmpty": true
++            },
++            {
++              "key": "secondaryLabel",
++              "label": "次指标说明",
++              "type": "text",
++              "column": "secondary_label",
++              "maxLength": 120
++            },
++            {
++              "key": "secondaryValue",
++              "label": "次指标数值",
++              "type": "number",
++              "min": -1000000000000.0,
++              "max": 1000000000000.0,
++              "nullable": true,
++              "column": "secondary_value"
++            },
++            {
++              "key": "secondaryUnit",
++              "label": "次指标单位",
++              "type": "text",
++              "column": "secondary_unit",
++              "maxLength": 20,
++              "allowEmpty": true
++            },
++            {
++              "key": "change",
++              "label": "同比变化(%)",
++              "type": "number",
++              "min": -1000000.0,
++              "max": 1000000000000.0,
++              "nullable": true,
++              "column": "change_rate"
++            }
++          ]
++        },
++        {
++          "key": "landmarks",
++          "label": "城市专题点位",
++          "table": "work_screen_gov_landmark",
++          "maxRows": 100,
++          "fields": [
++            {
++              "key": "id",
++              "label": "编号",
++              "type": "text",
++              "column": "record_id",
++              "maxLength": 60,
++              "pattern": "^[A-Za-z0-9_-]{1,60}$"
++            },
++            {
++              "key": "name",
++              "label": "点位名称",
++              "type": "text",
++              "column": "name",
++              "maxLength": 120
++            },
++            {
++              "key": "category",
++              "label": "点位类别",
++              "type": "select",
++              "column": "category",
++              "maxLength": 120,
++              "options": [
++                "service",
++                "education",
++                "ecology",
++                "energy",
++                "alert"
++              ]
++            },
++            {
++              "key": "x",
++              "label": "示意横坐标(%)",
++              "type": "number",
++              "min": 0,
++              "max": 100,
++              "nullable": false,
++              "column": "display_x"
++            },
++            {
++              "key": "y",
++              "label": "示意纵坐标(%)",
++              "type": "number",
++              "min": 0,
++              "max": 100,
++              "nullable": false,
++              "column": "display_y"
++            },
++            {
++              "key": "value",
++              "label": "关联统计",
++              "type": "number",
++              "min": 0,
++              "max": 1000000000000.0,
++              "nullable": true,
++              "column": "numeric_value"
++            },
++            {
++              "key": "unit",
++              "label": "单位",
++              "type": "text",
++              "column": "unit",
++              "maxLength": 20,
++              "allowEmpty": true
++            },
++            {
++              "key": "status",
++              "label": "点位状态",
++              "type": "text",
++              "column": "status",
++              "maxLength": 120
++            }
++          ]
++        },
++        {
++          "key": "assessments",
++          "label": "研判结果",
++          "table": "work_screen_risk_assessment",
++          "maxRows": 12,
++          "fields": [
++            {
++              "key": "id",
++              "label": "编号",
++              "type": "text",
++              "maxLength": 60,
++              "pattern": "^[A-Za-z0-9_-]{1,60}$",
++              "column": "record_id"
++            },
++            {
++              "key": "label",
++              "label": "研判项目",
++              "type": "text",
++              "maxLength": 80,
++              "column": "label"
++            },
++            {
++              "key": "result",
++              "label": "结果说明",
++              "type": "text",
++              "maxLength": 160,
++              "column": "result_text"
++            },
++            {
++              "key": "level",
++              "label": "等级（0正常）",
++              "type": "number",
++              "min": 0,
++              "max": 4,
++              "integer": true,
++              "column": "level"
++            }
++          ]
++        }
++      ]
+     }
+   }
+ }
+diff --git a/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkGovernmentAccessTest.java b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkGovernmentAccessTest.java
+new file mode 100644
+index 0000000..8d7e23f
+--- /dev/null
++++ b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkGovernmentAccessTest.java
+@@ -0,0 +1,30 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.module.system.service.permission.MenuService;
++import cn.iocoder.yudao.module.system.service.permission.PermissionService;
++import cn.iocoder.yudao.module.system.service.tenant.TenantService;
++import org.junit.jupiter.api.Test;
++import org.springframework.security.access.AccessDeniedException;
++import java.util.List;
++import java.util.Set;
++import static org.junit.jupiter.api.Assertions.*;
++import static org.mockito.Mockito.*;
++
++class WorkGovernmentAccessTest {
++ @Test void governmentRequiresItsOwnPackageNodeAndEmployeePermission(){
++  var catalog=mock(WorkModuleCatalog.class);var tenants=mock(TenantService.class);
++  var roles=mock(PermissionService.class);var menus=mock(MenuService.class);
++  var access=new WorkScreenAccess(catalog,tenants,roles,menus);
++  when(catalog.opened(5,"screen")).thenReturn(true);
++  when(catalog.tenantMenus(5)).thenReturn(Set.of(971000L,971001L,971008L,971009L));
++  when(menus.getMenuIdListByPermissionFromCache("screen:product:government-v1")).thenReturn(List.of(971010L));
++  when(menus.getMenuIdListByPermissionFromCache("screen:instance:query")).thenReturn(List.of(971001L));
++  when(roles.hasAnyPermissions(9L,"screen:product:government-v1")).thenReturn(true);
++  when(roles.hasAnyPermissions(9L,"screen:instance:query")).thenReturn(true);
++  assertThrows(AccessDeniedException.class,()->access.require(5,9,"government-v1","query"));
++  when(catalog.tenantMenus(5)).thenReturn(Set.of(971000L,971001L,971010L));
++  assertDoesNotThrow(()->access.require(5,9,"government-v1","query"));
++  when(roles.hasAnyPermissions(9L,"screen:product:government-v1")).thenReturn(false);
++  assertThrows(AccessDeniedException.class,()->access.require(5,9,"government-v1","query"));
++ }
++}
+diff --git a/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStoreTest.java b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStoreTest.java
+index a7edf53..b822a08 100644
+--- a/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStoreTest.java
++++ b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStoreTest.java
+@@ -27,7 +27,10 @@ class WorkScreenSafetyStoreTest {
+   jdbc.execute("CREATE TABLE work_screen_metric(tenant_id BIGINT,product VARCHAR(40),instance_id VARCHAR(36),metric_key VARCHAR(60),numeric_value DOUBLE,PRIMARY KEY(tenant_id,product,instance_id,metric_key))");
+   jdbc.execute("CREATE TABLE work_screen_chart_point(tenant_id BIGINT,product VARCHAR(40),instance_id VARCHAR(36),chart_key VARCHAR(60),sort_order INT,point_label VARCHAR(120),numeric_value DOUBLE,PRIMARY KEY(tenant_id,product,instance_id,chart_key,sort_order))");
+   JsonNode definitions=mapper.readTree(new ClassPathResource("work-safety-products.json").getInputStream());
+-  for(JsonNode collection:definitions.path("collections")){
++  Map<String,JsonNode> allCollections=new LinkedHashMap<>();
++  definitions.path("collections").forEach(c->allCollections.put(c.path("table").asText(),c));
++  definitions.path("products").forEach(p->p.path("collections").forEach(c->allCollections.put(c.path("table").asText(),c)));
++  for(JsonNode collection:allCollections.values()){
+    StringBuilder ddl=new StringBuilder("CREATE TABLE "+collection.path("table").asText()+"(tenant_id BIGINT,product VARCHAR(40),instance_id VARCHAR(36),sort_order INT,");
+    for(JsonNode field:collection.path("fields"))ddl.append(field.path("column").asText()).append(field.path("type").asText().equals("number")?" DOUBLE": " VARCHAR(200)").append(field.path("nullable").asBoolean()?" NULL,":" NOT NULL,");
+    ddl.append("PRIMARY KEY(tenant_id,product,instance_id,record_id),FOREIGN KEY(tenant_id,product,instance_id) REFERENCES work_screen_dataset(tenant_id,product,instance_id))");jdbc.execute(ddl.toString());
+@@ -58,4 +61,36 @@ class WorkScreenSafetyStoreTest {
+  @Test void safetyViewerPublicationAndRevocationUseExistingMembershipRules()throws Exception{
+   String id=service.create(5,9,body("fire-v1")).path("id").asText();var grant=mapper.createObjectNode().put("revision",1);grant.putArray("members").addObject().put("userId",10).put("accessRole","viewer");service.saveMembers(5,9,id,grant);assertThrows(NoSuchElementException.class,()->service.get(5,10,id));service.lifecycle(5,9,id,mapper.createObjectNode().put("revision",2).put("lifecycle","published"));assertEquals("viewer",service.get(5,10,id).path("accessRole").asText());var edit=body("fire-v1").put("revision",3);edit.remove("product");assertThrows(NoSuchElementException.class,()->service.update(5,10,id,edit));service.lifecycle(5,9,id,mapper.createObjectNode().put("revision",3).put("lifecycle","draft"));assertThrows(NoSuchElementException.class,()->service.get(5,10,id));
+  }
++ @Test void governmentUsesTypedDomainTablesAndNullsWithoutReadingSafetyRows()throws Exception{
++  var created=service.create(5,9,body("government-v1"));String id=created.path("id").asText();
++  assertEquals(13,jdbc.queryForObject("SELECT COUNT(*) FROM work_screen_gov_district WHERE instance_id=?",Integer.class,id));
++  assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM work_screen_monitor_point WHERE instance_id=?",Integer.class,id));
++  jdbc.update("UPDATE work_screen_instance SET payload='{}' WHERE id=?",id);
++  jdbc.update("UPDATE work_screen_gov_district SET case_count=0,growth_rate=NULL WHERE instance_id=? AND record_id='qindu'",id);
++  jdbc.update("UPDATE work_screen_gov_operation SET status='维护中' WHERE instance_id=? AND record_id='water'",id);
++  var data=service.get(5,9,id).path("payload");
++  assertFalse(data.has("points"));assertEquals(0,data.path("districts").get(8).path("cases").asInt());assertTrue(data.path("districts").get(8).path("growth").isNull());
++  assertEquals("维护中",data.path("operations").get(1).path("status").asText());
++  assertThrows(NoSuchElementException.class,()->service.get(6,9,id));
++  assertThrows(NoSuchElementException.class,()->service.get(5,10,id));
++  assertTrue(service.list(5,9,"fire-v1").isEmpty());
++ }
++ @Test void governmentChildFailureAndRevisionConflictKeepPreviousDataset()throws Exception{
++  var created=service.create(5,9,body("government-v1"));String id=created.path("id").asText();
++  var edit=body("government-v1").put("revision",1);edit.remove("product");
++  ((ObjectNode)edit.path("payload").path("metrics")).put("todayCases",30000);
++  var saved=service.update(5,9,id,edit);assertEquals(2,saved.path("revision").asInt());
++  assertThrows(IllegalStateException.class,()->service.update(5,9,id,edit));
++  jdbc.execute("ALTER TABLE work_screen_gov_district ADD CONSTRAINT fail_gov_case CHECK (case_count<>55555)");
++  edit.put("revision",2);((ObjectNode)edit.path("payload").path("districts").get(0)).put("cases",55555);
++  assertThrows(DataAccessException.class,()->service.update(5,9,id,edit));
++  assertEquals(saved,service.get(5,9,id));
++ }
++ @Test void governmentDoesNotAcceptSafetySchemaOrExtraSqlFields()throws Exception{
++  assertThrows(IllegalArgumentException.class,()->store.validate("government-v1",data("fire-v1")));
++  var data=data("government-v1");((ObjectNode)data.path("districts").get(0)).put("tenant_id",6);
++  assertThrows(IllegalArgumentException.class,()->store.validate("government-v1",data));
++  var created=service.create(5,9,body("government-v1"));
++  assertThrows(IllegalArgumentException.class,()->service.update(5,9,created.path("id").asText(),body("fire-v1").put("revision",1)));
++ }
+ }
+diff --git a/yudao-server/src/test/resources/safety/government-v1.json b/yudao-server/src/test/resources/safety/government-v1.json
+new file mode 100644
+index 0000000..7c13fff
+--- /dev/null
++++ b/yudao-server/src/test/resources/safety/government-v1.json
+@@ -0,0 +1,617 @@
++{
++  "schema": "work.government-screen.v1",
++  "meta": {
++    "title": "数字政府 · 智慧政务 · 智慧城市运行指挥平台",
++    "subtitle": "一网统管 · 一网通办 · 一屏统览 · 智能决策",
++    "dataLabel": "独立演示数据 · 截图示例与估算 · 非真实政务统计",
++    "updatedAt": "2026-01-26T10:30:00+08:00",
++    "location": "咸阳市",
++    "weather": "晴 8~16℃"
++  },
++  "metrics": {
++    "serviceItems": 12856,
++    "todayCases": 28430,
++    "onlineRate": 98.6,
++    "cityEvents": 5327,
++    "yearCases": 186320,
++    "yearGrowth": 7.8,
++    "livelihoodTotal": 1186.2,
++    "cityClosureRate": 99.5
++  },
++  "charts": {
++    "caseTrend": [
++      {
++        "label": "01-20",
++        "value": 27600
++      },
++      {
++        "label": "01-21",
++        "value": 28900
++      },
++      {
++        "label": "01-22",
++        "value": 28800
++      },
++      {
++        "label": "01-23",
++        "value": 31400
++      },
++      {
++        "label": "01-24",
++        "value": 31200
++      },
++      {
++        "label": "01-25",
++        "value": 33800
++      },
++      {
++        "label": "01-26",
++        "value": 35600
++      }
++    ],
++    "hotItems": [
++      {
++        "label": "社保服务",
++        "value": 3842
++      },
++      {
++        "label": "户政办理",
++        "value": 2916
++      },
++      {
++        "label": "公积金服务",
++        "value": 2406
++      }
++    ],
++    "trafficTrend": [
++      {
++        "label": "01-20",
++        "value": 1.18
++      },
++      {
++        "label": "01-21",
++        "value": 1.32
++      },
++      {
++        "label": "01-22",
++        "value": 1.27
++      },
++      {
++        "label": "01-23",
++        "value": 1.22
++      },
++      {
++        "label": "01-24",
++        "value": 1.29
++      },
++      {
++        "label": "01-25",
++        "value": 1.25
++      },
++      {
++        "label": "01-26",
++        "value": 1.32
++      }
++    ],
++    "waterTrend": [
++      {
++        "label": "01-20",
++        "value": 99.5
++      },
++      {
++        "label": "01-21",
++        "value": 99.6
++      },
++      {
++        "label": "01-22",
++        "value": 99.8
++      },
++      {
++        "label": "01-23",
++        "value": 99.7
++      },
++      {
++        "label": "01-24",
++        "value": 99.6
++      },
++      {
++        "label": "01-25",
++        "value": 99.7
++      },
++      {
++        "label": "01-26",
++        "value": 99.7
++      }
++    ],
++    "airTrend": [
++      {
++        "label": "01-20",
++        "value": 29
++      },
++      {
++        "label": "01-21",
++        "value": 31
++      },
++      {
++        "label": "01-22",
++        "value": 30
++      },
++      {
++        "label": "01-23",
++        "value": 49
++      },
++      {
++        "label": "01-24",
++        "value": 40
++      },
++      {
++        "label": "01-25",
++        "value": 34
++      },
++      {
++        "label": "01-26",
++        "value": 36
++      }
++    ],
++    "securityTrend": [
++      {
++        "label": "01-20",
++        "value": 271
++      },
++      {
++        "label": "01-21",
++        "value": 266
++      },
++      {
++        "label": "01-22",
++        "value": 258
++      },
++      {
++        "label": "01-23",
++        "value": 263
++      },
++      {
++        "label": "01-24",
++        "value": 244
++      },
++      {
++        "label": "01-25",
++        "value": 251
++      },
++      {
++        "label": "01-26",
++        "value": 236
++      }
++    ]
++  },
++  "districts": [
++    {
++      "id": "changwu",
++      "name": "长武县",
++      "cases": 12832,
++      "growth": 4.8,
++      "x": 29,
++      "y": 15
++    },
++    {
++      "id": "xunyi",
++      "name": "旬邑县",
++      "cases": 11260,
++      "growth": 3.9,
++      "x": 55,
++      "y": 16
++    },
++    {
++      "id": "binzhou",
++      "name": "彬州市",
++      "cases": 15628,
++      "growth": 5.6,
++      "x": 17,
++      "y": 27
++    },
++    {
++      "id": "yongshou",
++      "name": "永寿县",
++      "cases": 9854,
++      "growth": 3.2,
++      "x": 37,
++      "y": 28
++    },
++    {
++      "id": "jingyang",
++      "name": "泾阳县",
++      "cases": 19327,
++      "growth": 5.6,
++      "x": 68,
++      "y": 31
++    },
++    {
++      "id": "sanyuan",
++      "name": "三原县",
++      "cases": 20438,
++      "growth": 5.9,
++      "x": 87,
++      "y": 37
++    },
++    {
++      "id": "qian",
++      "name": "乾县",
++      "cases": 17124,
++      "growth": 4.6,
++      "x": 15,
++      "y": 41
++    },
++    {
++      "id": "liquan",
++      "name": "礼泉县",
++      "cases": 18215,
++      "growth": 4.9,
++      "x": 20,
++      "y": 52
++    },
++    {
++      "id": "qindu",
++      "name": "秦都区",
++      "cases": 32860,
++      "growth": 8.4,
++      "x": 38,
++      "y": 48
++    },
++    {
++      "id": "weicheng",
++      "name": "渭城区",
++      "cases": 28395,
++      "growth": 7.9,
++      "x": 63,
++      "y": 49
++    },
++    {
++      "id": "wugong",
++      "name": "武功县",
++      "cases": 13890,
++      "growth": 4.1,
++      "x": 12,
++      "y": 64
++    },
++    {
++      "id": "xingping",
++      "name": "兴平市",
++      "cases": 24761,
++      "growth": 6.5,
++      "x": 29,
++      "y": 73
++    },
++    {
++      "id": "binhe",
++      "name": "滨河新区",
++      "cases": 12870,
++      "growth": 5.2,
++      "x": 78,
++      "y": 71
++    }
++  ],
++  "services": [
++    {
++      "id": "education",
++      "name": "教育服务",
++      "icon": "education",
++      "value": 238.4,
++      "unit": "万人次",
++      "share": 10.8,
++      "categoryLabel": "教育服务",
++      "note": ""
++    },
++    {
++      "id": "health",
++      "name": "医疗卫生",
++      "icon": "health",
++      "value": 312.7,
++      "unit": "万人次",
++      "share": 26.3,
++      "categoryLabel": "医疗卫生",
++      "note": ""
++    },
++    {
++      "id": "insurance",
++      "name": "社会保障",
++      "icon": "shield",
++      "value": 586.1,
++      "unit": "万人次",
++      "share": 49.4,
++      "categoryLabel": "社会保障",
++      "note": ""
++    },
++    {
++      "id": "housing",
++      "name": "住房保障",
++      "icon": "home",
++      "value": 48.6,
++      "unit": "万户",
++      "share": 8.1,
++      "categoryLabel": "住房保障",
++      "note": ""
++    },
++    {
++      "id": "hotline",
++      "name": "便民热线",
++      "icon": "headset",
++      "value": 12345,
++      "unit": "",
++      "share": 5.4,
++      "categoryLabel": "其他服务",
++      "note": "覆盖 57.8 万户"
++    }
++  ],
++  "operations": [
++    {
++      "id": "traffic",
++      "name": "交通运行",
++      "group": "monitor",
++      "status": "畅通",
++      "value": 1.32,
++      "unit": "",
++      "metricLabel": "拥堵指数",
++      "change": null
++    },
++    {
++      "id": "water",
++      "name": "能源保障",
++      "group": "monitor",
++      "status": "运行稳定",
++      "value": 99.7,
++      "unit": "%",
++      "metricLabel": "供水保障",
++      "change": null
++    },
++    {
++      "id": "air",
++      "name": "生态环境",
++      "group": "monitor",
++      "status": "优",
++      "value": 36,
++      "unit": "",
++      "metricLabel": "AQI",
++      "change": null
++    },
++    {
++      "id": "security",
++      "name": "公共安全",
++      "group": "monitor",
++      "status": "平稳",
++      "value": 236,
++      "unit": "件",
++      "metricLabel": "警情数",
++      "change": -8.1
++    },
++    {
++      "id": "municipal",
++      "name": "市容",
++      "group": "governance",
++      "status": "正常",
++      "value": 99.6,
++      "unit": "%",
++      "metricLabel": "处置率",
++      "change": null
++    },
++    {
++      "id": "city",
++      "name": "市政",
++      "group": "governance",
++      "status": "正常",
++      "value": 99.4,
++      "unit": "%",
++      "metricLabel": "处置率",
++      "change": null
++    },
++    {
++      "id": "community",
++      "name": "园林",
++      "group": "governance",
++      "status": "正常",
++      "value": 99.3,
++      "unit": "%",
++      "metricLabel": "处置率",
++      "change": null
++    }
++  ],
++  "governance": [
++    {
++      "id": "inspections",
++      "name": "网格巡查",
++      "icon": "clipboard",
++      "value": 2486,
++      "unit": "次",
++      "trendLabel": "同比",
++      "change": 12.8,
++      "status": "巡查记录汇总"
++    },
++    {
++      "id": "risks",
++      "name": "风险预警",
++      "icon": "alert",
++      "value": 126,
++      "unit": "件",
++      "trendLabel": "环比",
++      "change": -3.1,
++      "status": "已录入重点预警"
++    },
++    {
++      "id": "hazards",
++      "name": "隐患整改",
++      "icon": "bell",
++      "value": 35,
++      "unit": "项",
++      "trendLabel": "完成率",
++      "change": 100,
++      "status": "本期整改任务"
++    },
++    {
++      "id": "closure",
++      "name": "城市管理闭环",
++      "icon": "check",
++      "value": 98.9,
++      "unit": "%",
++      "trendLabel": "较上周",
++      "change": 0.6,
++      "status": "本期闭环统计"
++    }
++  ],
++  "summaries": [
++    {
++      "id": "business",
++      "name": "营商环境",
++      "icon": "handshake",
++      "primaryLabel": "综合评价",
++      "primaryValue": null,
++      "primaryUnit": "",
++      "status": "优",
++      "secondaryLabel": "市场主体",
++      "secondaryValue": 98.7,
++      "secondaryUnit": "万户",
++      "change": 6.3
++    },
++    {
++      "id": "foundation",
++      "name": "数字底座",
++      "icon": "database",
++      "primaryLabel": "",
++      "primaryValue": null,
++      "primaryUnit": "",
++      "status": "运行稳定",
++      "secondaryLabel": "算力资源利用率",
++      "secondaryValue": 72.6,
++      "secondaryUnit": "%",
++      "change": null
++    },
++    {
++      "id": "video",
++      "name": "视频汇聚",
++      "icon": "video",
++      "primaryLabel": "已汇聚",
++      "primaryValue": 86.4,
++      "primaryUnit": "万路",
++      "status": "",
++      "secondaryLabel": "在线率",
++      "secondaryValue": 99.6,
++      "secondaryUnit": "%",
++      "change": null
++    },
++    {
++      "id": "sharing",
++      "name": "数据共享",
++      "icon": "sync",
++      "primaryLabel": "共享数据",
++      "primaryValue": 32.6,
++      "primaryUnit": "亿条",
++      "status": "",
++      "secondaryLabel": "共享调用",
++      "secondaryValue": 1245,
++      "secondaryUnit": "万次/日",
++      "change": null
++    },
++    {
++      "id": "safety",
++      "name": "城市安全",
++      "icon": "shield",
++      "primaryLabel": "",
++      "primaryValue": null,
++      "primaryUnit": "",
++      "status": "总体可控",
++      "secondaryLabel": "安全事件同比",
++      "secondaryValue": -12.4,
++      "secondaryUnit": "%",
++      "change": null
++    },
++    {
++      "id": "public",
++      "name": "群众感知",
++      "icon": "users",
++      "primaryLabel": "满意度",
++      "primaryValue": 99.2,
++      "primaryUnit": "%",
++      "status": "",
++      "secondaryLabel": "诉求响应时效",
++      "secondaryValue": 4.3,
++      "secondaryUnit": "小时",
++      "change": -18.6
++    }
++  ],
++  "landmarks": [
++    {
++      "id": "public-service",
++      "name": "公共服务",
++      "category": "service",
++      "x": 34,
++      "y": 59,
++      "value": 12856,
++      "unit": "项",
++      "status": "正常"
++    },
++    {
++      "id": "education-hub",
++      "name": "教育高地",
++      "category": "education",
++      "x": 70,
++      "y": 60,
++      "value": 238.4,
++      "unit": "万人次",
++      "status": "正常"
++    },
++    {
++      "id": "ecology",
++      "name": "生态公园",
++      "category": "ecology",
++      "x": 62,
++      "y": 73,
++      "value": 36,
++      "unit": "AQI",
++      "status": "正常"
++    },
++    {
++      "id": "energy",
++      "name": "能源枢纽",
++      "category": "energy",
++      "x": 91,
++      "y": 57,
++      "value": 99.7,
++      "unit": "%",
++      "status": "正常"
++    },
++    {
++      "id": "alert-zone",
++      "name": "重点预警区域",
++      "category": "alert",
++      "x": 78,
++      "y": 20,
++      "value": 126,
++      "unit": "件",
++      "status": "预警"
++    }
++  ],
++  "assessments": [
++    {
++      "id": "analysis",
++      "label": "AI研判",
++      "result": "事件趋势预测、智能分级预警",
++      "level": 0
++    },
++    {
++      "id": "suggest",
++      "label": "决策建议",
++      "result": "政务服务洞察、资源优化配置",
++      "level": 0
++    },
++    {
++      "id": "simulation",
++      "label": "政策解读",
++      "result": "政策合规评估、办事指南智能推荐",
++      "level": 0
++    },
++    {
++      "id": "report",
++      "label": "自报问题生成",
++      "result": "生成式政务知识库、辅助方案编制",
++      "level": 0
++    }
++  ]
++}
+\ No newline at end of file

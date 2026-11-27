@@ -1,0 +1,16 @@
+{
+  "name": "work-harness-runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:core": "node build-core.cjs",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-sdk-client": "0.2.1-rc.3"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

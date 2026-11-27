@@ -8,6 +8,7 @@ services:
       - ../app/yudao-ui-admin-uniapp/dist/work-h5:/usr/share/nginx/html:ro
       - ./nginx/full.conf:/etc/nginx/conf.d/default.conf:ro
       - ../branding:/work-branding:ro
+      - ../app/yudao-mall-uniapp/dist/work-h5:/work-mall:ro
     depends_on:
       api:
         condition: service_healthy

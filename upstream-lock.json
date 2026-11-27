@@ -13,6 +13,20 @@
     "path": "app/yudao-ui-admin-uniapp",
     "patch": "patches/mobile-work.patch"
   },
+  "goview": {
+    "url": "https://github.com/yudaocode/yudao-ui-go-view.git",
+    "branch": "master",
+    "commit": "be58daa1a52a553a4aab10ce1047a9ae0f2d0721",
+    "path": "app/yudao-ui-go-view",
+    "patch": "patches/goview-work.patch"
+  },
+  "mall": {
+    "url": "https://github.com/yudaocode/yudao-mall-uniapp.git",
+    "branch": "master",
+    "commit": "9b3af4106719c080290f46eb9f6ffe86e67247a8",
+    "path": "app/yudao-mall-uniapp",
+    "patch": "patches/mall-work.patch"
+  },
   "frontend": {
     "url": "https://github.com/yudaocode/yudao-ui-admin-vue3.git",
     "branch": "master",

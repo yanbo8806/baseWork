@@ -1,0 +1,6 @@
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1];BASE=ROOT/'app/yudao/yudao-server/src/main/java/cn/iocoder/yudao/server/work'
+p=BASE/'forms/WorkFormService.java';s=p.read_text('utf8').replace('return TenantUtils.execute(tenant,()->','return inTenant(tenant,()->');anchor='    private String token()';i=s.index(anchor);s=s[:i]+'''    private <T>T inTenant(long tenant,java.util.concurrent.Callable<T> action){try{return TenantUtils.execute(tenant,action);}catch(RuntimeException error){Throwable root=error;while(root.getClass()==RuntimeException.class&&root.getCause() instanceof RuntimeException)root=root.getCause();throw (RuntimeException)root;}}
+'''+s[i:];p.write_text(s,'utf8')
+p=BASE/'appliance/WorkCollectionAttachments.java';s=p.read_text('utf8');s=s.replace('!permissions.hasAnyPermissions(publisher,"work:forms:publish")','!permissions.hasAnyPermissions(publisher,"work:forms:publish")&&portal.resource("FORM",form.get("id").toString())==null');s=s.replace('if(actor!=null&&(!portal.realFormActor(app)||!actor.equals(String.valueOf(s.scope.user()))))','if(portal.realFormActor(app)&&actor==null||actor!=null&&(!portal.realFormActor(app)||!actor.equals(String.valueOf(s.scope.user()))))');p.write_text(s,'utf8')
+print('Form authorization failures retain clear forbidden responses')

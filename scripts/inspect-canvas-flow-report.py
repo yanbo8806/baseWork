@@ -1,0 +1,4 @@
+import json
+from work_api import ROOT,Api
+from composition_api import client
+admin,suffix=client();f=ROOT/('.runtime/appliance/canvas-demo'+suffix+'.json');s=json.loads(f.read_text('utf8'));accounts=json.loads((ROOT/('.runtime/appliance/canvas-accounts'+suffix+'.json')).read_text('utf8'));a=Api.__new__(Api);a.base=admin.base;a.headers={'Content-Type':'application/json','tenant-id':admin.headers['tenant-id']};login=a('/system/auth/login',{k:accounts['designer'][k] for k in ['username','password']});a.headers['Authorization']='Bearer '+login['accessToken'];r=a('/work/workspace/apps/'+s['app']+'/flow-runs/'+s['run']);report=a('/work/workspace/reports/'+r['result']['report']['id']);print(json.dumps({'status':report['status'],'error':report.get('error_message'),'snapshotKeys':list(report.get('snapshot',{}))},ensure_ascii=False))

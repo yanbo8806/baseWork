@@ -1,0 +1,290 @@
+{
+  "review_date": "2026-11-23",
+  "timezone": "Asia/Shanghai",
+  "scope": "Read-only source and official documentation review; no MaxKB runtime, build, load test or production security verification performed.",
+  "upstream": {
+    "repository": "https://github.com/1Panel-dev/MaxKB",
+    "default_branch_observed": "v2",
+    "release_tag": "v2.10.10-lts",
+    "release_published_at_utc": "2026-11-23T02:17:37Z",
+    "release_url": "https://github.com/1Panel-dev/MaxKB/releases/tag/v2.10.10-lts",
+    "commit": "5290738e7fe8bea2ce42d7c173e8f04604af595d",
+    "license_observed": "GPLv3",
+    "archive_url": "https://codeload.github.com/1Panel-dev/MaxKB/zip/refs/tags/v2.10.10-lts",
+    "archive_sha256": "12a4002ddae776a4e2541780b0a0431a866de3df7734f1b7b4b81c423d018c2a",
+    "source_cache": ".runtime/research/maxkb-source/MaxKB-2.10.10-lts",
+    "pinned_commit_checks": [
+      {
+        "path": "LICENSE",
+        "sha256": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b",
+        "match": true
+      },
+      {
+        "path": "pyproject.toml",
+        "sha256": "61d96c51a3155ed4c24b4b381c8ea9c0dc2768193b42bfd6409925e86da7b515",
+        "match": true
+      },
+      {
+        "path": "apps/common/auth/handle/impl/application_key.py",
+        "sha256": "60d374fd2ed3551141ea0a81f65cc85ec8803cceab21bf38bcb479c05b98b7a6",
+        "match": true
+      },
+      {
+        "path": "apps/chat/mcp/tools.py",
+        "sha256": "e8c51e97a66f912f4ffc263e085becc9d3afd57bf4f8de0e92886f0f9b9b7727",
+        "match": true
+      }
+    ],
+    "reviewed_files": [
+      {
+        "path": "LICENSE",
+        "sha256": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/LICENSE"
+      },
+      {
+        "path": "README_CN.md",
+        "sha256": "5b5b2b3a1d34883ff479c52a038d049a13efa45b0a6faa75b941fc50afde67fe",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/README_CN.md"
+      },
+      {
+        "path": "pyproject.toml",
+        "sha256": "61d96c51a3155ed4c24b4b381c8ea9c0dc2768193b42bfd6409925e86da7b515",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/pyproject.toml"
+      },
+      {
+        "path": "ui/package.json",
+        "sha256": "f4fc5e94be079ab8aa4919ecdfee2ab4051cfe00582310e82df87fc7e79bc0b6",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/ui/package.json"
+      },
+      {
+        "path": "installer/Dockerfile",
+        "sha256": "0f40981c0be30cbef830d07ca5fa2395ca814e623d5d5e45f1fa3c0cd05ff10b",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/installer/Dockerfile"
+      },
+      {
+        "path": "installer/Dockerfile-base",
+        "sha256": "2789fa8b1eaf50be00d776da09d0319abf1274ea1993e13e30aea9f14e67b629",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/installer/Dockerfile-base"
+      },
+      {
+        "path": "installer/start-all.sh",
+        "sha256": "5d4cb15ccb014d597215cf3135ce533a2278cfaa4b3e813d9b3f46d5bd5c247e",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/installer/start-all.sh"
+      },
+      {
+        "path": "apps/maxkb/urls/web.py",
+        "sha256": "8846a97c0b10a638090bc58b83d41d8ac1215f32fa30eba7f2d30e4f07bff654",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/maxkb/urls/web.py"
+      },
+      {
+        "path": "apps/maxkb/conf.py",
+        "sha256": "dc37ce2b073ae3b14b701287af854c03d55ec57a5d32df780b60a42791adc297",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/maxkb/conf.py"
+      },
+      {
+        "path": "apps/chat/urls.py",
+        "sha256": "5c2514b3f16370948e91c522aa7ddb9d6b0270f86769b6247d2533351586e3d1",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/chat/urls.py"
+      },
+      {
+        "path": "apps/application/urls.py",
+        "sha256": "8c702a1621799f0b87bd2cd0a9c3c14b6d4a9ca1c547168637423ec60da547a0",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/application/urls.py"
+      },
+      {
+        "path": "apps/common/auth/handle/impl/application_key.py",
+        "sha256": "60d374fd2ed3551141ea0a81f65cc85ec8803cceab21bf38bcb479c05b98b7a6",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/common/auth/handle/impl/application_key.py"
+      },
+      {
+        "path": "apps/chat/mcp/tools.py",
+        "sha256": "e8c51e97a66f912f4ffc263e085becc9d3afd57bf4f8de0e92886f0f9b9b7727",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/chat/mcp/tools.py"
+      },
+      {
+        "path": "apps/chat/views/mcp.py",
+        "sha256": "e153d203cde7d476a0dbdc099a9d2d1d38c6e786da57efec3231afccbca46ca4",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/chat/views/mcp.py"
+      },
+      {
+        "path": "apps/chat/serializers/chat.py",
+        "sha256": "dcd5a64627cbff442acc99cd829bd8552982483b8e9c67f264bcfa562f090f8b",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/chat/serializers/chat.py"
+      },
+      {
+        "path": "apps/application/models/application_chat.py",
+        "sha256": "afe80edb9c6ca08c3c3329ed20afcac3a4cd25acb8e699d86c32d28eeb1f449b",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/application/models/application_chat.py"
+      },
+      {
+        "path": "apps/users/serializers/user.py",
+        "sha256": "cee8cbddb4bffa8f9b385c72750647ae72e9e58b3fe687e1d7537d4e41f7165c",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/users/serializers/user.py"
+      },
+      {
+        "path": "apps/application/serializers/application.py",
+        "sha256": "25cb9f476c14b9b19dabaea83b84fb7ee8f938000c7e9349c9821316eec33ca9",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/application/serializers/application.py"
+      },
+      {
+        "path": "apps/tools/serializers/tool.py",
+        "sha256": "40a97ce89a10aad22c6f5e7cacaa9f9cb2ea3b26136e31b371ab4d7bcad86b19",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/tools/serializers/tool.py"
+      },
+      {
+        "path": "apps/application/flow/step_node/mcp_node/impl/base_mcp_node.py",
+        "sha256": "ae65d2e208fb11b6a533d1ff6ec699b638fd5fa31c0193019335c897862e7207",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/application/flow/step_node/mcp_node/impl/base_mcp_node.py"
+      },
+      {
+        "path": "apps/application/flow/step_node/search_knowledge_node/impl/base_search_knowledge_node.py",
+        "sha256": "893b9601aea094cfec17e9ba745bc9c32ffd7bbbb43676351881acb54232a972",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/application/flow/step_node/search_knowledge_node/impl/base_search_knowledge_node.py"
+      },
+      {
+        "path": "apps/knowledge/vector/pg_vector.py",
+        "sha256": "4e19c6c5bf242a82dc984fa12f525c25082db479c4f13b3d3d95736da3a53219",
+        "url": "https://github.com/1Panel-dev/MaxKB/blob/5290738e7fe8bea2ce42d7c173e8f04604af595d/apps/knowledge/vector/pg_vector.py"
+      }
+    ]
+  },
+  "platform": {
+    "root_head": "869594856cf3363efb62ade8b7b61d2d90cbd42e",
+    "backend_head": "0c59d5350606a19e44a449954fec5bb7e36a9191",
+    "frontend_head": "c79a9aca7c6e51367860e9f6020ca924085b55fc",
+    "working_tree_note": "Pre-existing local edits are present. File hashes, not HEAD alone, identify the reviewed contents.",
+    "reviewed_files": [
+      {
+        "path": "deploy/modules.json",
+        "sha256": "e2ff4fe77c065688ab25f0f11f5b76cf6f3e7ae7a54f1a49da7c866fd5b2ce07"
+      },
+      {
+        "path": "scripts/manage-standalone.py",
+        "sha256": "42a48d55c0275a1465aac6530e7d6a24bcba83cde7247a896eba64ee185d7589"
+      },
+      {
+        "path": "scripts/package-release.py",
+        "sha256": "67345aa1c2a6f8259016ec3d79fbd84575655fd3baec69f963ebf26350ec83a1"
+      },
+      {
+        "path": "docs/module-enablement.md",
+        "sha256": "51ebec490c2a1d67baf847e8399008b974a4c006c7f52937bb1a7981abc2b4f1"
+      },
+      {
+        "path": "docs/standalone-edition.md",
+        "sha256": "1504a6f6ba4e001817aeb391625e8238a81195e0c1b228160b51e0f11e1800c2"
+      },
+      {
+        "path": "docs/license-inventory.md",
+        "sha256": "d79656080bff6ef2e31b1d5665a562cb8bf1c6c5a0c67f5b1a67a44370d97633"
+      },
+      {
+        "path": "app/yudao/yudao-module-ai/src/main/java/cn/iocoder/yudao/module/ai/service/workflow/AiWorkflowServiceImpl.java",
+        "sha256": "29a7ca12c8620c25b5ca026f04dabf84a966e6d26c611030e54875f5981cc87a"
+      },
+      {
+        "path": "app/yudao/yudao-module-ai1-springai/src/main/java/cn/iocoder/yudao/module/ai1/harness/session/Ai1SessionToolProvider.java",
+        "sha256": "f15935c77581f26769496985dfbfc86d92f7966fbab6e0b93cdb4cc89532f5af"
+      },
+      {
+        "path": "app/yudao/yudao-module-ai1-springai/src/main/java/cn/iocoder/yudao/module/ai1/harness/mcp/Ai1McpClientTool.java",
+        "sha256": "69f3395ff1b77046174e66737ab9958de579042b4a1b12d01a02872d6432d9de"
+      },
+      {
+        "path": "app/yudao/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkAgentTools.java",
+        "sha256": "d952d2a353db750c568f8937a31324c3f6f31ae38c4f81f8c1e017a46289d0bc"
+      },
+      {
+        "path": "app/yudao/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkModuleWebConfiguration.java",
+        "sha256": "9d87da7efe84db9ea72654853b3b859e447028a6adf7c10f448b54c57ae1bac8"
+      },
+      {
+        "path": "app/yudao/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkMcpSecrets.java",
+        "sha256": "3c8b763db50d67be0cadcae7ebec30edadc880f08c6e5f777b93f095ec0df66c"
+      },
+      {
+        "path": "app/yudao/yudao-server/src/main/java/cn/iocoder/yudao/server/work/pipe/PipeAssistantService.java",
+        "sha256": "9ed2f8c572414cca879cde8e26db14cdf81bdb5865b3a188e12861a594483fd7"
+      },
+      {
+        "path": "app/yudao-ui-admin-vue3/src/views/infra/build/index.vue",
+        "sha256": "818a80797485ab58b00889e1fbb0a85496553b5dca7215a31dee0d8feb9b394c"
+      },
+      {
+        "path": "app/yudao-ui-admin-vue3/src/views/ai/workflow/form/WorkflowDesign.vue",
+        "sha256": "22b1764d423433dd9daae251edd593fe9711c5b6c3262259e29a714426833d9e"
+      }
+    ]
+  },
+  "official_pages": [
+    {
+      "url": "https://docs.fit2cloud.com/maxkb/faq/community_faq",
+      "final_url": "https://docs.fit2cloud.com/maxkb/faq/community_faq/",
+      "sha256": "aa76f4243e958661dd2fdf3e6495f67f7f0a8fca55115e73c0146a4e3c84e3a0",
+      "bytes": 52172
+    },
+    {
+      "url": "https://docs.fit2cloud.com/maxkb/installation/backup",
+      "final_url": "https://docs.fit2cloud.com/maxkb/installation/backup/",
+      "sha256": "f4ba5204b38d189765c985f7e07eadf708797f84184ec0c4065081a35bac3297",
+      "bytes": 39854
+    },
+    {
+      "url": "https://docs.fit2cloud.com/maxkb/installation/online_installtion",
+      "final_url": "https://docs.fit2cloud.com/maxkb/installation/online_installtion/",
+      "sha256": "fb9539d61ec77663838ff0c6220bd7370f868385760abfd4d60cb2284c4a9ba6",
+      "bytes": 46920
+    },
+    {
+      "url": "https://docs.fit2cloud.com/maxkb/user_manual/app/",
+      "final_url": "https://docs.fit2cloud.com/maxkb/user_manual/app/",
+      "sha256": "9808881b518660d8f48f600e40ca93867375f54e83f83e430e83dc5c20aff54c",
+      "bytes": 55525
+    },
+    {
+      "url": "https://docs.fit2cloud.com/maxkb/user_manual/chat_to_API",
+      "final_url": "https://docs.fit2cloud.com/maxkb/user_manual/chat_to_API/",
+      "sha256": "bb8e7b804aaa5ac5ea3f1edbe0347032fa5a431fafcf45338d3a8c3247202e4e",
+      "bytes": 47084
+    },
+    {
+      "url": "https://docs.fit2cloud.com/maxkb/user_manual/X-Pack/system_API",
+      "final_url": "https://docs.fit2cloud.com/maxkb/user_manual/X-Pack/system_API/",
+      "sha256": "94a0c8cb441c16521838dd358243780b6a46b244f96cb2e5c5c1cfc03c712c75",
+      "bytes": 47483
+    },
+    {
+      "url": "https://docs.fit2cloud.com/maxkb/user_manual/X-Pack/theme_settings",
+      "final_url": "https://docs.fit2cloud.com/maxkb/user_manual/X-Pack/theme_settings/",
+      "sha256": "b5c77f609f2736f7ba5a0a9bfd4499a967ff203c696b40a96b360067e75994d7",
+      "bytes": 40599
+    },
+    {
+      "url": "https://docs.fit2cloud.com/maxkb/user_manual/X-Pack/workspace",
+      "final_url": "https://docs.fit2cloud.com/maxkb/user_manual/X-Pack/workspace/",
+      "sha256": "70e7c47d0648d9b81bf3f60c0c76165341207590db430a669820c020cae6a19c",
+      "bytes": 43276
+    },
+    {
+      "url": "https://fit2cloud.com/legal/licenses.html",
+      "final_url": "https://fit2cloud.com/legal/licenses.html",
+      "sha256": "18780dccf3df790fd3bad7aa3355854da0518536a01db3a80ba6ff22d38e5caa",
+      "bytes": 24484
+    },
+    {
+      "url": "https://maxkb.cn/price",
+      "final_url": "https://maxkb.cn/price",
+      "sha256": "c16447929e41680890354b3cf7b9f4a32169ec491b2dc485534028bef45b4832",
+      "bytes": 62110
+    }
+  ],
+  "not_verified": [
+    "MaxKB container image digest and complete SBOM",
+    "Commercial OEM/reseller rights",
+    "SSO and multi-tenant end-to-end behavior",
+    "Cross-engine MCP protocol compatibility",
+    "Capacity and latency",
+    "Backup restoration and upgrade execution",
+    "RAG quality on customer documents"
+  ]
+}

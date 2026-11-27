@@ -1,0 +1,45 @@
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1];WEB=ROOT/'app/yudao-ui-admin-vue3/src/views/work/appliance'
+p=WEB/'DataComposition.vue';s=p.read_text('utf8')
+s=s.replace("import {ref,computed,onMounted,onBeforeUnmount}","import {ref,computed,onMounted,onBeforeUnmount,watch}")
+s=s.replace("const props=defineProps<{appId?:string}>(),emit=defineEmits(['ai','report'])", "const props=defineProps<{appId?:string,section?:string,initialSourceId?:string,initialDatasetId?:string,initialRunId?:string}>(),emit=defineEmits(['ai','report','check','records','statistics','form','changed'])")
+s=s.replace('<div class="composition-head">','<div v-if="!section" class="composition-head">',1)
+s=s.replace('<el-tabs v-if="activeApp" v-model="tab"><el-tab-pane label="数据来源" name="sources">','<div v-if="activeApp"><section v-if="!section||section===\'data\'" class="data-area"><div class="section-title"><h2>业务数据</h2><span>当前应用的数据表、收集表与授权数据库在此一起使用。</span></div><div class="entity-cards"><article v-for="e in modelEntities" :key="e.key"><Icon icon="ep:coin" :size="22"/><h3>{{e.name}}</h3><p>{{e.fields.length}} 个字段 · 当前业务表</p><el-space wrap><el-button link type="primary" @click="emit(\'records\',{appId:activeApp,entity:e.key})">查看与办理</el-button><el-button v-if="canDesign" link @click="useEntity(e,\'dataset\')">建立统计</el-button><el-button v-if="canDesign" link @click="useEntity(e,\'ai\')">AI 分析</el-button></el-space></article></div><h3>已接入的数据</h3>')
+s=s.replace('<el-tab-pane label="共享数据集" name="datasets">','<section v-if="!section||section===\'data\'" class="statistics-area"><h3>可复用的统计口径</h3>')
+s=s.replace('<el-tab-pane label="组合流程" name="flows">','<section v-if="section===\'automation\'" class="automation-area">')
+a=s.index('<el-tab-pane label="联动审批待办"');b=s.index('</el-tabs>',a);s=s[:a]+s[b+len('</el-tabs>'):]
+s=s.replace('</el-tab-pane>','</section>').replace('<el-empty v-else description="选择一个业务应用后配置数据和流程"/>','</div><el-empty v-else description="选择业务应用后开始办理"/>')
+s=s.replace('配置组合流程','设置办理流程').replace('创建共享数据集','建立统计口径').replace('共享数据集','统计口径').replace('创建数据集','建立统计').replace('业务组合流程','业务办理流程')
+s=s.replace('width="320"><template #default="{row}"><el-button link @click="previewSource(row)"','min-width="400"><template #default="{row}"><el-button link @click="previewSource(row)"',1)
+s=s.replace('>预览</el-button><el-button link :disabled="!canWrite"', '>查看记录</el-button><el-button link @click="emit(\'check\',{appId:activeApp,sourceId:row.id})">核对</el-button><el-button v-if="canDesign" link @click="beginDataset(row)">建立统计</el-button><el-button v-if="row.kind===\'FORM\'" link @click="emit(\'form\',{appId:activeApp,formId:row.definition.formId})">收集页面</el-button><el-button link :disabled="!canWrite"',1)
+s=s.replace('数据集和报告共用同一份授权。跨应用读取仍校验原应用权限。','统计和报告使用当前业务的同一份授权。')
+s=s.replace('<el-button link @click="query(row)">查看统计</el-button>','<el-button link @click="query(row)">查看统计</el-button><el-button link @click="emit(\'statistics\',{appId:activeApp,datasetId:row.id})">报表分析</el-button>')
+s=s.replace('name=\'sources\'','name=\'sources\'')
+s=s.replace("canDesign.value=['OWNER','DESIGNER'].includes(model.role);canWrite.value=canDesign.value||model.role==='EDITOR'","canDesign.value=!!model.canDesign;canWrite.value=!!model.canWrite")
+s=s.replace("inbox.value=await request.get({url:'/work/workspace/flow-inbox'})", "inbox.value=[]")
+s=s.replace("sourceOpen.value=false;await load()", "sourceOpen.value=false;await load();emit('changed')")
+s=s.replace("datasetOpen.value=false;await load()", "datasetOpen.value=false;await load();emit('changed')")
+s=s.replace("flowOpen.value=false;await load()", "flowOpen.value=false;await load();emit('changed')")
+s=s.replace("importOpen.value=false})","importOpen.value=false;emit('changed');emit('records',{appId:activeApp.value,entity:importConfig.value.entity})})")
+old="const startFlow=(f:any)=>attempt(async()=>{const {value}=await ElMessageBox.prompt('填写来源记录的唯一编号（预览中可查看 _key）','运行流程');const run=await request.post({url:base.value+'/flows/'+f.id+'/runs',data:{recordKey:value,requestKey:'manual_'+Date.now()+'_'+Math.random().toString(36).slice(2)}});await load();await openRun(run.id)})"
+new="""const picking=ref(false),pickFlow=ref<any>(),pickRows=ref<any[]>([]),pickColumns=ref<any[]>([]),pickPage=ref(1),pickTotal=ref(0),pickSearch=ref(''),picked=ref<any>(),pickRequest=ref('')
+const loadPick=()=>attempt(async()=>{const id=pickFlow.value?.definition.steps.find((s:any)=>s.type==='IMPORT')?.sourceId;if(!id)throw new Error('此流程缺少业务来源，请先补全流程设置');const r=await request.get({url:base.value+'/sources/'+id+'/records',params:{page:pickPage.value,search:pickSearch.value}});pickRows.value=r.items;pickColumns.value=r.columns;pickTotal.value=r.total;picked.value=undefined})
+const startFlow=async(f:any)=>{pickFlow.value=f;pickPage.value=1;pickSearch.value='';pickRequest.value='manual_'+Date.now()+'_'+Math.random().toString(36).slice(2);picking.value=true;await loadPick()}
+const runPicked=()=>attempt(async()=>{if(!picked.value)throw new Error('请选择一条业务记录');const run=await request.post({url:base.value+'/flows/'+pickFlow.value.id+'/runs',data:{recordKey:picked.value._key,requestKey:pickRequest.value}});picking.value=false;await load();await openRun(run.id);emit('changed')})
+const beginDataset=(row:any)=>{dataset.value={name:row.name+'统计',definition:{sourceId:row.id,groupBy:'',sumField:''},publishBi:false};datasetOpen.value=true}
+const useEntity=(e:any,action:string)=>attempt(async()=>{const result=await request.post({url:base.value+'/sources/entity/'+e.key});await load();const row=sources.value.find(s=>s.id===result.id);if(action==='dataset')beginDataset(row);else emit('ai',{appId:activeApp.value,sourceId:result.id})})"""
+assert old in s;s=s.replace(old,new)
+s=s.replace("const query=(row:any)=>attempt(async()=>{preview.value=", "const query=(row:any)=>attempt(async()=>{preview.value=")
+s=s.replace("flowInputFields=computed", "flowInputFields=computed")
+s=s.replace("const props=","const props=",1)
+s=s.replace("apps.value=(await request.get({url:'/work/workspace/bootstrap'})).apps;selectedApp.value=apps.value[0]?.id||''", "if(!props.appId){apps.value=(await request.get({url:'/work/workspace/bootstrap'})).apps.filter((a:any)=>a.canRead);selectedApp.value=apps.value[0]?.id||''}")
+s=s.replace("await load();timer=setInterval", "await load();if(props.initialRunId)await openRun(props.initialRunId);if(props.initialDatasetId){const d=datasets.value.find(v=>v.id===props.initialDatasetId);if(d)await query(d)}timer=setInterval")
+s=s.replace("onBeforeUnmount(()=>clearInterval(timer))", "watch(()=>props.initialRunId,v=>{if(v)openRun(v)});watch(()=>props.initialDatasetId,v=>{const d=datasets.value.find(i=>i.id===v);if(d)query(d)});onBeforeUnmount(()=>clearInterval(timer))")
+s=s.replace("emit('ai',{appId:activeApp,checkId:runDetail.result.check?.id})", "continueAi(runDetail)")
+s=s.replace("emit('report',{appId:activeApp,checkId:runDetail.result.check?.id})", "continueReport(runDetail)")
+s=s.replace("emit('ai',{appId:activeApp,checkId:review.result.check?.id})", "continueAi(review)")
+s=s.replace("const flowInputFields=", "const continueAi=(r:any)=>{runOpen.value=false;review.value=undefined;emit('ai',{appId:activeApp.value,checkId:r.result.check?.id,aiRunId:r.result.ai?.id})}\nconst continueReport=(r:any)=>{runOpen.value=false;emit('report',{appId:activeApp.value,checkId:r.result.check?.id,reportId:r.result.report?.id})}\nconst flowInputFields=")
+dialog='''<el-dialog v-model="picking" title="选择要办理的业务记录" width="1000px"><p class="hint">{{pickFlow?.name}} · 选择记录后继续办理，无需复制内部编号。</p><el-input v-model="pickSearch" placeholder="搜索姓名、单号或业务内容" @change="pickPage=1;loadPick()"/><el-table :data="pickRows" highlight-current-row @current-change="(r:any)=>picked=r" max-height="430"><el-table-column v-for="c in pickColumns" :key="c.key" :label="c.label" :prop="c.key" min-width="130"/><el-table-column width="90" label="选择"><template #default="{row}">{{picked?._key===row._key?'已选择':'点击选择'}}</template></el-table-column></el-table><el-pagination v-model:current-page="pickPage" :total="pickTotal" :page-size="20" layout="total, prev, pager, next" @current-change="loadPick"/><template #footer><el-button @click="picking=false">取消</el-button><el-button type="primary" :loading="busy" :disabled="!picked" @click="runPicked">开始办理</el-button></template></el-dialog>'''
+s=s.replace('</section></template>\n<script setup',dialog+'</section></template>\n<script setup')
+s+='\n<style scoped>.section-title{display:flex;gap:20px;align-items:center}.section-title span{font-size:13px;color:#819087}.entity-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin:20px 0 30px}.entity-cards article{padding:22px;border:1px solid #dce8df;border-radius:12px;background:#f8fbf9}.entity-cards p{font-size:12px;color:#7c8d82}.statistics-area{margin-top:30px;border-top:1px solid #e2ebe4;padding-top:20px}.el-pagination{margin-top:16px}</style>\n'
+p.write_text(s,'utf8');print('Composition actions share app context; record picker replaces raw IDs')

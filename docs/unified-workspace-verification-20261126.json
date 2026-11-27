@@ -1,0 +1,164 @@
+{
+  "date": "2026-11-26T09:31:11.577208+08:00",
+  "release": "2026.11.26.4",
+  "unitTests": 18,
+  "frontendTypecheck": "passed",
+  "frontendBuild": "vite --mode work",
+  "editions": {
+    "platform": {
+      "api": {
+        "checks": [
+          "Local table registration reuses the same source",
+          "Record picker searches authorized business records",
+          "Record picker returns Chinese field labels",
+          "Invalid picker pagination rejected",
+          "Dataset shares the exact local business source",
+          "Employee cannot register data connections",
+          "Data manager cannot register data connections",
+          "Design-only grant cannot read source rows",
+          "Employee runtime does not expose development source APIs",
+          "Employee runtime retains owner scope",
+          "Data manager sees the authorized data scope",
+          "No access to another business through source picker",
+          "Workspace exposes explicit independent capabilities",
+          "Unified inbox includes native business, forms and flows",
+          "Historical AI result retains its original business and check",
+          "Source picker enforces own-record filtering",
+          "Source picker reflects explicit all-record grant",
+          "Revocation blocks a bookmarked source picker"
+        ]
+      },
+      "browser": {
+        "origin": "http://36.133.103.113:39490",
+        "tenant": 1,
+        "checks": [
+          "All three AI assistants run inline without reset or redirect",
+          "Business-centered overview loads published workflow progress",
+          "Source to check retains selected business data",
+          "Source to AI retains context and draft across sections",
+          "Statistics to report carries selected dataset",
+          "Workflow picker selects readable records without copying IDs",
+          "Flow history opens the exact saved AI result",
+          "Collection designer stays in Work with existing login",
+          "Publishing permissions open in current business without center redirect",
+          "Browser back restores the selected business",
+          "图表与仪表盘 opens embedded with current login",
+          "数据库 opens embedded with current login",
+          "No uncaught browser errors"
+        ],
+        "errors": []
+      },
+      "inbox": {
+        "checks": [
+          "workspace uses shared Chinese review with real BPM and applicant result",
+          "portal uses shared Chinese review with real BPM and applicant result"
+        ],
+        "errors": [],
+        "ids": [
+          "8e20a2fa-b20b-417b-b5db-3ac7c267d463",
+          "a70922b4-5e6d-4cc3-a19f-bdf9b1c54af1"
+        ]
+      },
+      "roles": {
+        "checks": [
+          "employee UI with real authorization",
+          "designer UI with real authorization",
+          "data UI with real authorization"
+        ]
+      }
+    },
+    "standalone": {
+      "api": {
+        "checks": [
+          "Local table registration reuses the same source",
+          "Record picker searches authorized business records",
+          "Record picker returns Chinese field labels",
+          "Invalid picker pagination rejected",
+          "Dataset shares the exact local business source",
+          "Employee cannot register data connections",
+          "Data manager cannot register data connections",
+          "Design-only grant cannot read source rows",
+          "Employee runtime does not expose development source APIs",
+          "Employee runtime retains owner scope",
+          "Data manager sees the authorized data scope",
+          "No access to another business through source picker",
+          "Workspace exposes explicit independent capabilities",
+          "Unified inbox includes native business, forms and flows",
+          "Historical AI result retains its original business and check",
+          "Source picker enforces own-record filtering",
+          "Source picker reflects explicit all-record grant",
+          "Revocation blocks a bookmarked source picker"
+        ]
+      },
+      "browser": {
+        "origin": "http://localhost:8196",
+        "tenant": 10001,
+        "checks": [
+          "All three AI assistants run inline without reset or redirect",
+          "Business-centered overview loads published workflow progress",
+          "Source to check retains selected business data",
+          "Source to AI retains context and draft across sections",
+          "Statistics to report carries selected dataset",
+          "Workflow picker selects readable records without copying IDs",
+          "Flow history opens the exact saved AI result",
+          "Collection designer stays in Work with existing login",
+          "Publishing permissions open in current business without center redirect",
+          "Browser back restores the selected business",
+          "图表与仪表盘 opens embedded with current login",
+          "数据库 opens embedded with current login",
+          "No uncaught browser errors"
+        ],
+        "errors": []
+      },
+      "inbox": {
+        "checks": [
+          "workspace uses shared Chinese review with real BPM and applicant result",
+          "portal uses shared Chinese review with real BPM and applicant result"
+        ],
+        "errors": [],
+        "ids": [
+          "d2b08bf0-5d2f-4005-b770-2c6ca76cff1c",
+          "117eb824-9495-4864-bc04-7ca809def5ba"
+        ]
+      },
+      "roles": {
+        "checks": [
+          "employee UI with real authorization",
+          "designer UI with real authorization",
+          "data UI with real authorization"
+        ]
+      }
+    }
+  },
+  "platformAiDraft": {
+    "checks": [
+      "Deep link selects requested AI assistant",
+      "Customer context runs through authorized CRM connector",
+      "Draft remains editable and confirmation requires contact time",
+      "Cancelling draft does not create a CRM followup"
+    ],
+    "errors": [],
+    "runId": "544e833c-9cd0-4809-bbf2-e0000dca855c"
+  },
+  "platformWorkflow": {
+    "checks": [
+      "Readable picker starts the selected real workflow record",
+      "Unified inbox shows concrete P3 to P4 update plan",
+      "Native rejection stops subsequent business update"
+    ],
+    "errors": [],
+    "runId": "ff601c16-9788-40d7-b2cb-a536c5b070b2"
+  },
+  "artifacts": {
+    "jar": "143dc35df125c93b3dae38f23e14efe3e55e9ea3a4ce3b9cf722189df51ab7b6",
+    "frontendIndex": "3abc1c727a92b7b79a8ce493ff271815b2ffee954072b605f60ebe6005dd6768",
+    "manifest": "ab04968abfdd1ebe8951ae90ff8c3c15933278d8f41f58e5fd75d25f1053372a"
+  },
+  "health": "Both edition API and gateway containers healthy",
+  "limits": [
+    "Advanced AI visual authoring uses a dedicated SSO window",
+    "BI/database/form native editors retain their specialist interfaces",
+    "Lightweight source/check/dataset operations keep the existing 2000-row limit",
+    "BI receives business rows about every 30 seconds and newly published datasets about every 60 seconds"
+  ]
+}

@@ -1,0 +1,111 @@
+name: work-appliance
+services:
+  project-db:
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${WORK_PROJECT_DB_ROOT:?Run prepare-appliance.py}
+      TZ: Asia/Shanghai
+    volumes:
+      - project-data:/var/lib/mysql
+      - ../.runtime/appliance/init.sql:/docker-entrypoint-initdb.d/01-projects.sql:ro
+    networks: [appliance]
+    mem_limit: 2g
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysqladmin ping -h 127.0.0.1 -uroot --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 40
+  cloudbeaver:
+    build:
+      context: ..
+      dockerfile: deploy/appliance/cloudbeaver.Dockerfile
+    image: work-appliance-database:26.2.5
+    restart: unless-stopped
+    environment:
+      CLOUDBEAVER_ROOT_URI: /workspace/database/
+      CLOUDBEAVER_SERVICE_URI: /api/
+      CLOUDBEAVER_CORE_LOCALIZATION: zh
+      CB_SERVER_NAME: Work 项目数据库
+      CB_ADMIN_NAME: ${WORK_CB_ADMIN}
+      CB_ADMIN_PASSWORD: ${WORK_CB_PASSWORD}
+    volumes:
+      - cloudbeaver-data:/opt/cloudbeaver/workspace
+      - ../.runtime/appliance/cloudbeaver.conf:/opt/cloudbeaver/conf/cloudbeaver.conf:ro
+      - ../.runtime/appliance/connections.json:/opt/cloudbeaver/conf/initial-data-sources.conf:ro
+    networks: [appliance]
+    mem_limit: 2g
+    healthcheck:
+      test: [CMD-SHELL, 'bash -c "echo > /dev/tcp/127.0.0.1/8978"']
+      interval: 15s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+  superset-init:
+    build:
+      context: ..
+      dockerfile: deploy/appliance/superset.Dockerfile
+    image: work-appliance-superset:6.1.0
+    environment: &bi-env
+      WORK_BI_SECRET: ${WORK_BI_SECRET}
+      WORK_BI_DB_PASSWORD: ${WORK_BI_DB_PASSWORD}
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      SUPERSET_APP_ROOT: /workspace/bi
+      WORK_PROJECT_DB_READ: ${WORK_PROJECT_DB_READ}
+    command: [/bin/sh, -c, 'superset db upgrade && superset init']
+    networks: [appliance]
+    depends_on:
+      project-db: {condition: service_healthy}
+  superset:
+    image: work-appliance-superset:6.1.0
+    restart: unless-stopped
+    environment: *bi-env
+    command: [/app/.venv/bin/gunicorn, --bind, '0.0.0.0:8088', --workers, '2', --threads, '4', --timeout, '120', 'superset.app:create_app()']
+    networks: [appliance]
+    mem_limit: 4g
+    depends_on:
+      superset-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD-SHELL, 'curl -fsS http://localhost:8088/workspace/bi/health >/dev/null']
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+  data-sync:
+    image: work-appliance-superset:6.1.0
+    restart: unless-stopped
+    command: [/app/.venv/bin/python, /work/sync_data.py]
+    environment:
+      WORK_EXPORT_DB_PASSWORD: ${WORK_EXPORT_DB_PASSWORD}
+      WORK_PROJECT_DB_DEV: ${WORK_PROJECT_DB_DEV}
+      WORK_SOURCE_DB: ${WORK_SOURCE_DB:-work_workbench}
+    volumes:
+      - ./appliance:/work:ro
+    networks: [appliance, source]
+    mem_limit: 512m
+    healthcheck:
+      disable: true
+    depends_on:
+      project-db: {condition: service_healthy}
+  bi-publisher:
+    image: work-appliance-superset:6.1.0
+    restart: unless-stopped
+    command: [/app/.venv/bin/python, /work/configuration/reconcile_bi.py]
+    environment: *bi-env
+    volumes:
+      - ./appliance:/work/configuration:ro
+    networks: [appliance]
+    mem_limit: 768m
+    healthcheck:
+      disable: true
+    depends_on:
+      superset-init: {condition: service_completed_successfully}
+networks:
+  appliance:
+    name: work-appliance
+  source:
+    external: true
+    name: work-appliance-source
+volumes:
+  project-data:
+  cloudbeaver-data:

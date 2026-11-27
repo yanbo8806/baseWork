@@ -1,0 +1,60 @@
+services:
+  ocr-inference:
+    image: ollama/ollama@sha256:b2f0122c476bc9fe7ce679d8bb4bd555351e25e2554eefb156f61cb0a89cf429
+    restart: unless-stopped
+    environment:
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_MODELS: /models
+      OLLAMA_NUM_PARALLEL: 1
+      OLLAMA_MAX_LOADED_MODELS: 1
+      OLLAMA_CONTEXT_LENGTH: 8192
+      OLLAMA_KEEP_ALIVE: 10m
+      CUDA_VISIBLE_DEVICES: '-1'
+    volumes:
+      - ../.runtime/ocr/models:/models
+    mem_limit: 8g
+    cpus: 12
+    healthcheck:
+      test: [CMD, /bin/ollama, list]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+  ocr-worker:
+    build:
+      context: ..
+      dockerfile: deploy/ocr/Dockerfile
+    image: work-xiaomi-ocr:0.1.0
+    restart: unless-stopped
+    network_mode: service:ocr-inference
+    depends_on:
+      ocr-inference:
+        condition: service_healthy
+    environment:
+      WORK_OCR_TOKEN: ${WORK_OCR_TOKEN}
+      XIAOMI_OCR_BACKEND: ollama
+      XIAOMI_OCR_LOCAL_URL: http://127.0.0.1:11434/v1
+      XIAOMI_OCR_MODEL: longwayxu/xiaomi-ocr-0:bf16
+      XIAOMI_OCR_REPO: /opt/xiaomi-ocr
+      XIAOMI_OCR_MAX_TOKENS: 3072
+      XIAOMI_OCR_CONCURRENCY: 1
+      XIAOMI_OCR_LAYOUT_DEVICE: cpu
+      XIAOMI_OCR_LAYOUT_MODEL_DIR: /cache/PP-DocLayoutV3
+      PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: 'True'
+      OMP_NUM_THREADS: 4
+      MKL_NUM_THREADS: 4
+    volumes:
+      - ../.runtime/ocr/state:/state
+      - ../.runtime/ocr/cache:/cache
+    mem_limit: 6g
+    cpus: 6
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, /opt/ocr-venv/bin/python, -c, "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8012/health',timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+  api:
+    environment:
+      WORK_OCR_TOKEN: ${WORK_OCR_TOKEN}
+      WORK_OCR_URL: http://ocr-inference:8012

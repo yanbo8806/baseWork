@@ -1,0 +1,30 @@
+const {chromium}=require('../.runtime/qa/node_modules/playwright-core')
+const fs=require('fs'),assert=require('assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({channel:'msedge',headless:true}),page=await browser.newPage({viewport:{width:1500,height:1040}}),errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ try{
+  await page.goto('http://localhost:8080/t/1/login')
+  await page.locator('input[type=password]:visible').fill(JSON.parse(fs.readFileSync('.runtime/demo-accounts.json')).admin.password)
+  await page.getByRole('button',{name:'登录',exact:true}).click()
+  await page.getByText('已审核订单金额',{exact:true}).waitFor({timeout:35000})
+  await page.goto('http://localhost:8080/t/1/ai1/research')
+  const create=page.waitForResponse(r=>r.url().endsWith('/work/harness/tasks')&&r.request().method()==='POST')
+  await page.locator('.scenario-card').filter({hasText:'会议出发时间算错'}).getByRole('button',{name:'开始真实演示',exact:true}).click()
+  const submitted=await (await create).json();assert.equal(submitted.code,0)
+  const taskId=submitted.data.id
+  await page.getByText('5 项失败',{exact:true}).waitFor({timeout:30000})
+  console.log('PASS page submitted new task and displayed real failing baseline',taskId)
+  await page.getByText('6 / 6 通过',{exact:true}).waitFor({timeout:300000})
+  await page.getByRole('button',{name:'确认验收通过',exact:true}).waitFor()
+  assert.ok((await page.locator('.timeline').innerText()).includes('调用'))
+  console.log('PASS page refreshed to real Harness completion and independent verification')
+  await page.getByRole('tab',{name:'代码修改',exact:true}).click()
+  assert.ok((await page.locator('.diff').innerText()).includes('departureTime'))
+  await page.locator('.detail-heading').scrollIntoViewIfNeeded()
+  await page.screenshot({path:'.runtime/harness-live-result.png',fullPage:true})
+  assert.equal(errors.length,0)
+  fs.writeFileSync('.runtime/harness-live-ui.json',JSON.stringify({taskId,status:'review',realStart:true,testsPassed:6,errors},null,2))
+  console.log('PASS live demo result retained for user review')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e.stack);process.exit(1)})

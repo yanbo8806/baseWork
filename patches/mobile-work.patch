@@ -16,7 +16,7 @@ index 0000000..52dc3e7
 +process.exit(result.status ?? 1)
 diff --git a/tsconfig.work.json b/tsconfig.work.json
 new file mode 100644
-index 0000000..a33fc1f
+index 0000000..34cfbfd
 --- /dev/null
 +++ b/tsconfig.work.json
 @@ -0,0 +1,8 @@
@@ -26,8 +26,17 @@ index 0000000..a33fc1f
 +    "lib": ["ES2022", "DOM"], "resolveJsonModule": true, "allowSyntheticDefaultImports": true,
 +    "skipLibCheck": true, "noImplicitAny": false, "types": ["@dcloudio/types", "vite/client"]
 +  },
-+  "include": ["work-src/**/*.ts", "work-src/**/*.vue"]
++  "include": ["work-src/**/*.ts", "work-src/**/*.vue", "work-bootstrap.ts"]
 +}
+diff --git a/work-bootstrap.ts b/work-bootstrap.ts
+new file mode 100644
+index 0000000..e108d50
+--- /dev/null
++++ b/work-bootstrap.ts
+@@ -0,0 +1,3 @@
++import { initializeTenantSession, showTenantEntryError } from './work-src/tenant-session'
++
++initializeTenantSession().then(() => import('./work-src/main')).catch(showTenantEntryError)
 diff --git a/work-brand-plugin.ts b/work-brand-plugin.ts
 new file mode 100644
 index 0000000..4ed3c2c
@@ -984,7 +993,7 @@ index 0000000..b7c268d
 \ No newline at end of file
 diff --git a/work-index.html b/work-index.html
 new file mode 100644
-index 0000000..5b05b9e
+index 0000000..6835bb8
 --- /dev/null
 +++ b/work-index.html
 @@ -0,0 +1,10 @@
@@ -996,7 +1005,7 @@ index 0000000..5b05b9e
 +  <link rel="icon" href="/branding/assets/work-logo.svg" />
 +  <title>Work工作台 · 移动工作台</title>
 +</head>
-+<body><div id="app"></div><script type="module" src="/work-src/main.ts"></script></body>
++<body><div id="app"></div><script type="module" src="/work-bootstrap.ts"></script></body>
 +</html>
 diff --git a/work-src/App.vue b/work-src/App.vue
 new file mode 100644
@@ -1130,19 +1139,20 @@ index 0000000..36d9847
 +}
 diff --git a/work-src/pages/index/index.vue b/work-src/pages/index/index.vue
 new file mode 100644
-index 0000000..c4cf4e1
+index 0000000..45cddcd
 --- /dev/null
 +++ b/work-src/pages/index/index.vue
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,80 @@
 +<template>
 + <view class="mobile-app" :style="{'--primary':brand.primaryColor}">
 +  <view v-if="!session.accessToken" class="login">
 +   <image class="login-logo" :src="brand.logoUrl" mode="aspectFit"/><text class="login-name">{{brand.name}}</text><text class="muted">{{brand.tagline}}</text>
 +   <view class="login-card"><text class="heading">{{text('登录移动工作台')}}</text>
-+    <text class="label">企业名称</text><input v-model="tenant" placeholder="请输入企业名称" aria-label="企业名称"/>
++    <text class="label">企业名称</text><input v-model="tenant" placeholder="请输入企业名称" aria-label="企业名称" @blur="previewTenantBrand(tenant)"/>
++    <button v-if="tenant.trim() !== tenantSession.current.name" @click="openTenantEntry">进入此企业</button>
 +    <text class="label">账号</text><input v-model="username" placeholder="请输入账号" aria-label="账号"/>
 +    <text class="label">密码</text><input v-model="password" password placeholder="请输入密码" aria-label="密码" @confirm="signIn"/>
-+    <button class="primary" :disabled="busy" @click="signIn">{{busy?'登录中…':'登录'}}</button>
++    <button class="primary" :disabled="busy || tenant.trim() !== tenantSession.current.name" @click="signIn">{{busy?'登录中…':'登录'}}</button>
 +   </view><text class="muted small">独立 H5 · 与 PC 共享企业业务数据</text>
 +  </view>
 +  <template v-else>
@@ -1179,8 +1189,9 @@ index 0000000..c4cf4e1
 +import WorkIcon from '../../components/WorkIcon.vue'
 +import NativeAgents from '../../components/NativeAgents.vue'
 +import NativeDevices from '../../components/NativeDevices.vue'
-+import {brand,text,session,api,login,clearSession,loadBrand,money,date,allowed} from '../../work'
-+const tenant=ref('Work演示企业'),username=ref('admin'),password=ref(''),busy=ref(false),notice=ref(''),tab=ref('home')
++import {tenantSession} from '../../tenant-session'
++import {brand,text,session,api,login,clearSession,loadBrand,previewTenantBrand,money,date,allowed} from '../../work'
++const tenant=ref(tenantSession.current.name),username=ref(tenantSession.current.id===1?'admin':''),password=ref(''),busy=ref(false),notice=ref(''),tab=ref('home')
 +const aiMode=ref('experts')
 +const summary=ref<any>(),customers=ref<any[]>([]),customerTotal=ref(0),search=ref(''),page=ref(1),customer=ref<any>(),showVisit=ref(false),visitContent=ref('')
 +const tomorrow=new Date(Date.now()+86400000);const visitDate=ref(`${tomorrow.getFullYear()}-${String(tomorrow.getMonth()+1).padStart(2,'0')}-${String(tomorrow.getDate()).padStart(2,'0')}`)
@@ -1191,8 +1202,9 @@ index 0000000..c4cf4e1
 +let noticeTimer:ReturnType<typeof setTimeout>,timer:ReturnType<typeof setInterval>
 +function toast(message:string){notice.value=message;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.value='',4500)}
 +async function run(action:()=>Promise<void>){try{await action()}catch(e){toast((e as Error).message)}}
++async function openTenantEntry(){await run(async()=>{const id=await tenantSession.resolveName(tenant.value);location.assign(tenantSession.loginUrl(id))})}
 +async function signIn(){if(!password.value||!tenant.value||!username.value){toast('请填写企业、账号和密码');return}busy.value=true;await run(async()=>{await login(tenant.value,username.value,password.value);password.value='';await refresh()});busy.value=false}
-+async function logout(){await run(async()=>{await api('/system/auth/logout',{},'POST')});clearSession();customer.value=null;report.value=null;tab.value='home'}
++async function logout(){await run(async()=>{await api('/system/auth/logout',{},'POST')});clearSession();await previewTenantBrand(tenant.value);customer.value=null;report.value=null;tab.value='home'}
 +async function refresh(){if(!session.accessToken)return;if(tab.value==='home')summary.value=await api('/work/mobile/summary');if(tab.value==='customers'&&!customer.value)await loadCustomers();if(tab.value==='ai')reports.value=await api('/work/ai/reports')}
 +async function switchTab(value:string){tab.value=value;if(value==='customers')customer.value=null;await run(refresh)}
 +async function loadCustomers(){page.value=1;const r=await api('/work/mobile/customers?search='+encodeURIComponent(search.value));customers.value=r.list;customerTotal.value=r.total}
@@ -1211,28 +1223,84 @@ index 0000000..c4cf4e1
 +<style scoped>
 +.mobile-app{max-width:680px;margin:auto;min-height:100vh;background:#f4f7fb;padding-bottom:85px}.login{min-height:100vh;padding:60px 26px 25px;display:flex;align-items:center;flex-direction:column;gap:16px}.login-logo{width:64px;height:64px}.login-name{font-size:25px;font-weight:700}.login-card{background:white;border-radius:16px;padding:24px;width:100%;margin:18px 0;display:flex;flex-direction:column;gap:10px}.heading{font-size:20px;font-weight:650;display:block;margin-bottom:8px}.label{font-size:13px;margin-top:8px;display:block}.login-card input{height:44px;border:1px solid #dbe2ed;border-radius:7px;padding:0 12px;font-size:15px}.primary{background:var(--primary);color:white;border-radius:8px;font-size:15px;padding:0 18px;line-height:45px;min-height:45px;margin-top:14px;width:100%}.primary[disabled]{opacity:.6}.muted{color:#758398;font-size:14px;display:block;line-height:1.7}.small{font-size:12px}.topbar{height:64px;position:sticky;top:0;z-index:9;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #e6eaf0}.brand{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:650}.brand image{width:32px;height:32px}.text-button{background:none;border:0;line-height:32px;font-size:13px;padding:0 5px;color:#617086}.content{padding:20px 16px}.hero{border-radius:14px;color:white;padding:24px;display:flex;flex-direction:column;gap:10px}.hero-title{font-size:24px;font-weight:650}.metrics{display:flex;background:#fff;border-radius:12px;padding:18px 8px;gap:6px;margin:16px 0}.metrics>view{flex:1;min-width:0;text-align:center;font-size:21px;font-weight:650;display:flex;flex-direction:column;gap:8px}.metrics .muted{font-size:12px;font-weight:400}.section-title{font-size:17px;font-weight:650;display:block;margin:15px 0}.tile-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tile-grid button{background:white;padding:20px 12px;border-radius:12px;line-height:1.7;font-size:15px;display:flex;align-items:center;gap:10px}.tile-icon{font-size:25px;color:var(--primary)}.card{background:white;border-radius:12px;padding:18px;margin:12px 0;display:flex;flex-direction:column;gap:9px;overflow-wrap:anywhere}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.customer-row{flex-direction:row;align-items:center;justify-content:space-between}.customer-row>view{min-width:0}.item-title{font-size:15px;font-weight:550}.search{display:flex;background:white;border:1px solid #e4e9f0;border-radius:8px;overflow:hidden;margin:10px 0}.search input{flex:1;width:0;padding:8px 12px;height:44px}.search button{background:var(--primary);color:white;font-size:13px;line-height:44px;padding:0 14px;border-radius:0}.back{background:transparent;color:var(--primary);font-size:14px;text-align:left;line-height:30px;padding:0}.badge{font-size:11px;border-radius:5px;background:#e7f5ef;color:#16835a;padding:3px 8px;white-space:nowrap}.badge.danger{color:#be3a3a;background:#fde8e8}.amount{font-size:23px;font-weight:650}.record{font-size:14px;line-height:1.8;white-space:pre-wrap}.fact{background:#eef4ff;padding:12px;color:#567197;font-size:12px;border-radius:6px}.segmented{display:flex;background:#f1f4f9;border-radius:7px;padding:4px;gap:5px;margin:12px 0}.segmented button{flex:1;font-size:13px;line-height:32px;border:0;background:transparent;padding:0 5px}.segmented button.active{color:var(--primary);background:white;border-radius:5px}.card textarea,.visit-panel textarea{width:100%;height:125px;background:#f7f9fc;padding:12px;border-radius:8px;font-size:14px}.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:680px;background:white;display:flex;padding:8px 4px max(12px,env(safe-area-inset-bottom));z-index:10;border-top:1px solid #e3e9f1}.bottom-nav button{flex:1;background:transparent;font-size:11px;color:#8490a2;display:flex;flex-direction:column;align-items:center;line-height:1.8;padding:0}.bottom-nav button text:first-child{font-size:24px}.bottom-nav button.selected{color:var(--primary)}.empty{text-align:center;padding:40px 0;color:#8490a2}.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:100px;z-index:40;background:#132238e8;color:white;padding:12px 20px;border-radius:8px;max-width:88%;font-size:14px;text-align:center}.overlay{position:fixed;inset:0;background:#0006;z-index:30;display:flex;align-items:flex-end;justify-content:center}.visit-panel{background:white;border-radius:18px 18px 0 0;padding:24px 20px 35px;width:100%;max-width:680px;display:flex;flex-direction:column;gap:12px}.date-input{background:#f7f9fc;padding:12px;border-radius:7px}.error{color:#c14343}.ai-answer{user-select:text}
 +</style>
+diff --git a/work-src/tenant-session.ts b/work-src/tenant-session.ts
+new file mode 100644
+index 0000000..3621234
+--- /dev/null
++++ b/work-src/tenant-session.ts
+@@ -0,0 +1,25 @@
++import { TenantSession, showTenantEntryError } from '../../../extensions/tenant-session/index'
++
++export const tenantSession = new TenantSession('h5', '/admin-api')
++export { showTenantEntryError }
++
++export async function initializeTenantSession() {
++  const entry = await tenantSession.initialize()
++  const storage = tenantSession.storage(localStorage)
++  if (storage.getItem('legacy-import-checked')) return
++  storage.setItem('legacy-import-checked', '1')
++  if (storage.getItem('session')) return
++  try {
++    const legacy = JSON.parse(localStorage.getItem('work-h5-session') || '{}')
++    if (!legacy.accessToken || Number(legacy.tenantId) !== entry.id) return
++    const response = await fetch('/admin-api/system/auth/get-permission-info', {
++      headers: { Authorization: 'Bearer ' + legacy.accessToken, 'tenant-id': String(entry.id) },
++      cache: 'no-store', signal: AbortSignal.timeout(8000)
++    })
++    const result = await response.json()
++    if (result.code !== 0 || !result.data?.user?.id) return
++    storage.setItem('session', JSON.stringify({ tenantId: entry.id, tenantName: entry.name,
++      accessToken: legacy.accessToken, refreshToken: legacy.refreshToken,
++      userId: result.data.user.id, nickname: result.data.user.nickname, permissions: result.data.permissions }))
++  } catch { /* No other tenant session is imported or used as a fallback. */ }
++}
 diff --git a/work-src/work.ts b/work-src/work.ts
 new file mode 100644
-index 0000000..9ecc04a
+index 0000000..d217c69
 --- /dev/null
 +++ b/work-src/work.ts
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,61 @@
 +import { reactive } from 'vue'
-+export interface Brand { name:string; company:string; logoUrl:string; faviconUrl:string; primaryColor:string; menuBackgroundColor:string; tagline:string; copyright:string; titles:Record<string,string>; icons:Record<string,string>; revision:number }
++import { tenantSession } from './tenant-session'
++export interface Brand { name:string; company:string; logoUrl:string; faviconUrl:string; primaryColor:string; menuBackgroundColor:string; tagline:string; copyright:string; titles:Record<string,string>; icons:Record<string,string>; revision:number; tenantId?:number; tenantName?:string }
 +export const brand=reactive<Brand>({name:'Work工作台',company:'Work工作台',logoUrl:'/branding/assets/work-logo.svg',faviconUrl:'/branding/assets/work-logo.svg',primaryColor:'#2563eb',menuBackgroundColor:'#132238',tagline:'连接业务，协同每一天',copyright:'Work工作台',titles:{},icons:{},revision:0})
 +export const text=(s:string)=>brand.titles[s] || s
-+function cachedSession(){try{return JSON.parse(localStorage.getItem('work-h5-session')||'{}')}catch{return {}}}
++const tenantStorage=tenantSession.storage(localStorage)
++function cachedSession(){try{const value=JSON.parse(tenantStorage.getItem('session')||'{}');return Number(value.tenantId)===tenantSession.current.id?value:{}}catch{return {}}}
 +export const session=reactive(cachedSession())
-+export const saveSession=(value:Record<string,unknown>)=>{Object.assign(session,value);localStorage.setItem('work-h5-session',JSON.stringify(session))}
-+export function clearSession(){for(const key of Object.keys(session))delete session[key];localStorage.removeItem('work-h5-session')}
++export const saveSession=(value:Record<string,unknown>)=>{
++  if(value.tenantId&&Number(value.tenantId)!==tenantSession.current.id)throw Error('企业登录信息不匹配')
++  Object.assign(session,value,{tenantId:tenantSession.current.id,tenantName:tenantSession.current.name});tenantStorage.setItem('session',JSON.stringify(session))
++}
++export function clearSession(){for(const key of Object.keys(session))delete session[key];tenantStorage.removeItem('session')}
++let brandSequence=0, brandContext=''
++export function previewTenantBrand(_name?:string){return loadBrand()}
++window.addEventListener('storage',event=>{
++  if(event.storageArea!==localStorage||event.key!==null&&event.key!==tenantSession.prefix+'session')return
++  const next=cachedSession()
++  if(Boolean(next.accessToken)!==Boolean(session.accessToken)||next.userId!==session.userId||next.nickname!==session.nickname)location.reload()
++  else if(next.accessToken)Object.assign(session,next)
++})
 +export async function loadBrand(){
-+  try { const r=await fetch('/branding/current.json',{cache:'no-store'});if(!r.ok)return;Object.assign(brand,await r.json());document.title=brand.name+' · 移动工作台';
++  const sequence=++brandSequence
++  const key=String(tenantSession.current.id)
++  try {
++    const headers:Record<string,string>={}
++    if(session.accessToken){headers.Authorization='Bearer '+session.accessToken;headers['tenant-id']=String(session.tenantId)}
++    const query=new URLSearchParams({tenantId:String(tenantSession.current.id)})
++    const r=await fetch('/admin-api/work/brand/'+(session.accessToken?'current':'public?'+query),{headers,cache:'no-store'})
++    const body=await r.json()
++    if(!r.ok||body.code!==0)throw Error('品牌读取失败')
++    if(sequence!==brandSequence)return
++    Object.assign(brand,body.data);brandContext=key;document.title=brand.name+' · 移动工作台'
 +    let icon=document.querySelector<HTMLLinkElement>('link[rel="icon"]');if(!icon){icon=document.createElement('link');icon.rel='icon';document.head.append(icon)}icon.href=brand.faviconUrl||brand.logoUrl
-+  } catch { /* Retain the last successful brand while offline. */ }
++  } catch {
++    if(sequence===brandSequence&&brandContext!==key)Object.assign(brand,{name:'Work工作台',company:'Work工作台',logoUrl:'/branding/assets/work-logo.svg',faviconUrl:'/branding/assets/work-logo.svg',primaryColor:'#2563eb',titles:{},icons:{},tenantName:''})
++  }
 +}
 +let refreshing:Promise<void>|undefined
 +export async function api<T=any>(path:string,data?:unknown,method?:string,retry=true):Promise<T>{
-+ const headers:Record<string,string>={'Content-Type':'application/json','tenant-id':String(session.tenantId||1)}
++ const headers:Record<string,string>={'Content-Type':'application/json','tenant-id':String(tenantSession.current.id)}
 + if(session.accessToken)headers.Authorization='Bearer '+session.accessToken
 + const r=await fetch('/admin-api'+path,{headers,method:method||(data===undefined?'GET':'POST'),body:data===undefined?undefined:JSON.stringify(data)})
 + const result=await r.json()
@@ -1244,9 +1312,11 @@ index 0000000..9ecc04a
 + return result.data as T
 +}
 +export async function login(tenant:string,username:string,password:string){
-+ const r=await fetch('/admin-api/system/tenant/get-id-by-name?name='+encodeURIComponent(tenant));const t=await r.json();if(t.code!==0||!t.data)throw Error('企业名称不存在')
-+ clearSession();saveSession({tenantId:t.data});const s=await api('/system/auth/login',{username,password});saveSession(s)
++ const id=await tenantSession.resolveName(tenant)
++ if(id!==tenantSession.current.id){location.assign(tenantSession.loginUrl(id));throw Error('请在所选企业入口登录')}
++ clearSession();const s=await api('/system/auth/login',{username,password});saveSession(s)
 + try{const info=await api('/system/auth/get-permission-info');saveSession({nickname:info.user.nickname,permissions:info.permissions})}catch(e){clearSession();throw e}
++ await loadBrand()
 +}
 +export const allowed=(p:string)=>session.permissions?.includes('*:*:*')||session.permissions?.includes(p)
 +export const money=(v:number)=>Number(v||0).toLocaleString('zh-CN',{maximumFractionDigits:2})

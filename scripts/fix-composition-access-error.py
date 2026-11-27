@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('app/yudao/yudao-server/src/main/java/cn/iocoder/yudao/server/work/appliance/WorkExecutionIdentity.java');t=p.read_text('utf8');t=t.replace('work){return TenantUtils.execute','work){try{return TenantUtils.execute');t=t.replace('SecurityContextHolder.setContext(before);}});}','SecurityContextHolder.setContext(before);}});}catch(RuntimeException error){if(error.getClass()==RuntimeException.class&&error.getCause() instanceof RuntimeException cause)throw cause;throw error;}}');p.write_text(t,'utf8')

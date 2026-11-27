@@ -1,0 +1,28 @@
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1];WEB=ROOT/'app/yudao-ui-admin-vue3/src/views/work/appliance'
+p=WEB/'BusinessChecks.vue';s=p.read_text('utf8').replace("import {ref,computed,onMounted}","import {ref,computed,onMounted,watch}").replace("appId?:string}>","appId?:string,initialSourceId?:string,initialRecordKey?:string,initialCheckId?:string}>")
+s=s.replace("canWrite.value=['OWNER','DESIGNER','EDITOR'].includes(model.role)","canWrite.value=!!model.canWrite")
+s=s.replace("leftSourceId:entities.value.left.startsWith", "leftRecordKey:props.initialRecordKey||'',leftSourceId:entities.value.left.startsWith")
+s=s.replace("apps.value=(await request.get({url:'/work/workspace/bootstrap'})).apps;selectedApp.value=apps.value[0]?.id||''", "if(!props.appId){apps.value=(await request.get({url:'/work/workspace/bootstrap'})).apps.filter((a:any)=>a.canRead);selectedApp.value=apps.value[0]?.id||''}")
+s=s.replace("await load()})\n</script>","await load();applySource();if(props.initialCheckId)await open(props.initialCheckId)})\nconst applySource=()=>{if(props.initialSourceId){entities.value.left='source:'+props.initialSourceId;const source=dataSources.value.find(s=>s.id===props.initialSourceId);const fields=source?.definition?.columns||[];keys.value.left=fields.find((f:any)=>['employee_no','id','code','name'].includes(f.key))?.key||fields[0]?.key||'id'}}\nwatch(()=>props.initialSourceId,applySource);watch(()=>props.initialCheckId,id=>{if(id)open(id)})\n</script>")
+p.write_text(s,'utf8')
+p=WEB/'ApplicationResearch.vue';s=p.read_text('utf8').replace('initialDatasetId?:string}>','initialDatasetId?:string,initialSourceId?:string,initialReportId?:string}>');s=s.replace("sourceIds=ref<string[]>([])","sourceIds=ref<string[]>(props.initialSourceId?[props.initialSourceId]:[])")
+s=s.replace('watch(()=>props.initialDatasetId',"watch(()=>props.initialSourceId,v=>{sourceIds.value=v?[v]:[]})\nwatch(()=>props.initialReportId,v=>{if(v)openReport(v)})\nwatch(()=>props.initialDatasetId")
+s=s.replace('onMounted(()=>{attempt(load);loadKnowledge();','onMounted(()=>{attempt(async()=>{await load();if(props.initialReportId)await openReport(props.initialReportId)});loadKnowledge();')
+p.write_text(s,'utf8')
+p=WEB/'BusinessApplication.vue';s=p.read_text('utf8')
+s=s.replace('defineEmits([\'close\'])','const emit=defineEmits([\'close\',\'refresh\'])')
+s=s.replace('defineProps<{appId:string}>()','defineProps<{appId:string,initialTab?:string,initialEntity?:string,initialContext?:any}>()')
+s=s.replace("import {ref,computed,onMounted,onBeforeUnmount}","import {ref,computed,onMounted,onBeforeUnmount,watch}")
+s=s.replace("import WorkspaceAi from './WorkspaceAi.vue'","import WorkspaceAi from './WorkspaceAi.vue'\nimport WorkspaceJourney from './WorkspaceJourney.vue'\nimport PortalPublish from './PortalPublish.vue'")
+a=s.index('   <el-tab-pane v-if="model.canRead" label="数据与联动"');b=s.index('  </el-tabs>',a)
+s=s[:a]+'''   <el-tab-pane v-if="model.canRead" label="业务办理" name="journey" lazy><WorkspaceJourney :app-id="appId" :initial-section="initialTab==='journey'?initialContext?.section:undefined" :initial-context="initialContext" @records="showRecords" @refresh="load"/></el-tab-pane>
+'''+s[b:]
+s=s.replace('<div class="application-title"><div><span>业务应用</span>','<div class="application-title"><div><span>当前业务</span>')
+s=s.replace("const router=useRouter();const distribution=async()=>{try{const entry=await request.post({url:'/work/portal/apps',data:{kind:'BUSINESS',resourceId:props.appId}});router.push({path:'/app-center',query:{tab:'manage',entry:entry.id}})}catch(e:any){ElMessage.error(e.message)}}", "const publishing=ref('');const distribution=async()=>{try{const entry=await request.post({url:'/work/portal/apps',data:{kind:'BUSINESS',resourceId:props.appId}});publishing.value=entry.id}catch(e:any){ElMessage.error(e.message)}}")
+s=s.replace('tab=ref(\'run\')','tab=ref(props.initialTab||\'run\')')
+s=s.replace('pageKey.value=runtime.value.pages[0]?.key;await reloadRows()',"pageKey.value=runtime.value.pages.find((p:any)=>p.entity===props.initialEntity)?.key||runtime.value.pages[0]?.key;await reloadRows()")
+s=s.replace("onMounted(()=>{load();", "const showRecords=(ctx:any)=>{tab.value='run';const p=runtime.value.pages.find((p:any)=>p.entity===ctx.entity);if(p)selectPage(p)}\nwatch(()=>props.initialTab,t=>{if(t)tab.value=t})\nwatch(()=>props.initialEntity,e=>{if(e)showRecords({entity:e})})\nonMounted(()=>{load();")
+s=s.replace(' </section>\n</template>',' <el-dialog :model-value="!!publishing" title="发布给团队" width="1100px" destroy-on-close @close="publishing=\'\'"><PortalPublish v-if="publishing" :id="publishing" @done="publishing=\'\';load();emit(\'refresh\')"/></el-dialog>\n </section>\n</template>')
+p.write_text(s,'utf8')
+print('Check, statistics, report and business page context is preserved across actions')

@@ -1,0 +1,9 @@
+title = "Work public source checks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Three named displacement sensor fields in demo screen schemas"
+regexTarget = "secret"
+regexes = ['''^displacement[123]$''']

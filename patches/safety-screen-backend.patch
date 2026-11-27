@@ -1,0 +1,2392 @@
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenAccess.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenAccess.java
+index 56a8068..d69f3b0 100644
+--- a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenAccess.java
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenAccess.java
+@@ -19,14 +19,22 @@ public class WorkScreenAccess {
+         this.modules = modules; this.tenants = tenants; this.permissions = permissions; this.menus = menus;
+     }
+     public void require(long tenant, long user, String operation) {
++        require(tenant,user,"telecom-v1",operation);
++    }
++    public void require(long tenant,long user,String product,String operation) {
++        WorkScreenInstanceService.supportedProduct(product);
+         tenants.validTenant(tenant); // Deliberately uncached: expiry/disable must close the data endpoint.
+-        if (!allows(tenant, user, operation))
++        if (!allows(tenant, user, product, operation))
+             throw new AccessDeniedException("当前账号未获大屏产品或操作授权，请检查企业套餐和角色权限");
+     }
+     public boolean allows(long tenant, long user, String operation) {
++        return allows(tenant,user,"telecom-v1",operation);
++    }
++    public boolean allows(long tenant,long user,String product,String operation) {
++        WorkScreenInstanceService.supportedProduct(product);
+         Set<Long> granted = modules.tenantMenus(tenant);
+         return modules.opened(tenant, "screen")
+-                && permitted(granted, user, "screen:product:telecom-v1")
++                && permitted(granted, user, "screen:product:"+product)
+                 && permitted(granted, user, "screen:instance:" + operation);
+     }
+     private boolean permitted(Set<Long> granted, long user, String permission) {
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceController.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceController.java
+index 8238048..2f15af5 100644
+--- a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceController.java
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceController.java
+@@ -17,15 +17,16 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
+ public class WorkScreenInstanceController {
+     private final WorkScreenInstanceService service;
+     private final WorkScreenAccess access;
+-    public WorkScreenInstanceController(WorkScreenInstanceService service, WorkScreenAccess access) { this.service = service; this.access = access; }
++    private final WorkScreenSafetyStore safety;
++    public WorkScreenInstanceController(WorkScreenInstanceService service, WorkScreenAccess access,WorkScreenSafetyStore safety) { this.service = service; this.access = access; this.safety=safety; }
+     private long tenant() { return TenantContextHolder.getRequiredTenantId(); }
+     private long owner() { return getLoginUserId(); }
+ 
+     @GetMapping
+-    public CommonResult<?> list() {
+-        require("query");
+-        Map<String,Boolean> permissions = permissions();
+-        return success(service.list(tenant(), owner()).stream().map(row -> {
++    public CommonResult<?> list(@RequestParam(value="product",defaultValue="telecom-v1") String product) {
++        require(product,"query");
++        Map<String,Boolean> permissions = permissions(product);
++        return success(service.list(tenant(), owner(),product).stream().map(row -> {
+             var value = new HashMap<>(row);
+             value.put("actions", actions(row.get("accessRole").toString(), row.get("lifecycle").toString(), permissions));
+             return value;
+@@ -33,44 +34,56 @@ public class WorkScreenInstanceController {
+     }
+ 
+     @GetMapping("/capabilities")
+-    public CommonResult<?> capabilities() {
+-        require("query");
+-        return success(Map.of("product", "telecom-v1", "permissions", permissions(), "schema", "work.telecom-screen.v1", "maxPayloadBytes", 262144));
++    public CommonResult<?> capabilities(@RequestParam(value="product",defaultValue="telecom-v1") String product) {
++        require(product,"query");
++        return success(Map.of("product", product, "permissions", permissions(product), "schema", schema(product), "maxPayloadBytes", 262144));
+     }
+ 
++    @GetMapping("/products")
++    public CommonResult<?> products() {
++        var result=new java.util.ArrayList<Map<String,Object>>();
++        for(String product:new String[]{"telecom-v1","fire-v1","geology-v1"}) if(access.allows(tenant(),owner(),product,"query")) {
++            access.require(tenant(),owner(),product,"query");
++            result.add(Map.of("product",product,"name",product.equals("telecom-v1")?"客响运营":safety.definition(product).path("name").asText(),"schema",schema(product),"path",product.equals("telecom-v1")?"/report/telecom-screen":safety.definition(product).path("path").asText(),"permissions",permissions(product)));
++        }
++        return success(result);
++    }
++    private String schema(String product){return product.equals("telecom-v1")?"work.telecom-screen.v1":safety.definition(product).path("schema").asText();}
++
+     @GetMapping("/member-candidates")
+-    public CommonResult<?> candidates() { require("share"); return success(service.candidates(tenant(), owner())); }
++    public CommonResult<?> candidates(@RequestParam(value="product",defaultValue="telecom-v1") String product) { require(product,"share"); return success(service.candidates(tenant(), owner())); }
+ 
+     @GetMapping("/{id}")
+-    public CommonResult<?> get(@PathVariable("id") String id) { require("query"); return success(decorate(service.get(tenant(), owner(), id))); }
++    public CommonResult<?> get(@PathVariable("id") String id) { requireInstance(id,"query"); return success(decorate(service.get(tenant(), owner(), id))); }
+ 
+     @PostMapping
+-    public CommonResult<?> create(@RequestBody JsonNode input) { require("create"); return success(decorate(service.create(tenant(), owner(), input))); }
++    public CommonResult<?> create(@RequestBody JsonNode input) { require(WorkScreenInstanceService.inputProduct(input),"create"); return success(decorate(service.create(tenant(), owner(), input))); }
+ 
+     @PutMapping("/{id}")
+-    public CommonResult<?> update(@PathVariable("id") String id, @RequestBody JsonNode input) { require("update"); return success(decorate(service.update(tenant(), owner(), id, input))); }
++    public CommonResult<?> update(@PathVariable("id") String id, @RequestBody JsonNode input) { requireInstance(id,"update"); return success(decorate(service.update(tenant(), owner(), id, input))); }
+ 
+     @PutMapping("/{id}/lifecycle")
+     public CommonResult<?> lifecycle(@PathVariable("id") String id, @RequestBody JsonNode input) {
+-        require("query");
++        requireInstance(id,"query");
+         var current = service.get(tenant(), owner(), id);
+-        require("archived".equals(input.path("lifecycle").asText()) || "archived".equals(current.path("lifecycle").asText()) ? "archive" : "publish");
++        require(current.path("product").asText(),"archived".equals(input.path("lifecycle").asText()) || "archived".equals(current.path("lifecycle").asText()) ? "archive" : "publish");
+         return success(decorate(service.lifecycle(tenant(), owner(), id, input)));
+     }
+ 
+     @GetMapping("/{id}/members")
+-    public CommonResult<?> members(@PathVariable("id") String id) { require("share"); return success(service.members(tenant(), owner(), id)); }
++    public CommonResult<?> members(@PathVariable("id") String id) { requireInstance(id,"share"); return success(service.members(tenant(), owner(), id)); }
+ 
+     @PutMapping("/{id}/members")
+-    public CommonResult<?> saveMembers(@PathVariable("id") String id, @RequestBody JsonNode input) { require("share"); return success(decorate(service.saveMembers(tenant(), owner(), id, input))); }
++    public CommonResult<?> saveMembers(@PathVariable("id") String id, @RequestBody JsonNode input) { requireInstance(id,"share"); return success(decorate(service.saveMembers(tenant(), owner(), id, input))); }
+ 
+-    private void require(String operation) {
+-        access.require(tenant(), owner(), "query");
+-        if (!"query".equals(operation)) access.require(tenant(), owner(), operation);
++    private void requireInstance(String id,String operation){require(service.product(tenant(),owner(),id),operation);}
++    private void require(String product,String operation) {
++        access.require(tenant(), owner(), product,"query");
++        if (!"query".equals(operation)) access.require(tenant(), owner(), product,operation);
+     }
+-    private Map<String,Boolean> permissions() {
++    private Map<String,Boolean> permissions(String product) {
+         var result = new HashMap<String,Boolean>();
+-        for (String operation : new String[]{"create","update","publish","share","archive"}) result.put(operation, access.allows(tenant(), owner(), operation));
++        for (String operation : new String[]{"create","update","publish","share","archive"}) result.put(operation, access.allows(tenant(), owner(), product,operation));
+         return result;
+     }
+     private Map<String,Boolean> actions(String role, String lifecycle, Map<String,Boolean> permissions) {
+@@ -82,7 +95,7 @@ public class WorkScreenInstanceController {
+     }
+     private ObjectNode decorate(ObjectNode value) {
+         var flags = value.putObject("actions");
+-        actions(value.path("accessRole").asText(), value.path("lifecycle").asText(), permissions()).forEach(flags::put);
++        actions(value.path("accessRole").asText(), value.path("lifecycle").asText(), permissions(value.path("product").asText())).forEach(flags::put);
+         return value;
+     }
+ 
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceService.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceService.java
+index 0b94849..74de588 100644
+--- a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceService.java
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenInstanceService.java
+@@ -22,27 +22,45 @@ public class WorkScreenInstanceService {
+     private final JdbcTemplate jdbc;
+     private final ObjectMapper mapper;
+     private final WorkScreenTelecomDataStore dataStore;
++    private final WorkScreenSafetyStore safetyStore;
+     private static final String COLUMNS = "s.id,s.name,s.product,s.data_kind AS dataKind,s.lifecycle,s.owner_user_id AS ownerUserId,s.revision,s.updated_at AS updatedAt";
+     private static final String ACCESS = " FROM work_screen_instance s LEFT JOIN work_screen_member m ON m.tenant_id=s.tenant_id AND m.instance_id=s.id AND m.user_id=? WHERE s.tenant_id=? AND s.product=? AND (s.owner_user_id=? OR (m.access_role='editor' AND s.lifecycle<>'archived') OR (m.access_role='viewer' AND s.lifecycle='published'))";
+ 
+-    public WorkScreenInstanceService(JdbcTemplate jdbc, ObjectMapper mapper, WorkScreenTelecomDataStore dataStore) {
+-        this.jdbc = jdbc; this.mapper = mapper; this.dataStore = dataStore;
++    public WorkScreenInstanceService(JdbcTemplate jdbc, ObjectMapper mapper, WorkScreenTelecomDataStore dataStore, WorkScreenSafetyStore safetyStore) {
++        this.jdbc = jdbc; this.mapper = mapper; this.dataStore = dataStore; this.safetyStore=safetyStore;
+     }
+ 
+     public List<Map<String,Object>> list(long tenant, long owner) {
++        return list(tenant,owner,PRODUCT);
++    }
++    public List<Map<String,Object>> list(long tenant, long owner, String product) {
+         scope(tenant, owner);
+-        return jdbc.queryForList("SELECT " + COLUMNS + ",CASE WHEN s.owner_user_id=? THEN 'owner' ELSE m.access_role END AS accessRole" + ACCESS + " ORDER BY s.updated_at DESC,s.id LIMIT 100", owner, owner, tenant, PRODUCT, owner);
++        supportedProduct(product);
++        return jdbc.queryForList("SELECT " + COLUMNS + ",CASE WHEN s.owner_user_id=? THEN 'owner' ELSE m.access_role END AS accessRole" + ACCESS + " ORDER BY s.updated_at DESC,s.id LIMIT 100", owner, owner, tenant, product, owner);
+     }
+ 
++    public String product(long tenant,long user,String id) {
++        scope(tenant,user);identifier(id);
++        var rows=jdbc.queryForList("SELECT s.product"+ACCESS.replace(" AND s.product=?","")+" AND s.id=?",user,tenant,user,id);
++        if(rows.isEmpty())throw new NoSuchElementException("大屏实例不存在或无访问权限");
++        return supportedProduct(rows.get(0).get("product").toString());
++    }
++    public static String supportedProduct(String product) {
++        if(!Set.of("telecom-v1","fire-v1","geology-v1").contains(product))throw new IllegalArgumentException("不支持的大屏产品");
++        return product;
++    }
++    public static String inputProduct(JsonNode input) {return supportedProduct(input.path("product").asText(PRODUCT));}
++
+     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+     public ObjectNode get(long tenant, long owner, String id) {
+         scope(tenant, owner); identifier(id);
+-        var rows = jdbc.queryForList("SELECT " + COLUMNS + ",CASE WHEN s.owner_user_id=? THEN 'owner' ELSE m.access_role END AS accessRole" + ACCESS + " AND s.id=?", owner, owner, tenant, PRODUCT, owner, id);
++        String product=product(tenant,owner,id);
++        var rows = jdbc.queryForList("SELECT " + COLUMNS + ",CASE WHEN s.owner_user_id=? THEN 'owner' ELSE m.access_role END AS accessRole" + ACCESS + " AND s.id=?", owner, owner, tenant, product, owner, id);
+         if (rows.isEmpty()) throw new NoSuchElementException("大屏实例不存在或无访问权限");
+         var row = rows.get(0);
+         ObjectNode result = mapper.valueToTree(row);
+-        ObjectNode payload = dataStore.read(tenant, id);
+-        try { validatePayload(payload); }
++        ObjectNode payload = PRODUCT.equals(product)?dataStore.read(tenant, id):safetyStore.read(tenant,product,id);
++        try { validatePayload(product,payload); }
+         catch (IllegalArgumentException error) { throw new IllegalStateException("大屏明细数据不完整或格式错误，请检查数据集"); }
+         result.set("payload", payload);
+         return result;
+@@ -50,30 +68,34 @@ public class WorkScreenInstanceService {
+ 
+     @Transactional
+     public ObjectNode create(long tenant, long owner, JsonNode input) {
+-        scope(tenant, owner); fields(input, Set.of("name","dataKind","payload"), "请求");
++        scope(tenant, owner); fields(input, Set.of("name","dataKind","payload","product"), "请求");
++        String product=inputProduct(input);
+         String name = requiredText(input.get("name"), 120, "实例名称");
+         String kind = dataKind(input.get("dataKind"));
+-        String payload = validatePayload(input.get("payload"));
++        String payload = validatePayload(product,input.get("payload"));
+         String id = UUID.randomUUID().toString();
+-        jdbc.update("INSERT INTO work_screen_instance (id,tenant_id,owner_user_id,product,name,data_kind,payload,revision) VALUES (?,?,?,?,?,?,?,1)", id, tenant, owner, PRODUCT, name, kind, payload);
+-        dataStore.create(tenant, id, input.get("payload"));
++        jdbc.update("INSERT INTO work_screen_instance (id,tenant_id,owner_user_id,product,name,data_kind,payload,revision) VALUES (?,?,?,?,?,?,?,1)", id, tenant, owner, product, name, kind, payload);
++        if(PRODUCT.equals(product))dataStore.create(tenant, id, input.get("payload"));
++        else safetyStore.save(tenant,product,id,input.get("payload"),true);
+         return get(tenant, owner, id);
+     }
+ 
+     @Transactional
+     public ObjectNode update(long tenant, long owner, String id, JsonNode input) {
+         scope(tenant, owner); identifier(id); fields(input, Set.of("name","dataKind","payload","revision"), "请求");
++        String product=product(tenant,owner,id);
+         String name = requiredText(input.get("name"), 120, "实例名称");
+         String kind = dataKind(input.get("dataKind"));
+-        String payload = validatePayload(input.get("payload"));
++        String payload = validatePayload(product,input.get("payload"));
+         long revision = revision(input);
+-        lock(tenant, id);
++        lock(tenant, product, id);
+         ObjectNode current = get(tenant, owner, id);
+         if (!Set.of("owner", "editor").contains(current.path("accessRole").asText())) throw new NoSuchElementException("大屏实例不存在或无维护权限");
+         if ("archived".equals(current.path("lifecycle").asText())) throw new IllegalStateException("请先恢复归档实例再维护数据");
+-        int changed = jdbc.update("UPDATE work_screen_instance SET name=?,data_kind=?,payload=?,revision=revision+1 WHERE id=? AND tenant_id=? AND product=? AND revision=? AND lifecycle<>'archived'", name, kind, payload, id, tenant, PRODUCT, revision);
++        int changed = jdbc.update("UPDATE work_screen_instance SET name=?,data_kind=?,payload=?,revision=revision+1 WHERE id=? AND tenant_id=? AND product=? AND revision=? AND lifecycle<>'archived'", name, kind, payload, id, tenant, product, revision);
+         if (changed != 1) throw new IllegalStateException("大屏数据已更新，请先重新加载后再保存");
+-        dataStore.replace(tenant, id, input.get("payload"));
++        if(PRODUCT.equals(product))dataStore.replace(tenant, id, input.get("payload"));
++        else safetyStore.save(tenant,product,id,input.get("payload"),false);
+         return get(tenant, owner, id);
+     }
+ 
+@@ -81,13 +103,14 @@ public class WorkScreenInstanceService {
+     @Transactional
+     public ObjectNode lifecycle(long tenant, long owner, String id, JsonNode input) {
+         scope(tenant, owner); identifier(id); fields(input, Set.of("lifecycle", "revision"), "请求");
++        String product=product(tenant,owner,id);
+         long revision = revision(input);
+         String next = requiredText(input.get("lifecycle"), 20, "发布状态");
+         if (!Set.of("draft", "published", "archived").contains(next)) throw new IllegalArgumentException("无效的发布状态");
+-        lock(tenant, id);
++        lock(tenant, product, id);
+         ObjectNode current = owned(tenant, owner, id);
+         if ("archived".equals(current.path("lifecycle").asText()) && !"draft".equals(next)) throw new IllegalArgumentException("归档实例只能恢复为草稿");
+-        int changed = jdbc.update("UPDATE work_screen_instance SET lifecycle=?,revision=revision+1 WHERE id=? AND tenant_id=? AND owner_user_id=? AND product=? AND revision=?", next, id, tenant, owner, PRODUCT, revision);
++        int changed = jdbc.update("UPDATE work_screen_instance SET lifecycle=?,revision=revision+1 WHERE id=? AND tenant_id=? AND owner_user_id=? AND product=? AND revision=?", next, id, tenant, owner, product, revision);
+         if (changed != 1) throw new IllegalStateException("大屏已被修改，请重新加载后操作");
+         return get(tenant, owner, id);
+     }
+@@ -101,10 +124,11 @@ public class WorkScreenInstanceService {
+     @Transactional
+     public ObjectNode saveMembers(long tenant, long owner, String id, JsonNode input) {
+         scope(tenant, owner); identifier(id); fields(input, Set.of("members", "revision"), "请求");
++        String product=product(tenant,owner,id);
+         long revision = revision(input);
+         JsonNode members = input.get("members");
+         if (members == null || !members.isArray() || members.size() > 100) throw new IllegalArgumentException("最多授权100名成员");
+-        lock(tenant, id);
++        lock(tenant, product, id);
+         ObjectNode current = owned(tenant, owner, id);
+         if ("archived".equals(current.path("lifecycle").asText())) throw new IllegalStateException("请先恢复实例再授权");
+         Set<Long> ids = new HashSet<>();
+@@ -117,7 +141,7 @@ public class WorkScreenInstanceService {
+             Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM system_users WHERE id=? AND tenant_id=? AND deleted=0 AND status=0", Integer.class, user.asLong(), tenant);
+             if (!Integer.valueOf(1).equals(count)) throw new IllegalArgumentException("只能授权本企业的启用账号");
+         }
+-        int changed = jdbc.update("UPDATE work_screen_instance SET revision=revision+1 WHERE id=? AND tenant_id=? AND owner_user_id=? AND product=? AND revision=?", id, tenant, owner, PRODUCT, revision);
++        int changed = jdbc.update("UPDATE work_screen_instance SET revision=revision+1 WHERE id=? AND tenant_id=? AND owner_user_id=? AND product=? AND revision=?", id, tenant, owner, product, revision);
+         if (changed != 1) throw new IllegalStateException("大屏已被修改，请重新加载后授权");
+         jdbc.update("DELETE FROM work_screen_member WHERE tenant_id=? AND instance_id=?", tenant, id);
+         for (JsonNode row : members) jdbc.update("INSERT INTO work_screen_member (tenant_id,instance_id,user_id,access_role) VALUES (?,?,?,?)", tenant, id, row.path("userId").asLong(), row.path("accessRole").asText());
+@@ -133,8 +157,8 @@ public class WorkScreenInstanceService {
+         if (!"owner".equals(value.path("accessRole").asText())) throw new NoSuchElementException("大屏实例不存在或无管理权限");
+         return value;
+     }
+-    private void lock(long tenant, String id) {
+-        if (jdbc.queryForList("SELECT id FROM work_screen_instance WHERE id=? AND tenant_id=? AND product=? FOR UPDATE", id, tenant, PRODUCT).isEmpty()) throw new NoSuchElementException("大屏实例不存在或无访问权限");
++    private void lock(long tenant, String product, String id) {
++        if (jdbc.queryForList("SELECT id FROM work_screen_instance WHERE id=? AND tenant_id=? AND product=? FOR UPDATE", id, tenant, product).isEmpty()) throw new NoSuchElementException("大屏实例不存在或无访问权限");
+     }
+     private static long revision(JsonNode input) {
+         JsonNode value = input.get("revision");
+@@ -142,6 +166,9 @@ public class WorkScreenInstanceService {
+         return value.asLong();
+     }
+ 
++    String validatePayload(String product,JsonNode input) {
++        return PRODUCT.equals(product)?validatePayload(input):safetyStore.validate(product,input);
++    }
+     String validatePayload(JsonNode input) {
+         if (input == null || input.toString().getBytes(StandardCharsets.UTF_8).length > 256 * 1024) throw new IllegalArgumentException("大屏数据最大 256KB");
+         fields(input, Set.of("schema","meta","metrics","qualityTrend","issues","vipCustomers"), "数据");
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStore.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStore.java
+new file mode 100644
+index 0000000..37c4d2f
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStore.java
+@@ -0,0 +1,132 @@
++package cn.iocoder.yudao.server.work;
++
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.fasterxml.jackson.databind.node.ObjectNode;
++import org.springframework.core.io.ClassPathResource;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.stereotype.Repository;
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.time.OffsetDateTime;
++import java.util.*;
++
++/** Typed product contracts are build-time resources, never client-defined SQL or platform IoT data. */
++@Repository
++public class WorkScreenSafetyStore {
++    private static final String SCOPE = " WHERE tenant_id=? AND product=? AND instance_id=?";
++    private final JdbcTemplate jdbc;
++    private final ObjectMapper mapper;
++    private final JsonNode definitions;
++    public WorkScreenSafetyStore(JdbcTemplate jdbc, ObjectMapper mapper) throws IOException {
++        this.jdbc=jdbc; this.mapper=mapper;
++        try (var stream=new ClassPathResource("work-safety-products.json").getInputStream()) { definitions=mapper.readTree(stream); }
++    }
++    public JsonNode definition(String product) {
++        JsonNode spec=definitions.path("products").get(product);
++        if(spec==null) throw new IllegalArgumentException("不支持的大屏产品");
++        return spec;
++    }
++    public String validate(String product, JsonNode payload) {
++        JsonNode spec=definition(product);
++        if(payload==null||payload.toString().getBytes(StandardCharsets.UTF_8).length>262144) throw new IllegalArgumentException("大屏数据最大256KB");
++        Set<String> keys=new HashSet<>(Set.of("schema","meta","metrics","charts"));
++        definitions.path("collections").forEach(c->keys.add(c.path("key").asText()));
++        object(payload,keys,"业务数据");
++        if(!spec.path("schema").asText().equals(payload.path("schema").asText())) throw new IllegalArgumentException("数据版本与产品不匹配");
++        object(payload.path("meta"),Set.of("title","subtitle","dataLabel","updatedAt","location","weather"),"元信息");
++        for(String key:List.of("title","subtitle","dataLabel","updatedAt","location","weather")) text(payload.path("meta").get(key),key.equals("updatedAt")?50:120,false,key);
++        date(payload.path("meta").path("updatedAt").asText());
++        object(payload.path("metrics"),keys(spec.path("metrics")),"指标");
++        spec.path("metrics").forEach(field->field(payload.path("metrics").get(field.path("key").asText()),field));
++        object(payload.path("charts"),keys(spec.path("charts")),"图表");
++        for(JsonNode chart:spec.path("charts")) {
++            JsonNode points=payload.path("charts").get(chart.path("key").asText());
++            array(points,chart.path("maxRows").asInt(),"图表点");
++            for(JsonNode point:points) {
++                object(point,Set.of("label","value"),"图表点"); text(point.get("label"),120,false,"标签");
++                number(point.get("value"),chart.path("min").asDouble(),chart.path("max").asDouble(),true,false,"图表值");
++            }
++        }
++        for(JsonNode collection:definitions.path("collections")) {
++            String key=collection.path("key").asText(); JsonNode rows=payload.get(key);
++            array(rows,collection.path("maxRows").asInt(),collection.path("label").asText()); Set<String> ids=new HashSet<>();
++            for(JsonNode row:rows) {
++                object(row,keys(collection.path("fields")),collection.path("label").asText());
++                for(JsonNode field:collection.path("fields")) field(row.get(field.path("key").asText()),field);
++                if(!ids.add(row.path("id").asText())) throw new IllegalArgumentException("明细编号重复");
++                if(key.equals("devices")&&row.path("online").asLong()>row.path("total").asLong()) throw new IllegalArgumentException("在线设备数不能超过总数");
++                if(key.equals("events")&&(row.path("state").asText().equals("closed")!=(row.path("progress").asDouble()==100))) throw new IllegalArgumentException("闭环状态与进度不一致");
++            }
++        }
++        Set<String> pointIds=new HashSet<>(); payload.path("points").forEach(p->pointIds.add(p.path("id").asText()));
++        for(String key:List.of("events","observations")) for(JsonNode row:payload.path(key)) if(!row.path("pointId").asText().isEmpty()&&!pointIds.contains(row.path("pointId").asText())) throw new IllegalArgumentException("关联的监测点不存在");
++        return payload.toString();
++    }
++    public ObjectNode read(long tenant, String product, String id) {
++        JsonNode spec=definition(product);
++        var rows=jdbc.queryForList("SELECT schema_code,title,subtitle,data_label,data_updated_at,location,weather FROM work_screen_dataset"+SCOPE,tenant,product,id);
++        if(rows.isEmpty()) throw new IllegalStateException("大屏数据集缺失"); var row=rows.get(0);
++        ObjectNode payload=mapper.createObjectNode().put("schema",row.get("schema_code").toString());
++        var meta=payload.putObject("meta");
++        for(var entry:Map.of("title","title","subtitle","subtitle","dataLabel","data_label","updatedAt","data_updated_at","location","location","weather","weather").entrySet()) meta.put(entry.getKey(),row.get(entry.getValue()).toString());
++        var metrics=payload.putObject("metrics");
++        for(var metric:jdbc.queryForList("SELECT metric_key,numeric_value FROM work_screen_metric"+SCOPE,tenant,product,id)) putNumber(metrics,metric.get("metric_key").toString(),metric.get("numeric_value"));
++        var charts=payload.putObject("charts");spec.path("charts").forEach(chart->charts.putArray(chart.path("key").asText()));
++        for(var point:jdbc.queryForList("SELECT chart_key,point_label,numeric_value FROM work_screen_chart_point"+SCOPE+" ORDER BY chart_key,sort_order",tenant,product,id)) {
++            String key=point.get("chart_key").toString(); if(!charts.has(key)) throw new IllegalStateException("未知图表记录");
++            var item=charts.withArray(key).addObject().put("label",point.get("point_label").toString());putNumber(item,"value",point.get("numeric_value"));
++        }
++        for(JsonNode collection:definitions.path("collections")) {
++            var items=payload.putArray(collection.path("key").asText());
++            for(var item:jdbc.queryForList("SELECT * FROM "+collection.path("table").asText()+SCOPE+" ORDER BY sort_order",tenant,product,id)) {
++                var result=items.addObject();
++                for(JsonNode field:collection.path("fields")) {
++                    String key=field.path("key").asText();Object value=item.get(field.path("column").asText());
++                    if(field.path("type").asText().equals("number")) putNumber(result,key,value); else result.put(key,value.toString());
++                }
++            }
++        }
++        validate(product,payload);
++        return payload;
++    }
++    public void save(long tenant, String product, String id, JsonNode payload, boolean create) {
++        definition(product);JsonNode meta=payload.path("meta");
++        if(create) jdbc.update("INSERT INTO work_screen_dataset(tenant_id,product,instance_id,schema_code,title,subtitle,data_label,data_updated_at,location,weather) VALUES (?,?,?,?,?,?,?,?,?,?)",tenant,product,id,payload.path("schema").asText(),meta.path("title").asText(),meta.path("subtitle").asText(),meta.path("dataLabel").asText(),meta.path("updatedAt").asText(),meta.path("location").asText(),meta.path("weather").asText());
++        else jdbc.update("UPDATE work_screen_dataset SET title=?,subtitle=?,data_label=?,data_updated_at=?,location=?,weather=?"+SCOPE,meta.path("title").asText(),meta.path("subtitle").asText(),meta.path("dataLabel").asText(),meta.path("updatedAt").asText(),meta.path("location").asText(),meta.path("weather").asText(),tenant,product,id);
++        jdbc.update("DELETE FROM work_screen_metric"+SCOPE,tenant,product,id);
++        jdbc.update("DELETE FROM work_screen_chart_point"+SCOPE,tenant,product,id);
++        List<Object[]> metrics=new ArrayList<>(); payload.path("metrics").fields().forEachRemaining(entry->metrics.add(new Object[]{tenant,product,id,entry.getKey(),numeric(entry.getValue())}));
++        if(!metrics.isEmpty()) jdbc.batchUpdate("INSERT INTO work_screen_metric(tenant_id,product,instance_id,metric_key,numeric_value) VALUES (?,?,?,?,?)",metrics);
++        List<Object[]> points=new ArrayList<>();payload.path("charts").fields().forEachRemaining(entry->{int order=0;for(JsonNode point:entry.getValue())points.add(new Object[]{tenant,product,id,entry.getKey(),++order,point.path("label").asText(),numeric(point.get("value"))});});
++        if(!points.isEmpty())jdbc.batchUpdate("INSERT INTO work_screen_chart_point(tenant_id,product,instance_id,chart_key,sort_order,point_label,numeric_value) VALUES (?,?,?,?,?,?,?)",points);
++        for(JsonNode collection:definitions.path("collections")) {
++            String table=collection.path("table").asText();jdbc.update("DELETE FROM "+table+SCOPE,tenant,product,id);
++            List<String> columns=new ArrayList<>(List.of("tenant_id","product","instance_id","sort_order"));
++            collection.path("fields").forEach(field->columns.add(field.path("column").asText()));
++            List<Object[]> values=new ArrayList<>();int order=0;
++            for(JsonNode row:payload.path(collection.path("key").asText())) {
++                List<Object> value=new ArrayList<>(List.of(tenant,product,id,++order));
++                for(JsonNode field:collection.path("fields")) {JsonNode item=row.get(field.path("key").asText());value.add(field.path("type").asText().equals("number")?numeric(item):item.asText());}
++                values.add(value.toArray());
++            }
++            if(!values.isEmpty())jdbc.batchUpdate("INSERT INTO "+table+" ("+String.join(",",columns)+") VALUES ("+String.join(",",Collections.nCopies(columns.size(),"?"))+")",values);
++        }
++    }
++    private static Object numeric(JsonNode value){return value==null||value.isNull()?null:value.numberValue();}
++    private static void putNumber(ObjectNode node,String key,Object value){if(value==null)node.putNull(key);else node.put(key,((Number)value).doubleValue());}
++    private static Set<String> keys(JsonNode specs){Set<String> keys=new HashSet<>();specs.forEach(item->keys.add(item.path("key").asText()));return keys;}
++    private static void object(JsonNode value,Set<String> keys,String label){if(value==null||!value.isObject()||value.size()!=keys.size())throw new IllegalArgumentException(label+"字段不完整");value.fieldNames().forEachRemaining(key->{if(!keys.contains(key))throw new IllegalArgumentException(label+"包含未知字段");});}
++    private static void array(JsonNode value,int max,String label){if(value==null||!value.isArray()||value.size()>max)throw new IllegalArgumentException(label+"条数无效");}
++    private static void text(JsonNode value,int max,boolean empty,String label){if(value==null||!value.isTextual()||(!empty&&value.asText().isBlank())||value.asText().length()>max)throw new IllegalArgumentException(label+"文本无效");}
++    private static void date(String value){try{OffsetDateTime.parse(value);}catch(Exception e){throw new IllegalArgumentException("时间必须为带时区的ISO日期");}}
++    private static void number(JsonNode value,double min,double max,boolean nullable,boolean integer,String label){if(value!=null&&value.isNull()&&nullable)return;if(value==null||!value.isNumber()||!Double.isFinite(value.asDouble())||value.asDouble()<min||value.asDouble()>max||(integer&&value.asDouble()!=Math.rint(value.asDouble())))throw new IllegalArgumentException(label+"数值无效");}
++    private static void field(JsonNode value,JsonNode field){
++        String label=field.path("label").asText();
++        if(field.path("type").asText().equals("number")){number(value,field.path("min").asDouble(),field.path("max").asDouble(),field.path("nullable").asBoolean(),field.path("integer").asBoolean(),label);return;}
++        text(value,field.path("maxLength").asInt(120),field.path("allowEmpty").asBoolean(),label);
++        if(field.has("options")){boolean valid=false;for(JsonNode option:field.path("options"))if(option.asText().equals(value.asText()))valid=true;if(!valid)throw new IllegalArgumentException(label+"选项无效");}
++        if(field.has("pattern")&&!value.asText().matches(field.path("pattern").asText()))throw new IllegalArgumentException(label+"格式无效");
++        if(field.path("format").asText().equals("date-time"))date(value.asText());
++    }
++}
+diff --git a/yudao-server/src/main/resources/work-safety-products.json b/yudao-server/src/main/resources/work-safety-products.json
+new file mode 100644
+index 0000000..488a2cf
+--- /dev/null
++++ b/yudao-server/src/main/resources/work-safety-products.json
+@@ -0,0 +1,721 @@
++{
++  "version": 1,
++  "collections": [
++    {
++      "key": "points",
++      "label": "监测点与场所",
++      "table": "work_screen_monitor_point",
++      "maxRows": 200,
++      "fields": [
++        {
++          "key": "id",
++          "label": "编号",
++          "type": "text",
++          "maxLength": 60,
++          "pattern": "^[A-Za-z0-9_-]{1,60}$",
++          "column": "record_id"
++        },
++        {
++          "key": "name",
++          "label": "名称",
++          "type": "text",
++          "maxLength": 120,
++          "column": "name"
++        },
++        {
++          "key": "category",
++          "label": "类型",
++          "type": "select",
++          "options": [
++            "normal",
++            "risk",
++            "fire",
++            "building",
++            "video"
++          ],
++          "column": "category"
++        },
++        {
++          "key": "x",
++          "label": "示意横坐标(%)",
++          "type": "number",
++          "min": 0,
++          "max": 100,
++          "column": "display_x"
++        },
++        {
++          "key": "y",
++          "label": "示意纵坐标(%)",
++          "type": "number",
++          "min": 0,
++          "max": 100,
++          "column": "display_y"
++        },
++        {
++          "key": "level",
++          "label": "风险等级",
++          "type": "number",
++          "min": 1,
++          "max": 4,
++          "integer": true,
++          "column": "level"
++        },
++        {
++          "key": "status",
++          "label": "状态",
++          "type": "select",
++          "options": [
++            "online",
++            "offline",
++            "alarm"
++          ],
++          "column": "status"
++        },
++        {
++          "key": "value",
++          "label": "监测值",
++          "type": "number",
++          "min": -1000000000,
++          "max": 1000000000000,
++          "nullable": true,
++          "column": "numeric_value"
++        },
++        {
++          "key": "unit",
++          "label": "单位",
++          "type": "text",
++          "maxLength": 20,
++          "allowEmpty": true,
++          "column": "unit"
++        }
++      ]
++    },
++    {
++      "key": "devices",
++      "label": "设备在线统计",
++      "table": "work_screen_device_group",
++      "maxRows": 30,
++      "fields": [
++        {
++          "key": "id",
++          "label": "编号",
++          "type": "text",
++          "maxLength": 60,
++          "pattern": "^[A-Za-z0-9_-]{1,60}$",
++          "column": "record_id"
++        },
++        {
++          "key": "name",
++          "label": "设备类型",
++          "type": "text",
++          "maxLength": 60,
++          "column": "name"
++        },
++        {
++          "key": "online",
++          "label": "在线数",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000,
++          "integer": true,
++          "column": "online_count"
++        },
++        {
++          "key": "total",
++          "label": "设备总数",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000,
++          "integer": true,
++          "column": "total_count"
++        }
++      ]
++    },
++    {
++      "key": "events",
++      "label": "预警与处置事件",
++      "table": "work_screen_alert_event",
++      "maxRows": 200,
++      "fields": [
++        {
++          "key": "id",
++          "label": "编号",
++          "type": "text",
++          "maxLength": 60,
++          "pattern": "^[A-Za-z0-9_-]{1,60}$",
++          "column": "record_id"
++        },
++        {
++          "key": "pointId",
++          "label": "监测点编号",
++          "type": "text",
++          "maxLength": 60,
++          "allowEmpty": true,
++          "column": "point_id"
++        },
++        {
++          "key": "name",
++          "label": "位置 / 场所",
++          "type": "text",
++          "maxLength": 120,
++          "column": "name"
++        },
++        {
++          "key": "occurredAt",
++          "label": "发生时间（ISO时区）",
++          "type": "text",
++          "maxLength": 50,
++          "format": "date-time",
++          "column": "occurred_at"
++        },
++        {
++          "key": "category",
++          "label": "事件类型",
++          "type": "text",
++          "maxLength": 60,
++          "column": "category"
++        },
++        {
++          "key": "level",
++          "label": "级别（1最高）",
++          "type": "number",
++          "min": 1,
++          "max": 4,
++          "integer": true,
++          "column": "level"
++        },
++        {
++          "key": "state",
++          "label": "处置状态",
++          "type": "select",
++          "options": [
++            "unhandled",
++            "review",
++            "processing",
++            "closed"
++          ],
++          "column": "state"
++        },
++        {
++          "key": "progress",
++          "label": "处理进度(%)",
++          "type": "number",
++          "min": 0,
++          "max": 100,
++          "column": "progress"
++        }
++      ]
++    },
++    {
++      "key": "resources",
++      "label": "重点场所与应急资源",
++      "table": "work_screen_response_resource",
++      "maxRows": 40,
++      "fields": [
++        {
++          "key": "id",
++          "label": "编号",
++          "type": "text",
++          "maxLength": 60,
++          "pattern": "^[A-Za-z0-9_-]{1,60}$",
++          "column": "record_id"
++        },
++        {
++          "key": "name",
++          "label": "资源名称",
++          "type": "text",
++          "maxLength": 80,
++          "column": "name"
++        },
++        {
++          "key": "kind",
++          "label": "类别",
++          "type": "select",
++          "options": [
++            "commercial",
++            "school",
++            "hospital",
++            "transport",
++            "team",
++            "vehicle",
++            "drone",
++            "shelter"
++          ],
++          "column": "kind"
++        },
++        {
++          "key": "count",
++          "label": "数量",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000,
++          "integer": true,
++          "column": "resource_count"
++        },
++        {
++          "key": "status",
++          "label": "状态说明",
++          "type": "text",
++          "maxLength": 60,
++          "column": "status"
++        }
++      ]
++    },
++    {
++      "key": "observations",
++      "label": "监测值与阈值",
++      "table": "work_screen_observation",
++      "maxRows": 80,
++      "fields": [
++        {
++          "key": "id",
++          "label": "编号",
++          "type": "text",
++          "maxLength": 60,
++          "pattern": "^[A-Za-z0-9_-]{1,60}$",
++          "column": "record_id"
++        },
++        {
++          "key": "pointId",
++          "label": "监测点编号",
++          "type": "text",
++          "maxLength": 60,
++          "allowEmpty": true,
++          "column": "point_id"
++        },
++        {
++          "key": "name",
++          "label": "监测指标",
++          "type": "text",
++          "maxLength": 60,
++          "column": "name"
++        },
++        {
++          "key": "current",
++          "label": "当前值",
++          "type": "number",
++          "min": -1000000000,
++          "max": 1000000000000,
++          "nullable": true,
++          "column": "current_value"
++        },
++        {
++          "key": "unit",
++          "label": "单位",
++          "type": "text",
++          "maxLength": 20,
++          "column": "unit"
++        },
++        {
++          "key": "threshold",
++          "label": "预警阈值",
++          "type": "number",
++          "min": -1000000000,
++          "max": 1000000000000,
++          "nullable": true,
++          "column": "threshold_value"
++        },
++        {
++          "key": "comparison",
++          "label": "比较方式",
++          "type": "select",
++          "options": [
++            "≥",
++            "≤",
++            "±"
++          ],
++          "column": "comparison_sign"
++        },
++        {
++          "key": "delta",
++          "label": "环比变化",
++          "type": "number",
++          "min": -1000000000,
++          "max": 1000000000000,
++          "nullable": true,
++          "column": "delta"
++        },
++        {
++          "key": "level",
++          "label": "状态（0正常）",
++          "type": "number",
++          "min": 0,
++          "max": 4,
++          "integer": true,
++          "column": "level"
++        }
++      ]
++    },
++    {
++      "key": "assessments",
++      "label": "研判结果",
++      "table": "work_screen_risk_assessment",
++      "maxRows": 12,
++      "fields": [
++        {
++          "key": "id",
++          "label": "编号",
++          "type": "text",
++          "maxLength": 60,
++          "pattern": "^[A-Za-z0-9_-]{1,60}$",
++          "column": "record_id"
++        },
++        {
++          "key": "label",
++          "label": "研判项目",
++          "type": "text",
++          "maxLength": 80,
++          "column": "label"
++        },
++        {
++          "key": "result",
++          "label": "结果说明",
++          "type": "text",
++          "maxLength": 160,
++          "column": "result_text"
++        },
++        {
++          "key": "level",
++          "label": "等级（0正常）",
++          "type": "number",
++          "min": 0,
++          "max": 4,
++          "integer": true,
++          "column": "level"
++        }
++      ]
++    }
++  ],
++  "products": {
++    "fire-v1": {
++      "name": "消防安全监测",
++      "schema": "work.fire-screen.v1",
++      "path": "/report/fire-screen",
++      "metrics": [
++        {
++          "key": "protectedUnits",
++          "label": "重点单位（家）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "buildings",
++          "label": "联网建筑（栋）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "sensors",
++          "label": "物联感知点位（个）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "todayAlarms",
++          "label": "今日告警（起）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "closureRate",
++          "label": "处置闭环率（%）",
++          "type": "number",
++          "min": 0,
++          "max": 100,
++          "nullable": true
++        },
++        {
++          "key": "safetyScore",
++          "label": "综合安全指数（分）",
++          "type": "number",
++          "min": 0,
++          "max": 100,
++          "nullable": true
++        },
++        {
++          "key": "safetyDelta",
++          "label": "安全指数较昨日",
++          "type": "number",
++          "min": -100,
++          "max": 100,
++          "nullable": true
++        },
++        {
++          "key": "hazardsTotal",
++          "label": "隐患总数（处）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "hazardsOpen",
++          "label": "整改中（处）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "hazardsClosed",
++          "label": "已闭环（处）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "fireTotal",
++          "label": "近30日火灾总数（起）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "responseMinutes",
++          "label": "平均响应时长（分钟）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "handlingMinutes",
++          "label": "平均处置时长（分钟）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        }
++      ],
++      "charts": [
++        {
++          "key": "fireTypes",
++          "label": "火灾类型分布",
++          "unit": "%",
++          "min": 0,
++          "max": 100,
++          "maxRows": 90
++        }
++      ]
++    },
++    "geology-v1": {
++      "name": "地质灾害监测",
++      "schema": "work.geology-screen.v1",
++      "path": "/report/geology-screen",
++      "metrics": [
++        {
++          "key": "hazardSites",
++          "label": "隐患点总数（处）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "onlineDevices",
++          "label": "在线监测设备（台）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "todayAlerts",
++          "label": "今日预警数（起）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "areaKm2",
++          "label": "监测区域面积（km²）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "droneFlights",
++          "label": "巡检次数（次）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "onlineRate",
++          "label": "平台在线率（%）",
++          "type": "number",
++          "min": 0,
++          "max": 100,
++          "nullable": true
++        },
++        {
++          "key": "alertsActive",
++          "label": "待预警（起）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "eventsProcessing",
++          "label": "处置中（起）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "eventsClosed",
++          "label": "今日已办结（起）",
++          "type": "number",
++          "min": 0,
++          "max": 1000000000000,
++          "nullable": true
++        },
++        {
++          "key": "riskIndex",
++          "label": "当前风险指数",
++          "type": "number",
++          "min": 0,
++          "max": 100,
++          "nullable": true
++        }
++      ],
++      "charts": [
++        {
++          "key": "alertToday",
++          "label": "今日预警等级",
++          "unit": "起",
++          "min": 0,
++          "max": 1000000000000,
++          "maxRows": 90
++        },
++        {
++          "key": "alertWeek",
++          "label": "近7日预警等级",
++          "unit": "起",
++          "min": 0,
++          "max": 1000000000000,
++          "maxRows": 90
++        },
++        {
++          "key": "alertMonth",
++          "label": "近30日预警等级",
++          "unit": "起",
++          "min": 0,
++          "max": 1000000000000,
++          "maxRows": 90
++        },
++        {
++          "key": "riskTrend",
++          "label": "今日风险指数",
++          "unit": "分",
++          "min": 0,
++          "max": 100,
++          "maxRows": 90
++        },
++        {
++          "key": "displacement1",
++          "label": "1#点累计位移",
++          "unit": "mm",
++          "min": -1000000,
++          "max": 1000000000000,
++          "maxRows": 90
++        },
++        {
++          "key": "displacement2",
++          "label": "2#点累计位移",
++          "unit": "mm",
++          "min": -1000000,
++          "max": 1000000000000,
++          "maxRows": 90
++        },
++        {
++          "key": "displacement3",
++          "label": "3#点累计位移",
++          "unit": "mm",
++          "min": -1000000,
++          "max": 1000000000000,
++          "maxRows": 90
++        },
++        {
++          "key": "tilt1",
++          "label": "1#点倾角",
++          "unit": "°",
++          "min": -360,
++          "max": 360,
++          "maxRows": 90
++        },
++        {
++          "key": "tilt2",
++          "label": "2#点倾角",
++          "unit": "°",
++          "min": -360,
++          "max": 360,
++          "maxRows": 90
++        },
++        {
++          "key": "tilt3",
++          "label": "3#点倾角",
++          "unit": "°",
++          "min": -360,
++          "max": 360,
++          "maxRows": 90
++        },
++        {
++          "key": "crack1",
++          "label": "1#点裂缝",
++          "unit": "mm",
++          "min": -1000000,
++          "max": 1000000000000,
++          "maxRows": 90
++        },
++        {
++          "key": "crack2",
++          "label": "2#点裂缝",
++          "unit": "mm",
++          "min": -1000000,
++          "max": 1000000000000,
++          "maxRows": 90
++        },
++        {
++          "key": "crack3",
++          "label": "3#点裂缝",
++          "unit": "mm",
++          "min": -1000000,
++          "max": 1000000000000,
++          "maxRows": 90
++        },
++        {
++          "key": "rainfall",
++          "label": "24h降雨",
++          "unit": "mm",
++          "min": 0,
++          "max": 1000000000000,
++          "maxRows": 90
++        },
++        {
++          "key": "waterLevel",
++          "label": "地下水位",
++          "unit": "m",
++          "min": -1000000,
++          "max": 1000000000000,
++          "maxRows": 90
++        }
++      ]
++    }
++  }
++}
+diff --git a/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenAccessTest.java b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenAccessTest.java
+index 28a0048..1793aa7 100644
+--- a/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenAccessTest.java
++++ b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenAccessTest.java
+@@ -17,6 +17,28 @@ import static org.junit.jupiter.api.Assertions.*;
+ import static org.mockito.Mockito.*;
+ 
+ class WorkScreenAccessTest {
++    @Test void fireAndGeologyRequireTheirOwnProductEntitlements() {
++        var catalog=mock(WorkModuleCatalog.class);var tenants=mock(TenantService.class);
++        var roles=mock(PermissionService.class);var menus=mock(MenuService.class);
++        var access=new WorkScreenAccess(catalog,tenants,roles,menus);
++        when(catalog.opened(5,"screen")).thenReturn(true);
++        when(catalog.tenantMenus(5)).thenReturn(Set.of(971000L,971001L,971008L));
++        when(menus.getMenuIdListByPermissionFromCache("screen:product:fire-v1")).thenReturn(List.of(971008L));
++        when(menus.getMenuIdListByPermissionFromCache("screen:product:geology-v1")).thenReturn(List.of(971009L));
++        when(menus.getMenuIdListByPermissionFromCache("screen:instance:query")).thenReturn(List.of(971001L));
++        when(roles.hasAnyPermissions(9L,"screen:product:fire-v1")).thenReturn(true);
++        when(roles.hasAnyPermissions(9L,"screen:product:geology-v1")).thenReturn(true);
++        when(roles.hasAnyPermissions(9L,"screen:instance:query")).thenReturn(true);
++        assertDoesNotThrow(()->access.require(5,9,"fire-v1","query"));
++        assertThrows(AccessDeniedException.class,()->access.require(5,9,"geology-v1","query"));
++        when(catalog.tenantMenus(5)).thenReturn(Set.of(971000L,971001L,971008L,971009L));
++        assertDoesNotThrow(()->access.require(5,9,"geology-v1","query"));
++        when(roles.hasAnyPermissions(9L,"screen:product:geology-v1")).thenReturn(false);
++        assertThrows(AccessDeniedException.class,()->access.require(5,9,"geology-v1","query"));
++        assertDoesNotThrow(()->access.require(5,9,"fire-v1","query"));
++        doThrow(new AccessDeniedException("expired")).when(tenants).validTenant(5L);
++        assertThrows(AccessDeniedException.class,()->access.require(5,9,"fire-v1","query"));
++    }
+     @Test void screenProductIsIndependentOfReportAndNativeApiGateTracksRevocation() throws Exception {
+         WorkModuleCatalog catalog = new WorkModuleCatalog(new ObjectMapper());
+         TenantService tenants = mock(TenantService.class); TenantPackageService packs = mock(TenantPackageService.class);
+diff --git a/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenInstanceServiceTest.java b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenInstanceServiceTest.java
+index de72bfc..dca79b0 100644
+--- a/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenInstanceServiceTest.java
++++ b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenInstanceServiceTest.java
+@@ -21,7 +21,7 @@ class WorkScreenInstanceServiceTest {
+     private final ObjectMapper mapper = new ObjectMapper();
+     private JdbcTemplate jdbc;
+     private WorkScreenInstanceService service;
+-    @BeforeEach void setup() {
++    @BeforeEach void setup() throws Exception {
+         jdbc = new JdbcTemplate(new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DATABASE_TO_UPPER=FALSE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1", "sa", ""));
+         jdbc.execute("CREATE TABLE work_screen_instance(id VARCHAR(36) PRIMARY KEY,tenant_id BIGINT,owner_user_id BIGINT,product VARCHAR(40),name VARCHAR(120),data_kind VARCHAR(20),lifecycle VARCHAR(20) DEFAULT 'draft',payload VARCHAR(262144),revision BIGINT,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,UNIQUE(tenant_id,product,id))");
+         jdbc.execute("CREATE TABLE work_screen_member(tenant_id BIGINT,instance_id VARCHAR(36),user_id BIGINT,access_role VARCHAR(20),PRIMARY KEY(tenant_id,instance_id,user_id))");
+@@ -32,7 +32,7 @@ class WorkScreenInstanceServiceTest {
+         jdbc.execute("CREATE TABLE work_screen_chart_point(tenant_id BIGINT,product VARCHAR(40),instance_id VARCHAR(36),chart_key VARCHAR(60),sort_order INT,point_label VARCHAR(120),numeric_value DOUBLE,PRIMARY KEY(tenant_id,product,instance_id,chart_key,sort_order),FOREIGN KEY(tenant_id,product,instance_id) REFERENCES work_screen_dataset(tenant_id,product,instance_id))");
+         jdbc.execute("CREATE TABLE work_screen_list_item(tenant_id BIGINT,product VARCHAR(40),instance_id VARCHAR(36),list_key VARCHAR(60),sort_order INT,item_text VARCHAR(120),PRIMARY KEY(tenant_id,product,instance_id,list_key,sort_order),FOREIGN KEY(tenant_id,product,instance_id) REFERENCES work_screen_dataset(tenant_id,product,instance_id))");
+         // Use Spring's transaction proxy: rollback tests must exercise the real service boundary.
+-        var proxy = new ProxyFactory(new WorkScreenInstanceService(jdbc, mapper, new WorkScreenTelecomDataStore(jdbc, mapper)));
++        var proxy = new ProxyFactory(new WorkScreenInstanceService(jdbc, mapper, new WorkScreenTelecomDataStore(jdbc, mapper),new WorkScreenSafetyStore(jdbc,mapper)));
+         proxy.addAdvice(new TransactionInterceptor(new DataSourceTransactionManager(jdbc.getDataSource()), new AnnotationTransactionAttributeSource()));
+         service = (WorkScreenInstanceService) proxy.getProxy();
+     }
+diff --git a/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStoreTest.java b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStoreTest.java
+new file mode 100644
+index 0000000..a7edf53
+--- /dev/null
++++ b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkScreenSafetyStoreTest.java
+@@ -0,0 +1,61 @@
++package cn.iocoder.yudao.server.work;
++
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.node.ObjectNode;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.aop.framework.ProxyFactory;
++import org.springframework.core.io.ClassPathResource;
++import org.springframework.dao.DataAccessException;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.jdbc.datasource.DriverManagerDataSource;
++import org.springframework.jdbc.datasource.DataSourceTransactionManager;
++import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
++import org.springframework.transaction.interceptor.TransactionInterceptor;
++import java.util.*;
++import static org.junit.jupiter.api.Assertions.*;
++
++class WorkScreenSafetyStoreTest {
++ private final ObjectMapper mapper=new ObjectMapper();private JdbcTemplate jdbc;private WorkScreenSafetyStore store;private WorkScreenInstanceService service;
++ @BeforeEach void setup()throws Exception{
++  jdbc=new JdbcTemplate(new DriverManagerDataSource("jdbc:h2:mem:"+UUID.randomUUID()+";MODE=MySQL;DATABASE_TO_UPPER=FALSE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1","sa",""));
++  jdbc.execute("CREATE TABLE work_screen_instance(id VARCHAR(36) PRIMARY KEY,tenant_id BIGINT,owner_user_id BIGINT,product VARCHAR(40),name VARCHAR(120),data_kind VARCHAR(20),lifecycle VARCHAR(20) DEFAULT 'draft',payload VARCHAR(262144),revision BIGINT,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,UNIQUE(tenant_id,product,id))");
++  jdbc.execute("CREATE TABLE work_screen_member(tenant_id BIGINT,instance_id VARCHAR(36),user_id BIGINT,access_role VARCHAR(20),PRIMARY KEY(tenant_id,instance_id,user_id))");
++  jdbc.execute("CREATE TABLE system_users(id BIGINT,tenant_id BIGINT,nickname VARCHAR(50),deleted INT,status INT)");jdbc.update("INSERT INTO system_users VALUES (9,5,'owner',0,0),(10,5,'viewer',0,0),(11,5,'editor',0,0)");
++  jdbc.execute("CREATE TABLE work_screen_dataset(tenant_id BIGINT,product VARCHAR(40),instance_id VARCHAR(36),schema_code VARCHAR(80),title VARCHAR(120),subtitle VARCHAR(120),data_label VARCHAR(120),data_updated_at VARCHAR(50),location VARCHAR(120),weather VARCHAR(120),PRIMARY KEY(tenant_id,product,instance_id),FOREIGN KEY(tenant_id,product,instance_id) REFERENCES work_screen_instance(tenant_id,product,id))");
++  jdbc.execute("CREATE TABLE work_screen_metric(tenant_id BIGINT,product VARCHAR(40),instance_id VARCHAR(36),metric_key VARCHAR(60),numeric_value DOUBLE,PRIMARY KEY(tenant_id,product,instance_id,metric_key))");
++  jdbc.execute("CREATE TABLE work_screen_chart_point(tenant_id BIGINT,product VARCHAR(40),instance_id VARCHAR(36),chart_key VARCHAR(60),sort_order INT,point_label VARCHAR(120),numeric_value DOUBLE,PRIMARY KEY(tenant_id,product,instance_id,chart_key,sort_order))");
++  JsonNode definitions=mapper.readTree(new ClassPathResource("work-safety-products.json").getInputStream());
++  for(JsonNode collection:definitions.path("collections")){
++   StringBuilder ddl=new StringBuilder("CREATE TABLE "+collection.path("table").asText()+"(tenant_id BIGINT,product VARCHAR(40),instance_id VARCHAR(36),sort_order INT,");
++   for(JsonNode field:collection.path("fields"))ddl.append(field.path("column").asText()).append(field.path("type").asText().equals("number")?" DOUBLE": " VARCHAR(200)").append(field.path("nullable").asBoolean()?" NULL,":" NOT NULL,");
++   ddl.append("PRIMARY KEY(tenant_id,product,instance_id,record_id),FOREIGN KEY(tenant_id,product,instance_id) REFERENCES work_screen_dataset(tenant_id,product,instance_id))");jdbc.execute(ddl.toString());
++  }
++  store=new WorkScreenSafetyStore(jdbc,mapper);var proxy=new ProxyFactory(new WorkScreenInstanceService(jdbc,mapper,new WorkScreenTelecomDataStore(jdbc,mapper),store));proxy.addAdvice(new TransactionInterceptor(new DataSourceTransactionManager(jdbc.getDataSource()),new AnnotationTransactionAttributeSource()));service=(WorkScreenInstanceService)proxy.getProxy();
++ }
++ private ObjectNode data(String product)throws Exception{return (ObjectNode)mapper.readTree(new ClassPathResource("safety/"+product+".json").getInputStream());}
++ private ObjectNode body(String product)throws Exception{var body=mapper.createObjectNode().put("name","独立演示").put("dataKind","demo").put("product",product);body.set("payload",data(product));return body;}
++ @Test void bothProductsReadActualTypedTablesAndKeepIndependentSchemas()throws Exception{
++  for(String product:List.of("fire-v1","geology-v1")){
++   var value=service.create(5,9,body(product));String id=value.path("id").asText();assertEquals(product,value.path("product").asText());assertEquals(data(product).path("points").size(),jdbc.queryForObject("SELECT COUNT(*) FROM work_screen_monitor_point WHERE instance_id=?",Integer.class,id));
++   jdbc.update("UPDATE work_screen_instance SET payload='{}' WHERE id=?",id);jdbc.update("UPDATE work_screen_monitor_point SET name='SQL改动' WHERE instance_id=? AND sort_order=1",id);assertEquals("SQL改动",service.get(5,9,id).path("payload").path("points").get(0).path("name").asText());
++   assertThrows(NoSuchElementException.class,()->service.get(6,9,id));assertThrows(NoSuchElementException.class,()->service.get(5,10,id));
++  }
++  assertEquals(1,service.list(5,9,"fire-v1").size());assertEquals(1,service.list(5,9,"geology-v1").size());assertTrue(service.list(5,9).isEmpty());
++ }
++ @Test void invalidReferencesPayloadAndClientProductSwapsAreRejected()throws Exception{
++  var body=body("fire-v1");var bad=data("geology-v1");assertThrows(IllegalArgumentException.class,()->store.validate("fire-v1",bad));
++  var payload=(ObjectNode)body.path("payload");((ObjectNode)payload.path("events").get(0)).put("pointId","foreign-point");assertThrows(IllegalArgumentException.class,()->service.create(5,9,body));assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM work_screen_instance",Integer.class));
++  var created=service.create(5,9,body("fire-v1"));var changed=body("geology-v1").put("revision",1);assertThrows(IllegalArgumentException.class,()->service.update(5,9,created.path("id").asText(),changed));
++ }
++ @Test void revisionConflictAndChildFailureRollBackWholeDataset()throws Exception{
++  var created=service.create(5,9,body("geology-v1"));String id=created.path("id").asText();var edit=body("geology-v1").put("revision",1);edit.remove("product");((ObjectNode)edit.path("payload").path("metrics")).put("todayAlerts",9);
++  var saved=service.update(5,9,id,edit);assertEquals(2,saved.path("revision").asInt());assertThrows(IllegalStateException.class,()->service.update(5,9,id,edit));
++  jdbc.execute("ALTER TABLE work_screen_alert_event ADD CONSTRAINT fail_progress CHECK (progress<>66)");edit.put("revision",2);((ObjectNode)edit.path("payload").path("events").get(0)).put("progress",66);
++  assertThrows(DataAccessException.class,()->service.update(5,9,id,edit));assertEquals(saved,service.get(5,9,id));assertEquals(65,service.get(5,9,id).path("payload").path("events").get(0).path("progress").asInt());
++ }
++ @Test void safetyViewerPublicationAndRevocationUseExistingMembershipRules()throws Exception{
++  String id=service.create(5,9,body("fire-v1")).path("id").asText();var grant=mapper.createObjectNode().put("revision",1);grant.putArray("members").addObject().put("userId",10).put("accessRole","viewer");service.saveMembers(5,9,id,grant);assertThrows(NoSuchElementException.class,()->service.get(5,10,id));service.lifecycle(5,9,id,mapper.createObjectNode().put("revision",2).put("lifecycle","published"));assertEquals("viewer",service.get(5,10,id).path("accessRole").asText());var edit=body("fire-v1").put("revision",3);edit.remove("product");assertThrows(NoSuchElementException.class,()->service.update(5,10,id,edit));service.lifecycle(5,9,id,mapper.createObjectNode().put("revision",3).put("lifecycle","draft"));assertThrows(NoSuchElementException.class,()->service.get(5,10,id));
++ }
++}
+diff --git a/yudao-server/src/test/resources/safety/fire-v1.json b/yudao-server/src/test/resources/safety/fire-v1.json
+new file mode 100644
+index 0000000..da0879f
+--- /dev/null
++++ b/yudao-server/src/test/resources/safety/fire-v1.json
+@@ -0,0 +1,270 @@
++{
++  "schema": "work.fire-screen.v1",
++  "meta": {
++    "title": "咸阳消防安全监测指挥平台",
++    "subtitle": "实时监测 · 风险预警 · 快速处置 · 闭环管理",
++    "dataLabel": "独立演示数据 · 非真实监测",
++    "updatedAt": "2026-10-07T14:28:36+08:00",
++    "location": "咸阳市",
++    "weather": "晴 19~27℃"
++  },
++  "metrics": {
++    "protectedUnits": 1286,
++    "buildings": 3642,
++    "sensors": 28560,
++    "todayAlarms": 12,
++    "closureRate": 100,
++    "safetyScore": 96.8,
++    "safetyDelta": 0.6,
++    "hazardsTotal": 186,
++    "hazardsOpen": 24,
++    "hazardsClosed": 162,
++    "fireTotal": 12,
++    "responseMinutes": 2.6,
++    "handlingMinutes": 18.4
++  },
++  "charts": {
++    "fireTypes": [
++      {
++        "label": "电气火灾",
++        "value": 40
++      },
++      {
++        "label": "用火不慎",
++        "value": 25
++      },
++      {
++        "label": "设备故障",
++        "value": 17
++      },
++      {
++        "label": "其他",
++        "value": 18
++      }
++    ]
++  },
++  "points": [
++    {
++      "id": "fire-center",
++      "name": "秦都区 · 某商业综合体",
++      "category": "fire",
++      "x": 50,
++      "y": 49,
++      "level": 1,
++      "status": "alarm",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "risk-north",
++      "name": "北部产业园",
++      "category": "risk",
++      "x": 64,
++      "y": 35,
++      "level": 3,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "risk-west",
++      "name": "西部物流园",
++      "category": "risk",
++      "x": 18,
++      "y": 43,
++      "level": 3,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "risk-south",
++      "name": "高新区仓储中心",
++      "category": "risk",
++      "x": 27,
++      "y": 70,
++      "level": 3,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "normal-west",
++      "name": "学校监测点",
++      "category": "normal",
++      "x": 24,
++      "y": 49,
++      "level": 4,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "normal-north",
++      "name": "医疗机构监测点",
++      "category": "normal",
++      "x": 60,
++      "y": 28,
++      "level": 4,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "normal-south",
++      "name": "南部交通枢纽",
++      "category": "normal",
++      "x": 41,
++      "y": 74,
++      "level": 4,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "normal-east",
++      "name": "东部社区监测点",
++      "category": "normal",
++      "x": 68,
++      "y": 62,
++      "level": 4,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "building-1",
++      "name": "重点单位 A",
++      "category": "building",
++      "x": 33,
++      "y": 35,
++      "level": 4,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "building-2",
++      "name": "重点单位 B",
++      "category": "building",
++      "x": 71,
++      "y": 18,
++      "level": 4,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "building-3",
++      "name": "重点单位 C",
++      "category": "building",
++      "x": 29,
++      "y": 61,
++      "level": 4,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "building-4",
++      "name": "重点单位 D",
++      "category": "building",
++      "x": 36,
++      "y": 85,
++      "level": 4,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    }
++  ],
++  "devices": [
++    {
++      "id": "smoke",
++      "name": "烟感探测器",
++      "online": 18360,
++      "total": 18384
++    },
++    {
++      "id": "water",
++      "name": "消防水压",
++      "online": 5230,
++      "total": 5236
++    },
++    {
++      "id": "electric",
++      "name": "智慧用电",
++      "online": 3826,
++      "total": 3830
++    },
++    {
++      "id": "video",
++      "name": "视频监控",
++      "online": 1144,
++      "total": 1148
++    }
++  ],
++  "events": [
++    {
++      "id": "fire-alert-1",
++      "pointId": "fire-center",
++      "name": "秦都区 · 某商业综合体",
++      "occurredAt": "2026-10-07T14:21:00+08:00",
++      "category": "烟感触发告警",
++      "level": 1,
++      "state": "processing",
++      "progress": 65
++    },
++    {
++      "id": "fire-alert-2",
++      "pointId": "risk-west",
++      "name": "西部物流园",
++      "occurredAt": "2026-10-07T13:35:00+08:00",
++      "category": "电气温度异常",
++      "level": 3,
++      "state": "closed",
++      "progress": 100
++    },
++    {
++      "id": "fire-alert-3",
++      "pointId": "risk-south",
++      "name": "高新区仓储中心",
++      "occurredAt": "2026-10-07T12:16:00+08:00",
++      "category": "消防水压偏低",
++      "level": 3,
++      "state": "closed",
++      "progress": 100
++    }
++  ],
++  "resources": [
++    {
++      "id": "complex",
++      "name": "商圈综合体",
++      "kind": "commercial",
++      "count": 286,
++      "status": "重点防控"
++    },
++    {
++      "id": "schools",
++      "name": "学校",
++      "kind": "school",
++      "count": 328,
++      "status": "重点防控"
++    },
++    {
++      "id": "hospitals",
++      "name": "医院",
++      "kind": "hospital",
++      "count": 126,
++      "status": "重点防控"
++    },
++    {
++      "id": "hubs",
++      "name": "交通枢纽",
++      "kind": "transport",
++      "count": 54,
++      "status": "重点防控"
++    }
++  ],
++  "observations": [],
++  "assessments": []
++}
+\ No newline at end of file
+diff --git a/yudao-server/src/test/resources/safety/geology-v1.json b/yudao-server/src/test/resources/safety/geology-v1.json
+new file mode 100644
+index 0000000..ec36f41
+--- /dev/null
++++ b/yudao-server/src/test/resources/safety/geology-v1.json
+@@ -0,0 +1,825 @@
++{
++  "schema": "work.geology-screen.v1",
++  "meta": {
++    "title": "地质灾害智能监测预警指挥大屏",
++    "subtitle": "全域感知 · 实时监测 · 风险研判 · 应急联动",
++    "dataLabel": "独立演示数据 · 非真实监测",
++    "updatedAt": "2026-03-18T15:36:12+08:00",
++    "location": "示意监测区",
++    "weather": "多云 18~26℃ 东南风3级"
++  },
++  "metrics": {
++    "hazardSites": 268,
++    "onlineDevices": 1842,
++    "todayAlerts": 12,
++    "areaKm2": 86.7,
++    "droneFlights": 58,
++    "onlineRate": 99.6,
++    "alertsActive": 3,
++    "eventsProcessing": 2,
++    "eventsClosed": 5,
++    "riskIndex": 72.6
++  },
++  "charts": {
++    "alertToday": [
++      {
++        "label": "一级预警",
++        "value": 3
++      },
++      {
++        "label": "二级预警",
++        "value": 12
++      },
++      {
++        "label": "三级预警",
++        "value": 28
++      },
++      {
++        "label": "四级预警",
++        "value": 48
++      }
++    ],
++    "alertWeek": [
++      {
++        "label": "一级预警",
++        "value": 7
++      },
++      {
++        "label": "二级预警",
++        "value": 29
++      },
++      {
++        "label": "三级预警",
++        "value": 65
++      },
++      {
++        "label": "四级预警",
++        "value": 102
++      }
++    ],
++    "alertMonth": [
++      {
++        "label": "一级预警",
++        "value": 12
++      },
++      {
++        "label": "二级预警",
++        "value": 58
++      },
++      {
++        "label": "三级预警",
++        "value": 138
++      },
++      {
++        "label": "四级预警",
++        "value": 263
++      }
++    ],
++    "riskTrend": [
++      {
++        "label": "00:00",
++        "value": 24
++      },
++      {
++        "label": "04:00",
++        "value": 34
++      },
++      {
++        "label": "08:00",
++        "value": 47
++      },
++      {
++        "label": "12:00",
++        "value": 46
++      },
++      {
++        "label": "16:00",
++        "value": 58
++      },
++      {
++        "label": "20:00",
++        "value": 64
++      },
++      {
++        "label": "24:00",
++        "value": 72.6
++      }
++    ],
++    "displacement1": [
++      {
++        "label": "03-10",
++        "value": 0
++      },
++      {
++        "label": "03-11",
++        "value": -2
++      },
++      {
++        "label": "03-12",
++        "value": 3
++      },
++      {
++        "label": "03-13",
++        "value": 5
++      },
++      {
++        "label": "03-14",
++        "value": 8
++      },
++      {
++        "label": "03-15",
++        "value": 12
++      },
++      {
++        "label": "03-16",
++        "value": 19
++      },
++      {
++        "label": "03-17",
++        "value": 24
++      },
++      {
++        "label": "03-18",
++        "value": 26.8
++      }
++    ],
++    "displacement2": [
++      {
++        "label": "03-10",
++        "value": 0
++      },
++      {
++        "label": "03-11",
++        "value": 4
++      },
++      {
++        "label": "03-12",
++        "value": 10
++      },
++      {
++        "label": "03-13",
++        "value": 14
++      },
++      {
++        "label": "03-14",
++        "value": 21
++      },
++      {
++        "label": "03-15",
++        "value": 25
++      },
++      {
++        "label": "03-16",
++        "value": 31
++      },
++      {
++        "label": "03-17",
++        "value": 39
++      },
++      {
++        "label": "03-18",
++        "value": 42.6
++      }
++    ],
++    "displacement3": [
++      {
++        "label": "03-10",
++        "value": 0
++      },
++      {
++        "label": "03-11",
++        "value": -4
++      },
++      {
++        "label": "03-12",
++        "value": -3
++      },
++      {
++        "label": "03-13",
++        "value": -2
++      },
++      {
++        "label": "03-14",
++        "value": 0
++      },
++      {
++        "label": "03-15",
++        "value": 2
++      },
++      {
++        "label": "03-16",
++        "value": 5
++      },
++      {
++        "label": "03-17",
++        "value": 9
++      },
++      {
++        "label": "03-18",
++        "value": 12.3
++      }
++    ],
++    "tilt1": [
++      {
++        "label": "03-10",
++        "value": 0.31
++      },
++      {
++        "label": "03-11",
++        "value": 0.32
++      },
++      {
++        "label": "03-12",
++        "value": 0.39
++      },
++      {
++        "label": "03-13",
++        "value": 0.44
++      },
++      {
++        "label": "03-14",
++        "value": 0.48
++      },
++      {
++        "label": "03-15",
++        "value": 0.56
++      },
++      {
++        "label": "03-16",
++        "value": 0.67
++      },
++      {
++        "label": "03-17",
++        "value": 0.77
++      },
++      {
++        "label": "03-18",
++        "value": 0.86
++      }
++    ],
++    "tilt2": [
++      {
++        "label": "03-10",
++        "value": 0.27
++      },
++      {
++        "label": "03-11",
++        "value": 0.34
++      },
++      {
++        "label": "03-12",
++        "value": 0.42
++      },
++      {
++        "label": "03-13",
++        "value": 0.46
++      },
++      {
++        "label": "03-14",
++        "value": 0.61
++      },
++      {
++        "label": "03-15",
++        "value": 0.68
++      },
++      {
++        "label": "03-16",
++        "value": 0.79
++      },
++      {
++        "label": "03-17",
++        "value": 0.82
++      },
++      {
++        "label": "03-18",
++        "value": 0.97
++      }
++    ],
++    "tilt3": [
++      {
++        "label": "03-10",
++        "value": 0.21
++      },
++      {
++        "label": "03-11",
++        "value": 0.25
++      },
++      {
++        "label": "03-12",
++        "value": 0.24
++      },
++      {
++        "label": "03-13",
++        "value": 0.32
++      },
++      {
++        "label": "03-14",
++        "value": 0.39
++      },
++      {
++        "label": "03-15",
++        "value": 0.41
++      },
++      {
++        "label": "03-16",
++        "value": 0.43
++      },
++      {
++        "label": "03-17",
++        "value": 0.49
++      },
++      {
++        "label": "03-18",
++        "value": 0.56
++      }
++    ],
++    "crack1": [
++      {
++        "label": "03-10",
++        "value": 2
++      },
++      {
++        "label": "03-11",
++        "value": 3
++      },
++      {
++        "label": "03-12",
++        "value": 4.2
++      },
++      {
++        "label": "03-13",
++        "value": 5.6
++      },
++      {
++        "label": "03-14",
++        "value": 6.8
++      },
++      {
++        "label": "03-15",
++        "value": 7.4
++      },
++      {
++        "label": "03-16",
++        "value": 8.9
++      },
++      {
++        "label": "03-17",
++        "value": 10.1
++      },
++      {
++        "label": "03-18",
++        "value": 12.4
++      }
++    ],
++    "crack2": [
++      {
++        "label": "03-10",
++        "value": 1
++      },
++      {
++        "label": "03-11",
++        "value": 2.4
++      },
++      {
++        "label": "03-12",
++        "value": 4
++      },
++      {
++        "label": "03-13",
++        "value": 5.4
++      },
++      {
++        "label": "03-14",
++        "value": 7.3
++      },
++      {
++        "label": "03-15",
++        "value": 8
++      },
++      {
++        "label": "03-16",
++        "value": 9.2
++      },
++      {
++        "label": "03-17",
++        "value": 11.1
++      },
++      {
++        "label": "03-18",
++        "value": 13.2
++      }
++    ],
++    "crack3": [
++      {
++        "label": "03-10",
++        "value": 1
++      },
++      {
++        "label": "03-11",
++        "value": 1.5
++      },
++      {
++        "label": "03-12",
++        "value": 2
++      },
++      {
++        "label": "03-13",
++        "value": 3.4
++      },
++      {
++        "label": "03-14",
++        "value": 4.5
++      },
++      {
++        "label": "03-15",
++        "value": 5.1
++      },
++      {
++        "label": "03-16",
++        "value": 6.3
++      },
++      {
++        "label": "03-17",
++        "value": 7.8
++      },
++      {
++        "label": "03-18",
++        "value": 8.9
++      }
++    ],
++    "rainfall": [
++      {
++        "label": "03-12",
++        "value": 6
++      },
++      {
++        "label": "03-13",
++        "value": 12
++      },
++      {
++        "label": "03-14",
++        "value": 14
++      },
++      {
++        "label": "03-15",
++        "value": 31
++      },
++      {
++        "label": "03-16",
++        "value": 56.8
++      },
++      {
++        "label": "03-17",
++        "value": 22
++      },
++      {
++        "label": "03-18",
++        "value": 9
++      }
++    ],
++    "waterLevel": [
++      {
++        "label": "03-12",
++        "value": -16.4
++      },
++      {
++        "label": "03-13",
++        "value": -16.9
++      },
++      {
++        "label": "03-14",
++        "value": -16.8
++      },
++      {
++        "label": "03-15",
++        "value": -16
++      },
++      {
++        "label": "03-16",
++        "value": -15.5
++      },
++      {
++        "label": "03-17",
++        "value": -14.8
++      },
++      {
++        "label": "03-18",
++        "value": -14.2
++      }
++    ]
++  },
++  "points": [
++    {
++      "id": "monitor-1",
++      "name": "1#监测点",
++      "category": "normal",
++      "x": 50,
++      "y": 32,
++      "level": 3,
++      "status": "online",
++      "value": 26.8,
++      "unit": "mm"
++    },
++    {
++      "id": "monitor-2",
++      "name": "2#监测点",
++      "category": "normal",
++      "x": 69,
++      "y": 57,
++      "level": 2,
++      "status": "online",
++      "value": 42.6,
++      "unit": "mm"
++    },
++    {
++      "id": "monitor-3",
++      "name": "3#监测点",
++      "category": "normal",
++      "x": 29,
++      "y": 56,
++      "level": 3,
++      "status": "online",
++      "value": 12.3,
++      "unit": "mm"
++    },
++    {
++      "id": "monitor-4",
++      "name": "北侧边坡K3",
++      "category": "risk",
++      "x": 39,
++      "y": 51,
++      "level": 2,
++      "status": "alarm",
++      "value": -0.86,
++      "unit": "°"
++    },
++    {
++      "id": "monitor-5",
++      "name": "西侧边坡K1",
++      "category": "normal",
++      "x": 25,
++      "y": 66,
++      "level": 4,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "monitor-6",
++      "name": "东侧排土场",
++      "category": "normal",
++      "x": 49,
++      "y": 69,
++      "level": 3,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "video-k3",
++      "name": "K3边坡视频点位",
++      "category": "video",
++      "x": 19,
++      "y": 26,
++      "level": 4,
++      "status": "online",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "slip-zone",
++      "name": "滑坡体",
++      "category": "risk",
++      "x": 42,
++      "y": 40,
++      "level": 2,
++      "status": "alarm",
++      "value": null,
++      "unit": ""
++    },
++    {
++      "id": "high-risk",
++      "name": "高风险区",
++      "category": "risk",
++      "x": 64,
++      "y": 43,
++      "level": 2,
++      "status": "alarm",
++      "value": null,
++      "unit": ""
++    }
++  ],
++  "devices": [
++    {
++      "id": "gnss",
++      "name": "GNSS站",
++      "online": 162,
++      "total": 162
++    },
++    {
++      "id": "crack",
++      "name": "裂缝计",
++      "online": 286,
++      "total": 287
++    },
++    {
++      "id": "inclination",
++      "name": "倾角仪",
++      "online": 238,
++      "total": 238
++    },
++    {
++      "id": "rain",
++      "name": "雨量站",
++      "online": 76,
++      "total": 76
++    },
++    {
++      "id": "water",
++      "name": "水位计",
++      "online": 54,
++      "total": 54
++    },
++    {
++      "id": "pressure",
++      "name": "孔压计",
++      "online": 48,
++      "total": 48
++    },
++    {
++      "id": "camera",
++      "name": "视频监控",
++      "online": 96,
++      "total": 97
++    }
++  ],
++  "events": [
++    {
++      "id": "geo-event-1",
++      "pointId": "monitor-4",
++      "name": "北侧边坡K3",
++      "occurredAt": "2026-03-18T15:21:00+08:00",
++      "category": "位移异常",
++      "level": 2,
++      "state": "processing",
++      "progress": 65
++    },
++    {
++      "id": "geo-event-2",
++      "pointId": "slip-zone",
++      "name": "滑坡体中部",
++      "occurredAt": "2026-03-18T14:08:00+08:00",
++      "category": "裂缝加速",
++      "level": 3,
++      "state": "review",
++      "progress": 40
++    },
++    {
++      "id": "geo-event-3",
++      "pointId": "monitor-6",
++      "name": "东侧排土场",
++      "occurredAt": "2026-03-18T11:36:00+08:00",
++      "category": "地下水位上升",
++      "level": 3,
++      "state": "processing",
++      "progress": 80
++    },
++    {
++      "id": "geo-event-4",
++      "pointId": "monitor-2",
++      "name": "南侧边坡K7",
++      "occurredAt": "2026-03-18T09:27:00+08:00",
++      "category": "倾角突变",
++      "level": 2,
++      "state": "closed",
++      "progress": 100
++    },
++    {
++      "id": "geo-event-5",
++      "pointId": "monitor-5",
++      "name": "西侧边坡K1",
++      "occurredAt": "2026-03-18T08:14:00+08:00",
++      "category": "雨量超阈",
++      "level": 4,
++      "state": "closed",
++      "progress": 100
++    }
++  ],
++  "resources": [
++    {
++      "id": "uav",
++      "name": "无人机巡检",
++      "kind": "drone",
++      "count": 58,
++      "status": "今日巡检"
++    },
++    {
++      "id": "rescue",
++      "name": "应急队伍",
++      "kind": "team",
++      "count": 6,
++      "status": "待命"
++    },
++    {
++      "id": "shelters",
++      "name": "安置点",
++      "kind": "shelter",
++      "count": 3,
++      "status": "可用"
++    }
++  ],
++  "observations": [
++    {
++      "id": "obs-gnss",
++      "pointId": "monitor-1",
++      "name": "GNSS位移",
++      "current": -18.6,
++      "unit": "mm",
++      "threshold": 30,
++      "comparison": "±",
++      "delta": -2.8,
++      "level": 0
++    },
++    {
++      "id": "obs-crack",
++      "pointId": "slip-zone",
++      "name": "裂缝位移",
++      "current": 12.4,
++      "unit": "mm",
++      "threshold": 15,
++      "comparison": "≥",
++      "delta": 3.1,
++      "level": 3
++    },
++    {
++      "id": "obs-tilt",
++      "pointId": "monitor-4",
++      "name": "倾角变化",
++      "current": 0.86,
++      "unit": "°",
++      "threshold": 1.5,
++      "comparison": "≥",
++      "delta": 0.24,
++      "level": 2
++    },
++    {
++      "id": "obs-rain",
++      "pointId": "",
++      "name": "雨量(24h)",
++      "current": 56.8,
++      "unit": "mm",
++      "threshold": 80,
++      "comparison": "≥",
++      "delta": -12.6,
++      "level": 0
++    },
++    {
++      "id": "obs-water",
++      "pointId": "monitor-6",
++      "name": "地下水位",
++      "current": -14.2,
++      "unit": "m",
++      "threshold": -12,
++      "comparison": "≥",
++      "delta": 0.9,
++      "level": 3
++    },
++    {
++      "id": "obs-pressure",
++      "pointId": "monitor-2",
++      "name": "孔隙水压力",
++      "current": 328,
++      "unit": "kPa",
++      "threshold": 400,
++      "comparison": "≥",
++      "delta": 18,
++      "level": 0
++    }
++  ],
++  "assessments": [
++    {
++      "id": "zoning",
++      "label": "风险分区识别",
++      "result": "已更新",
++      "level": 0
++    },
++    {
++      "id": "anomalies",
++      "label": "异常点自动定位",
++      "result": "发现 3 处",
++      "level": 3
++    },
++    {
++      "id": "short-risk",
++      "label": "短临预警分析",
++      "result": "未来6小时：二级",
++      "level": 2
++    },
++    {
++      "id": "report",
++      "label": "巡检报告生成",
++      "result": "今日已生成 1 份",
++      "level": 0
++    }
++  ]
++}
+\ No newline at end of file

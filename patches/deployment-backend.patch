@@ -1,0 +1,377 @@
+diff --git a/yudao-module-iot/yudao-module-iot-biz/src/main/java/cn/iocoder/yudao/module/iot/framework/storage/config/IotStorageInitRunner.java b/yudao-module-iot/yudao-module-iot-biz/src/main/java/cn/iocoder/yudao/module/iot/framework/storage/config/IotStorageInitRunner.java
+index d1f1836..d62ccae 100644
+--- a/yudao-module-iot/yudao-module-iot-biz/src/main/java/cn/iocoder/yudao/module/iot/framework/storage/config/IotStorageInitRunner.java
++++ b/yudao-module-iot/yudao-module-iot-biz/src/main/java/cn/iocoder/yudao/module/iot/framework/storage/config/IotStorageInitRunner.java
+@@ -7,6 +7,7 @@ import jakarta.annotation.Resource;
+ import lombok.extern.slf4j.Slf4j;
+ import org.springframework.boot.ApplicationArguments;
+ import org.springframework.boot.ApplicationRunner;
++import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+ import org.springframework.stereotype.Component;
+ 
+ import javax.sql.DataSource;
+@@ -19,6 +20,7 @@ import javax.sql.DataSource;
+  * @author 芋道源码
+  */
+ @Component
++@ConditionalOnProperty(name = "yudao.iot.storage.initialize-enabled", havingValue = "true", matchIfMissing = true)
+ @Slf4j
+ public class IotStorageInitRunner implements ApplicationRunner {
+ 
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkDeployment.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkDeployment.java
+new file mode 100644
+index 0000000..a67ac6d
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkDeployment.java
+@@ -0,0 +1,37 @@
++package cn.iocoder.yudao.server.work;
++
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.stereotype.Component;
++import java.util.Arrays;
++import java.util.List;
++import java.util.Set;
++
++/** Deployment policy only. Business services, schemas and artifacts are shared between editions. */
++@Component
++public class WorkDeployment {
++    private final String mode;
++    private final long tenantId;
++    private final List<String> modules;
++    private final String installationId;
++    private final String adminFile;
++
++    public WorkDeployment(@Value("${work.deployment.mode:saas}") String mode,
++            @Value("${work.deployment.tenant-id:10001}") long tenantId,
++            @Value("${work.deployment.modules:}") String modules,
++            @Value("${work.deployment.installation-id:}") String installationId,
++            @Value("${work.deployment.admin-file:}") String adminFile,
++            @Value("${yudao.tenant.enable:true}") boolean tenantEnabled) {
++        if (!Set.of("saas", "standalone").contains(mode)) throw new IllegalArgumentException("Deployment mode must be saas or standalone");
++        this.mode = mode; this.tenantId = tenantId; this.installationId = installationId; this.adminFile = adminFile;
++        this.modules = Arrays.stream(modules.split(",")).map(String::trim).filter(v -> !v.isEmpty()).distinct().toList();
++        if (standalone() && (!tenantEnabled || tenantId <= 1 || tenantId > 9007199254740991L
++                || installationId.isBlank() || this.modules.isEmpty()))
++            throw new IllegalArgumentException("Standalone requires tenant filtering, a fixed tenant > 1, installation ID and explicit modules");
++    }
++    public boolean standalone() { return "standalone".equals(mode); }
++    public String mode() { return mode; }
++    public long tenantId() { return tenantId; }
++    public List<String> modules() { return modules; }
++    public String installationId() { return installationId; }
++    public String adminFile() { return adminFile; }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkDeploymentController.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkDeploymentController.java
+new file mode 100644
+index 0000000..53d2395
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkDeploymentController.java
+@@ -0,0 +1,24 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.framework.common.pojo.CommonResult;
++import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
++import jakarta.annotation.security.PermitAll;
++import jakarta.servlet.http.HttpServletResponse;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.RestController;
++import java.util.Map;
++
++@RestController
++public class WorkDeploymentController {
++    private final WorkDeployment deployment;
++    public WorkDeploymentController(WorkDeployment deployment) { this.deployment = deployment; }
++    @GetMapping("/admin-api/work/deployment")
++    @PermitAll
++    @TenantIgnore
++    public CommonResult<?> get(HttpServletResponse response) {
++        response.setHeader("Cache-Control", "no-store");
++        return CommonResult.success(deployment.standalone()
++                ? Map.of("mode", deployment.mode(), "tenantId", deployment.tenantId())
++                : Map.of("mode", deployment.mode()));
++    }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkDeploymentReadiness.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkDeploymentReadiness.java
+new file mode 100644
+index 0000000..f9e682d
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkDeploymentReadiness.java
+@@ -0,0 +1,26 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.framework.common.pojo.CommonResult;
++import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
++import jakarta.annotation.security.PermitAll;
++import jakarta.servlet.http.HttpServletResponse;
++import org.springframework.boot.context.event.ApplicationReadyEvent;
++import org.springframework.context.event.EventListener;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.RestController;
++import java.util.concurrent.atomic.AtomicBoolean;
++
++/** TCP/HTTP readiness is insufficient: every ApplicationRunner must have completed. */
++@RestController
++public class WorkDeploymentReadiness {
++    private final AtomicBoolean ready = new AtomicBoolean(false);
++    @EventListener(ApplicationReadyEvent.class) public void ready() { ready.set(true); }
++    @GetMapping("/admin-api/work/deployment/ready")
++    @PermitAll
++    @TenantIgnore
++    public CommonResult<?> get(HttpServletResponse response) {
++        response.setHeader("Cache-Control", "no-store");
++        if (!ready.get()) { response.setStatus(503); return CommonResult.error(503,"STARTING"); }
++        return CommonResult.success("UP");
++    }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkDeploymentWebConfiguration.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkDeploymentWebConfiguration.java
+new file mode 100644
+index 0000000..873d58a
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkDeploymentWebConfiguration.java
+@@ -0,0 +1,16 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.framework.common.enums.WebFilterOrderEnum;
++import org.springframework.boot.web.servlet.FilterRegistrationBean;
++import org.springframework.context.annotation.Bean;
++import org.springframework.context.annotation.Configuration;
++
++@Configuration
++public class WorkDeploymentWebConfiguration {
++    @Bean public FilterRegistrationBean<WorkStandaloneFilter> standaloneFilter(WorkDeployment deployment) {
++        var registration = new FilterRegistrationBean<>(new WorkStandaloneFilter(deployment));
++        registration.setOrder(WebFilterOrderEnum.TENANT_CONTEXT_FILTER - 2);
++        registration.setAsyncSupported(true);
++        return registration;
++    }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkStandaloneFilter.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkStandaloneFilter.java
+new file mode 100644
+index 0000000..1149947
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkStandaloneFilter.java
+@@ -0,0 +1,52 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.framework.common.pojo.CommonResult;
++import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
++import jakarta.servlet.FilterChain;
++import jakarta.servlet.ServletException;
++import jakarta.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletRequestWrapper;
++import jakarta.servlet.http.HttpServletResponse;
++import org.springframework.web.filter.OncePerRequestFilter;
++import org.springframework.web.util.UriUtils;
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.util.*;
++
++/** Before authentication/tenant context: pin identity and deny SaaS administration, even to admins. */
++public class WorkStandaloneFilter extends OncePerRequestFilter {
++    private final WorkDeployment deployment;
++    private static final List<String> SAAS_PATHS = List.of("/system/tenant", "/system/tenant-package",
++            "/work/modules/catalog", "/work/modules/plan");
++    public WorkStandaloneFilter(WorkDeployment deployment) { this.deployment = deployment; }
++    static boolean below(String path, String prefix) { return path.equals(prefix) || path.startsWith(prefix + "/"); }
++    @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
++        String path = UriUtils.decode(request.getRequestURI().substring(request.getContextPath().length()), StandardCharsets.UTF_8);
++        if (!deployment.standalone() || !(below(path, "/admin-api") || below(path, "/app-api") || below(path, "/infra/ws"))) {
++            chain.doFilter(request, response); return;
++        }
++        String fixed = Long.toString(deployment.tenantId());
++        String route = path.replaceFirst("^/(admin|app)-api", "");
++        boolean denied = SAAS_PATHS.stream().anyMatch(p -> below(route, p))
++                || path.contains(";") || path.contains("%") || path.contains("\\") || path.contains("/../") || path.contains("/./")
++                || below(route, "/system/menu") && !"GET".equals(request.getMethod())
++                || Collections.list(request.getHeaders("tenant-id")).stream().anyMatch(v -> !fixed.equals(v))
++                || !Collections.list(request.getHeaders("visit-tenant-id")).isEmpty();
++        for (String key : List.of("tenantId", "tenant-id")) {
++            String[] values = request.getParameterValues(key);
++            if (values != null && Arrays.stream(values).anyMatch(v -> !fixed.equals(v))) denied = true;
++        }
++        if (request.getParameter("visitTenantId") != null || request.getParameter("visit-tenant-id") != null) denied = true;
++        if (denied) {
++            response.setStatus(403); response.setHeader("Cache-Control", "no-store");
++            ServletUtils.writeJSON(response, CommonResult.error(403, "普通版仅限本企业使用，不提供租户、套餐或跨企业管理")); return;
++        }
++        chain.doFilter(new HttpServletRequestWrapper(request) {
++            @Override public String getHeader(String name) { return "tenant-id".equalsIgnoreCase(name) ? fixed : super.getHeader(name); }
++            @Override public Enumeration<String> getHeaders(String name) { return "tenant-id".equalsIgnoreCase(name) ? Collections.enumeration(List.of(fixed)) : super.getHeaders(name); }
++            @Override public Enumeration<String> getHeaderNames() {
++                Set<String> names = new LinkedHashSet<>(Collections.list(super.getHeaderNames())); names.add("tenant-id"); return Collections.enumeration(names);
++            }
++        }, response);
++    }
++}
+diff --git a/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkStandaloneInitializer.java b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkStandaloneInitializer.java
+new file mode 100644
+index 0000000..b0f1670
+--- /dev/null
++++ b/yudao-server/src/main/java/cn/iocoder/yudao/server/work/WorkStandaloneInitializer.java
+@@ -0,0 +1,85 @@
++package cn.iocoder.yudao.server.work;
++
++import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
++import cn.iocoder.yudao.module.system.service.permission.MenuService;
++import cn.iocoder.yudao.module.system.service.tenant.TenantService;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import org.springframework.boot.ApplicationArguments;
++import org.springframework.boot.ApplicationRunner;
++import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.jdbc.datasource.DataSourceTransactionManager;
++import org.springframework.security.crypto.password.PasswordEncoder;
++import org.springframework.stereotype.Component;
++import org.springframework.transaction.support.TransactionTemplate;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.util.*;
++
++/** Only an installer-marked clean database may be initialized. Subsequent boots never reset data. */
++@Component
++@ConditionalOnProperty(name = "work.deployment.mode", havingValue = "standalone")
++public class WorkStandaloneInitializer implements ApplicationRunner {
++    private final WorkDeployment deployment;
++    private final JdbcTemplate jdbc;
++    private final WorkModuleCatalog modules;
++    private final MenuService menus;
++    private final TenantService tenants;
++    private final ObjectMapper mapper;
++    private final PasswordEncoder passwords;
++    public WorkStandaloneInitializer(WorkDeployment deployment, JdbcTemplate jdbc, WorkModuleCatalog modules, MenuService menus, TenantService tenants, ObjectMapper mapper, PasswordEncoder passwords) {
++        this.deployment=deployment; this.jdbc=jdbc; this.modules=modules; this.menus=menus; this.tenants=tenants; this.mapper=mapper; this.passwords=passwords;
++    }
++    @Override public void run(ApplicationArguments args) {
++        new TransactionTemplate(new DataSourceTransactionManager(Objects.requireNonNull(jdbc.getDataSource()))).executeWithoutResult(status -> initialize());
++        TenantUtils.execute(deployment.tenantId(), () -> {
++            var selected = selectedMenus();
++            jdbc.update("UPDATE system_tenant_package SET menu_ids=? WHERE id=? AND deleted=0", json(selected), deployment.tenantId());
++            // Native behavior: admins follow their selected modules; employee custom roles retain their subset.
++            tenants.updateTenantRoleMenu(deployment.tenantId(), selected);
++        });
++    }
++    private Set<Long> selectedMenus() {
++        Set<Long> ids = new HashSet<>(modules.baseMenuIds());
++        for (String code : modules.expand(deployment.modules())) ids.addAll(modules.menuIdsFor(code));
++        for (var menu : menus.getMenuList()) {
++            String permission = Objects.toString(menu.getPermission(), "");
++            if (permission.startsWith("system:tenant:") || permission.startsWith("system:tenant-package:") || permission.startsWith("system:menu:")) ids.remove(menu.getId());
++        }
++        return ids;
++    }
++    private void initialize() {
++        var markers=jdbc.queryForList("SELECT installation_id,tenant_id,initialized FROM work_deployment_installation WHERE id=1 FOR UPDATE");
++        if (markers.size()!=1 || !deployment.installationId().equals(markers.get(0).get("installation_id"))
++                || ((Number)markers.get(0).get("tenant_id")).longValue()!=deployment.tenantId())
++            throw new IllegalStateException("Standalone database does not match this installation; refusing to modify it");
++        long tenant=deployment.tenantId();
++        if (Boolean.TRUE.equals(markers.get(0).get("initialized")) || "1".equals(markers.get(0).get("initialized").toString())) {
++            Integer foreign=jdbc.queryForObject("SELECT COUNT(*) FROM system_tenant WHERE id<>? AND deleted=0",Integer.class,tenant);
++            var current=jdbc.queryForList("SELECT id,package_id FROM system_tenant WHERE id=? AND deleted=0",tenant);
++            if (!Integer.valueOf(0).equals(foreign) || current.size()!=1 || ((Number)current.get(0).get("package_id")).longValue()!=tenant)
++                throw new IllegalStateException("Standalone database identity was changed; refusing startup");
++            return;
++        }
++        for(String table:List.of("system_tenant","system_users","system_role","system_tenant_package"))
++            if (!Integer.valueOf(0).equals(jdbc.queryForObject("SELECT COUNT(*) FROM "+table,Integer.class)))
++                throw new IllegalStateException("Standalone bootstrap requires empty identity tables; never convert the live SaaS database");
++        try {
++            var admin=mapper.readTree(Files.readString(Path.of(deployment.adminFile())));
++            String username=admin.path("username").asText(), password=admin.path("password").asText(), name=admin.path("company").asText();
++            if(!username.matches("[a-zA-Z0-9]{4,30}") || password.length()<12 || password.length()>16 || name.isBlank() || name.length()>30)
++                throw new IllegalArgumentException("Invalid initial administrator file");
++            jdbc.update("INSERT INTO system_tenant_package(id,name,status,remark,menu_ids) VALUES(?,?,0,?,?)",tenant,"单企业交付配置","由部署配置维护，升级保留客户数据",json(selectedMenus()));
++            jdbc.update("INSERT INTO system_tenant(id,name,contact_user_id,contact_name,status,package_id,expire_time,account_count,websites) VALUES(?,?,?,?,0,?,'2099-12-31 23:59:59',?,'')",tenant,name,tenant,"企业管理员",tenant,admin.path("accountCount").asInt(100));
++            jdbc.update("INSERT INTO system_role(id,name,code,sort,status,type,tenant_id) VALUES(?,?,'tenant_admin',1,0,1,?)",tenant,"企业管理员",tenant);
++            jdbc.update("INSERT INTO system_users(id,username,password,nickname,status,post_ids,tenant_id) VALUES(?,?,?,'企业管理员',0,'[]',?)",tenant,username,passwords.encode(password),tenant);
++            jdbc.update("INSERT INTO system_user_role(user_id,role_id,tenant_id) VALUES(?,?,?)",tenant,tenant,tenant);
++            jdbc.update("INSERT INTO system_oauth2_client(id,client_id,secret,name,logo,status,access_token_validity_seconds,refresh_token_validity_seconds,redirect_uris,authorized_grant_types,scopes,auto_approve_scopes) VALUES(1,'default',?,?,'',0,1800,2592000,'[]','[\"password\",\"refresh_token\"]','[]','[]')",UUID.randomUUID().toString(),name);
++            String domain=admin.path("publicUrl").asText();
++            if(!domain.matches("https?://[a-zA-Z0-9.:-]+")) throw new IllegalArgumentException("Invalid public URL");
++            jdbc.update("INSERT INTO infra_file_config(id,name,storage,master,config) VALUES(1,'本地独立数据库文件存储',1,1,?)",json(Map.of("@class","cn.iocoder.yudao.module.infra.framework.file.core.client.db.DBFileClientConfig","domain",domain)));
++            jdbc.update("UPDATE work_deployment_installation SET initialized=1 WHERE id=1");
++        } catch (java.io.IOException e) { throw new IllegalStateException("Cannot read the private initial administrator file",e); }
++    }
++    private String json(Object value) { try { return mapper.writeValueAsString(value); } catch(Exception e) { throw new IllegalArgumentException(e); } }
++}
+diff --git a/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkDeploymentTest.java b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkDeploymentTest.java
+new file mode 100644
+index 0000000..dc7b058
+--- /dev/null
++++ b/yudao-server/src/test/java/cn/iocoder/yudao/server/work/WorkDeploymentTest.java
+@@ -0,0 +1,75 @@
++package cn.iocoder.yudao.server.work;
++
++import com.fasterxml.jackson.databind.ObjectMapper;
++import org.junit.jupiter.api.Test;
++import org.springframework.mock.web.MockHttpServletRequest;
++import org.springframework.mock.web.MockHttpServletResponse;
++import java.util.Collections;
++import java.util.concurrent.atomic.AtomicBoolean;
++import static org.junit.jupiter.api.Assertions.*;
++
++class WorkDeploymentTest {
++    private WorkDeployment single() { return new WorkDeployment("standalone",10001,"screen,crm","qa-installation","",true); }
++    @Test void invalidModesAndDisablingTenantIsolationFailClosed() {
++        assertThrows(IllegalArgumentException.class, () -> new WorkDeployment("typo",10001,"screen","qa","",true));
++        assertThrows(IllegalArgumentException.class, () -> new WorkDeployment("standalone",1,"screen","qa","",true));
++        assertThrows(IllegalArgumentException.class, () -> new WorkDeployment("standalone",10001,"screen","qa","",false));
++        assertThrows(IllegalArgumentException.class, () -> new WorkDeployment("standalone",10001,"","qa","",true));
++        assertDoesNotThrow(() -> new WorkDeployment("saas",10001,"","","",true));
++    }
++    @Test void absentTenantHeaderIsPinnedBeforeAuthentication() throws Exception {
++        var req = new MockHttpServletRequest("POST","/admin-api/system/auth/login");
++        var res = new MockHttpServletResponse(); var called = new AtomicBoolean();
++        new WorkStandaloneFilter(single()).doFilter(req,res,(request,response) -> {
++            var http=(jakarta.servlet.http.HttpServletRequest)request;
++            assertEquals("10001",http.getHeader("Tenant-Id"));
++            assertEquals(java.util.List.of("10001"),Collections.list(http.getHeaders("tenant-id")));
++            assertTrue(Collections.list(http.getHeaderNames()).contains("tenant-id")); called.set(true);
++        });
++        assertTrue(called.get());
++    }
++    @Test void rejectsForeignHeadersDuplicateHeadersAndTenantSelectors() throws Exception {
++        for(String form:java.util.List.of("header","duplicate","visit","query","query-visit")) {
++            var req=new MockHttpServletRequest("GET","/admin-api/work/screen-instances");
++            switch(form) {
++                case "header" -> req.addHeader("tenant-id","1");
++                case "duplicate" -> { req.addHeader("tenant-id","10001"); req.addHeader("tenant-id","1"); }
++                case "visit" -> req.addHeader("visit-tenant-id","10001");
++                case "query" -> req.addParameter("tenantId","1");
++                default -> req.addParameter("visitTenantId","1");
++            }
++            var res=new MockHttpServletResponse();
++            new WorkStandaloneFilter(single()).doFilter(req,res,(a,b) -> fail("Must not reach a business service"));
++            assertEquals(403,res.getStatus()); assertEquals(403,new ObjectMapper().readTree(res.getContentAsString()).path("code").asInt());
++        }
++    }
++    @Test void saasAdministrationIsDeniedEvenWithAValidLocalTenant() throws Exception {
++        for(String path:java.util.List.of("/admin-api/system/tenant/create","/admin-api/system/%74enant/create","/admin-api/system/tenant-package/update","/admin-api/work/modules/plan","/admin-api/system/menu/update")) {
++            var req=new MockHttpServletRequest("POST",path); req.addHeader("tenant-id","10001");
++            var res=new MockHttpServletResponse();
++            new WorkStandaloneFilter(single()).doFilter(req,res,(a,b) -> fail("SaaS management must be disabled"));
++            assertEquals(403,res.getStatus(),path);
++        }
++    }
++    @Test void saasModeLeavesExistingTenantHeadersAndAdministrationUntouched() throws Exception {
++        var req=new MockHttpServletRequest("POST","/admin-api/system/tenant/create"); req.addHeader("tenant-id","1"); req.addHeader("visit-tenant-id","163");
++        var called=new AtomicBoolean();
++        new WorkStandaloneFilter(new WorkDeployment("saas",10001,"","","",true)).doFilter(req,new MockHttpServletResponse(),(a,b) -> {
++            assertSame(req,a); called.set(true);
++        });
++        assertTrue(called.get());
++    }
++    @Test void publicPolicyExposesNoSecretsOrAdministratorBootstrapFile() throws Exception {
++        var result=new WorkDeploymentController(single()).get(new MockHttpServletResponse());
++        var json=new ObjectMapper().valueToTree(result.getData());
++        assertEquals(2,json.size()); assertEquals("standalone",json.path("mode").asText()); assertEquals(10001,json.path("tenantId").asInt());
++    }
++    @Test void readinessWaitsForAllStartupRunners() {
++        var readiness = new WorkDeploymentReadiness();
++        var response = new MockHttpServletResponse();
++        assertEquals(503, readiness.get(response).getCode());
++        assertEquals(503, response.getStatus());
++        readiness.ready();
++        assertEquals(0, readiness.get(new MockHttpServletResponse()).getCode());
++    }
++}

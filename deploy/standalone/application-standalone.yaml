@@ -1,0 +1,22 @@
+# Same application code as SaaS. Do not turn off tenant filtering.
+work:
+  deployment:
+    mode: standalone
+    installation-id: ${WORK_INSTALLATION_ID}
+    tenant-id: ${WORK_FIXED_TENANT_ID:10001}
+    modules: ${WORK_MODULES:screen}
+    admin-file: /work/customer/bootstrap-admin.json
+  brand:
+    directory: /work/customer/branding
+yudao:
+  iot:
+    storage:
+      initialize-enabled: false
+  tenant:
+    enable: true
+  security:
+    mock-enable: false
+  demo: false
+spring:
+  quartz:
+    auto-startup: false

@@ -1,0 +1,152 @@
+{
+  "checked_at": "2026-11-25",
+  "scope": "Selection research of current default-branch README and licenses; not deployed versions or a complete dependency/license audit. Commit IDs record the branch observed during this research.",
+  "projects": [
+    {
+      "repo": "baidu/amis",
+      "url": "https://github.com/baidu/amis",
+      "branch": "master",
+      "observed_commit": "43a33ee066990589f5891674e645c4c927761fe5",
+      "archived": false,
+      "license_detection": "Apache-2.0",
+      "license_url": "https://github.com/baidu/amis/blob/43a33ee066990589f5891674e645c4c927761fe5/LICENSE",
+      "downloaded_license_sha256": "f3f1a298eb622c603f4ffd66968c3a31d9ba4250f549c5fc80143f2c6b4d7246",
+      "license_excerpt": "                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      sour"
+    },
+    {
+      "repo": "appsmithorg/appsmith",
+      "url": "https://github.com/appsmithorg/appsmith",
+      "branch": "release",
+      "observed_commit": "3fa5b1e5e410ae18e9155274df25268f535a7870",
+      "archived": false,
+      "license_detection": "Apache-2.0",
+      "license_url": "https://github.com/appsmithorg/appsmith/blob/3fa5b1e5e410ae18e9155274df25268f535a7870/LICENSE",
+      "downloaded_license_sha256": "2812ded480b710b616a9c9e694f95b53b29df56e7decf27a535a840bcd64cbad",
+      "license_excerpt": "Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n   "
+    },
+    {
+      "repo": "nocobase/nocobase",
+      "url": "https://github.com/nocobase/nocobase",
+      "branch": "v3",
+      "observed_commit": "5e736807d70ca57eaa3d48cdf090689b46f6997d",
+      "archived": false,
+      "license_detection": "NOASSERTION",
+      "license_url": "https://github.com/nocobase/nocobase/blob/5e736807d70ca57eaa3d48cdf090689b46f6997d/LICENSE.txt",
+      "downloaded_license_sha256": "3cbcc2d171f73a45810da35e5c9b873e3da088ff3e91db711ca80f0cd23dde7c",
+      "license_excerpt": "Updated Date: November 16, 2026\n\nNocoBase License Agreement\n\nNOCOBASE PTE. LTD., a Singaporean Exempt Private Company Limited by Shares with its principal place of business located at 112 ROBINSON ROAD, #03-01, SINGAPORE (\"The Company\") https://www.nocobase.com/ issues this License Agreement (\"Agreement\") to you. You, as an individual or a company (\"The User\"), will be deemed to voluntarily accept all terms of this Agreement by using NocoBase (including but not limited to obtaining NocoBase source code, installation package, or image in any form, installing and using NocoBase, developing Applications with NocoBase, purchasing NocoBase commercial license and services). If the User does not agree to any term of this Agreement, or cannot accurately understand our interpretation of the relevant terms, please stop using it immediately.\n\nThis Agreement applies to any use, quotation, contract, invoice, and all software delivered by the Company. The User and the Company or NocoBase's agents need not sign a separate license agreement for the sale and delivery of the software.\n\nThis Agreement applies to NocoBase 3 and later versions. NocoBase 2 and earlier versions are independent products and remain subject to their original license agreement. Where a NocoBase 2 Commercial Edition user us"
+    },
+    {
+      "repo": "dbeaver/cloudbeaver",
+      "url": "https://github.com/dbeaver/cloudbeaver",
+      "branch": "devel",
+      "observed_commit": "81941bbdba3c7d38e7b53c0d057917cf4378bc1a",
+      "archived": false,
+      "license_detection": "Apache-2.0",
+      "license_url": "https://github.com/dbeaver/cloudbeaver/blob/81941bbdba3c7d38e7b53c0d057917cf4378bc1a/LICENSE",
+      "downloaded_license_sha256": "1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6",
+      "license_excerpt": "                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      sour"
+    },
+    {
+      "repo": "apache/superset",
+      "url": "https://github.com/apache/superset",
+      "branch": "master",
+      "observed_commit": "47ac273b55778528b4543d07bc90dd50aa15261f",
+      "archived": false,
+      "license_detection": "Apache-2.0",
+      "license_url": "https://github.com/apache/superset/blob/47ac273b55778528b4543d07bc90dd50aa15261f/LICENSE.txt",
+      "downloaded_license_sha256": "e05a28a3ce09c4c59932bb4ec3a7da3f91fe5013717897c89970e7fea5de1f0d",
+      "license_excerpt": "                              Apache License\n                        Version 2.0, January 2004\n                     http://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n   \"License\" shall mean the terms and conditions for use, reproduction,\n   and distribution as defined by Sections 1 through 9 of this document.\n\n   \"Licensor\" shall mean the copyright owner or entity authorized by\n   the copyright owner that is granting the License.\n\n   \"Legal Entity\" shall mean the union of the acting entity and all\n   other entities that control, are controlled by, or are under common\n   control with that entity. For the purposes of this definition,\n   \"control\" means (i) the power, direct or indirect, to cause the\n   direction or management of such entity, whether by contract or\n   otherwise, or (ii) ownership of fifty percent (50%) or more of the\n   outstanding shares, or (iii) beneficial ownership of such entity.\n\n   \"You\" (or \"Your\") shall mean an individual or Legal Entity\n   exercising permissions granted by this License.\n\n   \"Source\" form shall mean the preferred form for making modifications,\n   including but not limited to software source code, documentation\n   source, and configuration files.\n\n   \"Object\" form shall mean any f"
+    },
+    {
+      "repo": "metabase/metabase",
+      "url": "https://github.com/metabase/metabase",
+      "branch": "master",
+      "observed_commit": "b3c374d36c982016662aca7543398b61aac38cc5",
+      "archived": false,
+      "license_detection": "NOASSERTION",
+      "license_url": "https://github.com/metabase/metabase/blob/b3c374d36c982016662aca7543398b61aac38cc5/LICENSE.txt",
+      "downloaded_license_sha256": "ed3a97526bb7d087f2dbf0cd1496246126c8de35bf9a51d6fcacf998d3d7bdf3",
+      "license_excerpt": "Source code in this repository is variously licensed under the GNU Affero General Public License (AGPL), or the Metabase Commercial License (https://www.metabase.com/license/commercial).\n\n* Outside of the top-level \"enterprise\" directory, source code in a given file is licensed under the AGPL.\n\n* Within the the top-level \"enterprise\" directory, source code in a given file is licensed under the Metabase Commercial License, unless otherwise noted.\n\nWhen built, binary files are generated for the AGPL source code and the Metabase Commercial License source code. Binaries located at hub.docker.com/metabase/metabase-enterprise and downloads.metabase.com/enterprise are released under the Metabase Commercial License. Binaries located at hub.docker.com/metabase/metabase and all non-enterprise paths at downloads.metabase.com are released under the AGPL.\n"
+    },
+    {
+      "repo": "dataease/dataease",
+      "url": "https://github.com/dataease/dataease",
+      "branch": "dev-v3",
+      "observed_commit": "d750195229517196eca4b59dbabdbccf1338a457",
+      "archived": false,
+      "license_detection": "NOASSERTION",
+      "license_url": "https://github.com/dataease/dataease/blob/d750195229517196eca4b59dbabdbccf1338a457/LICENSE",
+      "downloaded_license_sha256": "5ea5ae7e5fcf372d14543d8c5f27a8c261d5d5b0d7a10a32094dbc0736ee756e",
+      "license_excerpt": "# Open Source License\n\nDataEase V3 is licensed under a modified version of the GNU General Public License version 3 (GPLv3), with the following additional conditions:\n\n1. LOGO and copyright information: In the process of using DataEase's frontend, you may not remove or modify the LOGO or copyright information in the DataEase console or applications.\n\n2. As a contributor, you should agree that:\n\na. The producer can adjust the open-source agreement to be more strict or relaxed as deemed necessary.\nb. Your contributed code may be used for commercial purposes, including but not limited to its cloud business operations.\n\nApart from the specific conditions mentioned above, all other rights and restrictions follow the GPLv3. Detailed information about the GPLv3 can be found at https://www.gnu.org/licenses/gpl-3.0.html.\n\n© 2025 FIT2CLOUD, Inc.\n"
+    },
+    {
+      "repo": "assafelovic/gpt-researcher",
+      "url": "https://github.com/assafelovic/gpt-researcher",
+      "branch": "main",
+      "observed_commit": "9d39a2f86d55e264f69dfeff2365f27fad3c1144",
+      "archived": false,
+      "license_detection": "Apache-2.0",
+      "license_url": "https://github.com/assafelovic/gpt-researcher/blob/9d39a2f86d55e264f69dfeff2365f27fad3c1144/LICENSE",
+      "downloaded_license_sha256": "1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6",
+      "license_excerpt": "                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      sour"
+    },
+    {
+      "repo": "langchain-ai/open_deep_research",
+      "url": "https://github.com/langchain-ai/open_deep_research",
+      "branch": "main",
+      "observed_commit": "1b7d2e80db9faa586165c60e09096dbbfd483a64",
+      "archived": true,
+      "license_detection": "MIT",
+      "license_url": "https://github.com/langchain-ai/open_deep_research/blob/1b7d2e80db9faa586165c60e09096dbbfd483a64/LICENSE",
+      "downloaded_license_sha256": "16dc1c22355a5128f99be716f7f7b0c60eaf8d31e8f5e7a8952218bff3d7e3ba",
+      "license_excerpt": "MIT License\n\nCopyright (c) 2025 LangChain\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
+    },
+    {
+      "repo": "coder/code-server",
+      "url": "https://github.com/coder/code-server",
+      "branch": "main",
+      "observed_commit": "c094099c1516e578cb3b0976175e4e75a552e6d1",
+      "archived": false,
+      "license_detection": "MIT",
+      "license_url": "https://github.com/coder/code-server/blob/c094099c1516e578cb3b0976175e4e75a552e6d1/LICENSE",
+      "downloaded_license_sha256": "5665d635fdc8eea148f93f00b2523a9687d68e9c48988e664dbfd9c86a8b8833",
+      "license_excerpt": "The MIT License\n\nCopyright (c) 2019 Coder Technologies Inc.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of\nthis software and associated documentation files (the \"Software\"), to deal in\nthe Software without restriction, including without limitation the rights to\nuse, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software is furnished to do so,\nsubject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS\nFOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nCOPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN\nCONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n"
+    },
+    {
+      "repo": "jupyterhub/jupyterhub",
+      "url": "https://github.com/jupyterhub/jupyterhub",
+      "branch": "main",
+      "observed_commit": "3ca37442a18e7bcfc9a0f66d2759cd8313a6cff5",
+      "archived": false,
+      "license_detection": "BSD-3-Clause",
+      "license_url": "https://github.com/jupyterhub/jupyterhub/blob/3ca37442a18e7bcfc9a0f66d2759cd8313a6cff5/LICENSE",
+      "downloaded_license_sha256": "d4da115c711fb1fe16fc3de624853c251bb4d479b976089b893b092d67727dda",
+      "license_excerpt": "Copyright 2014-, Jupyter Development Team\n\nRedistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.\n\n3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONT"
+    },
+    {
+      "repo": "duckdb/duckdb",
+      "url": "https://github.com/duckdb/duckdb",
+      "branch": "main",
+      "observed_commit": "541ea8aae5c4a53989cd02a6ac311dfb6c50e681",
+      "archived": false,
+      "license_detection": "MIT",
+      "license_url": "https://github.com/duckdb/duckdb/blob/541ea8aae5c4a53989cd02a6ac311dfb6c50e681/LICENSE",
+      "downloaded_license_sha256": "c8dd1b346eacc9c7334e2b8881b2a795d6b942c71e05e25c209696e3c7483931",
+      "license_excerpt": "Copyright 2018-2026 Stichting DuckDB Foundation\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n"
+    }
+  ],
+  "documentation": [
+    {
+      "url": "https://dbeaver.com/docs/cloudbeaver/Reverse-proxy-header-authentication/",
+      "finding": "Community Edition configuration described. Only trust identity headers from a secured reverse proxy."
+    },
+    {
+      "url": "https://github.com/apache/superset/tree/master/superset-embedded-sdk",
+      "finding": "Guest Token embedding authorizes dashboard viewing; separate authoring authentication and database authorization are required."
+    },
+    {
+      "url": "https://github.com/baidu/amis/blob/43a33ee066990589f5891674e645c4c927761fe5/packages/amis-editor/package.json",
+      "finding": "amis-editor package manifest labels license ISC; root repository license is Apache-2.0. Check actual shipped packages."
+    }
+  ]
+}
